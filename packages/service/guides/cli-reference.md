@@ -71,7 +71,7 @@ jeeves-watcher config [jsonpath] [-p <port>]
 
 Always addresses `127.0.0.1` (there is no `--host` option).
 
-**Output:** the JSON response of `GET /config` (`{ "result": [...], "count": <n> }`). On failure prints `Config query failed: <code>: <message>` (for example `Config query failed: JEEVES_CONFIG_QUERY_INVALID: Unclosed ( at character 2`; see [Output and Errors](#output-and-errors)) and exits with code `1`.
+**Output:** the JSON response of `GET /config` (`{ "result": [...], "count": <n> }`). On an HTTP error prints `Config query failed: HTTP <status> <code>: <message>` (for example `Config query failed: HTTP 400 JEEVES_CONFIG_QUERY_INVALID: Unclosed ( at character 2`), followed by the key hint after a `401` (see [Authentication](#authentication)), and exits with code `1`.
 
 **Examples:**
 
@@ -116,9 +116,9 @@ jeeves-watcher config apply [-p <port>] [-f <file>] [--replace]
 | `--replace` | `false` | Replace entire config instead of merging |
 | `--api-key <key>` | env | API bearer key (see [Authentication](#authentication)) |
 
-Without `-f`, the patch is read from stdin. The patch must be a JSON object; empty input means `{}`. It is sent as `{ "patch": <patch> }`, plus `"replace": true` with `--replace`. An unreadable file, invalid JSON or a non-object patch prints a one-line `Config apply failed: ...` (for example `cannot read patch file patch.json (ENOENT)`, `patch is not valid JSON (...)`, `patch must be a JSON object`) and exits with code `1`; nothing is sent to the service.
+Without `-f`, the patch is read from stdin. The patch must be a JSON object; empty input means `{}`. It is sent as `{ "patch": <patch> }`, plus `"replace": true` with `--replace`. A non-object patch prints `Config apply failed: Invalid input for "configApply": patch: ...` and exits with code `1`. An unreadable file or invalid JSON stops the command with the underlying error (for example `ENOENT: no such file or directory` or a JSON `SyntaxError`) and a non-zero exit code. In each of these cases nothing is sent to the service.
 
-**Output:** the JSON response of [`POST /config/apply`](./api-reference.md#post-configapply). An HTTP error prints `Config apply failed: <code>: <message>` (see [Output and Errors](#output-and-errors)) and exits with code `1`.
+**Output:** the JSON response of [`POST /config/apply`](./api-reference.md#post-configapply). An HTTP error prints `Config apply failed: HTTP <status> <code>: <message>`, followed by the key hint after a `401` (see [Authentication](#authentication)), and exits with code `1`.
 
 ```bash
 echo '{ "configWatch": { "reindex": "rules" } }' | jeeves-watcher config apply
