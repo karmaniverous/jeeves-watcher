@@ -56,7 +56,7 @@ export const sourceConfigSchema = z.object({
     .string()
     .min(1)
     .refine((url) => url.includes(SOURCE_ID_PLACEHOLDER), {
-      message: `url must contain the ${SOURCE_ID_PLACEHOLDER} placeholder`,
+      error: `url must contain the ${SOURCE_ID_PLACEHOLDER} placeholder`,
     })
     .describe(
       'Callback URL template. {id} is replaced with the document id (each /-segment URL-encoded, slashes kept). Supports ${ENV_VAR} substitution.',
