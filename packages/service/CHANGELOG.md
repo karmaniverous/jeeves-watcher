@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.22.4] - 2026-12-07
+
+### 💼 Other
+
+- Updated core
+- Updated sdk
+
+### 🚜 Refactor
+
+- *(service)* Adopt createServiceCli's catalog and apiKey options
 ## [0.22.3] - 2026-11-23
 
 ### 💼 Other
@@ -13,6 +23,10 @@ All notable changes to this project will be documented in this file.
 ### 🧪 Testing
 
 - *(service)* Satisfy typescript-eslint 8.73 no-unsafe-class-instance-assignment
+
+### ⚙️ Miscellaneous Tasks
+
+- Release @karmaniverous/jeeves-watcher v0.22.3
 ## [0.22.2] - 2026-11-13
 
 ### 🚀 Features
