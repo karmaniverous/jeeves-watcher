@@ -4,24 +4,24 @@
     "url": "https://github.com/karmaniverous/jeeves-watcher/issues"
   },
   "dependencies": {
-    "@karmaniverous/jeeves": "0.11.1",
+    "@karmaniverous/jeeves": "^0.13.0",
     "@karmaniverous/jsonmap": "^2.1.1",
     "zod": "^4.6.7"
   },
   "description": "Shared Zod schemas, types, defaults and constants for jeeves-watcher, its SDK and its OpenClaw plugin",
   "devDependencies": {
     "@dotenvx/dotenvx": "^2.38.2",
-    "@rollup/plugin-commonjs": "^29.0.3",
-    "@rollup/plugin-json": "^6.1.0",
+    "@rollup/plugin-commonjs": "^29.1.0",
+    "@rollup/plugin-json": "^6.2.0",
     "@rollup/plugin-node-resolve": "^16.0.3",
     "@rollup/plugin-typescript": "^12.3.1",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "cross-env": "^10.1.0",
-    "release-it": "^21.1.2",
-    "rollup": "^4.68.3",
+    "release-it": "^21.1.3",
+    "rollup": "^4.70.0",
     "rollup-plugin-dts": "^6.5.1",
-    "vitest": "^5.1.0",
-    "zod-openapi": "^6.0.2"
+    "vitest": "^5.1.2",
+    "zod-openapi": "^6.0.3"
   },
   "engines": {
     "node": ">=24.22.2"

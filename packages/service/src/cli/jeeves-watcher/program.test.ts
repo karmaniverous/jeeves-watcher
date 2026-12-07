@@ -1,6 +1,6 @@
 /**
- * @module cli/jeeves-watcher/configCommands.test
- * Tests that core's `config` and `config apply` CLI commands, re-wired by the watcher, send the bearer key, keep their requests and output, and report 401 without the key.
+ * @module cli/jeeves-watcher/program.test
+ * Tests that the watcher CLI's core `config` and `config apply` commands (core's catalog client, via `createWatcherCli`) send the bearer key, keep their requests and output, report 401 with the watcher's key hint, and that `status` takes no key.
  */
 
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -8,14 +8,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 
-import { Command } from '@commander-js/extra-typings';
-import { createServiceCli } from '@karmaniverous/jeeves';
 import { API_KEY_ENV_VAR } from '@karmaniverous/jeeves-watcher-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { watcherDescriptor } from '../../descriptor';
 import { unauthorizedHint } from './cliClient';
-import { authenticateConfigCommands } from './configCommands';
+import { createWatcherCli } from './program';
 
 /** The watcher's 401 body (0.22.0). */
 const UNAUTHORIZED_BODY = {
@@ -62,7 +59,7 @@ const APPLIED = { applied: true, config: {} };
 async function runCli(args: string[]): Promise<{ out: string; err: string }> {
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
   const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-  const cli = createServiceCli(watcherDescriptor).exitOverride();
+  const cli = createWatcherCli().exitOverride();
   await cli.parseAsync(['node', 'jeeves-watcher', ...args]);
   const text = (spy: typeof log) =>
     spy.mock.calls.flat().map(String).join('\n');
@@ -101,11 +98,11 @@ describe('config (query)', () => {
     expect(sentAuthorization()).toBeNull();
   });
 
-  it('reports 401 as <code>: <message> with the key hint, and exit code 1', async () => {
+  it('reports 401 as HTTP <status> <code>: <message> with the key hint, and exit code 1', async () => {
     respond(401, UNAUTHORIZED_BODY);
     const { err } = await runCli(['config']);
     expect(err).toBe(
-      `Config query failed: WATCHER_UNAUTHORIZED: A valid API key is required: send Authorization: Bearer <key>.\n${unauthorizedHint(false)}`,
+      `Config query failed: HTTP 401 WATCHER_UNAUTHORIZED: A valid API key is required: send Authorization: Bearer <key>.\n${unauthorizedHint(false)}`,
     );
     expect(process.exitCode).toBe(1);
   });
@@ -174,55 +171,75 @@ describe('config apply', () => {
       KEY,
     ]);
     expect(err).toBe(
-      `Config apply failed: WATCHER_UNAUTHORIZED: A valid API key is required: send Authorization: Bearer <key>.\n${unauthorizedHint(true)}`,
+      `Config apply failed: HTTP 401 WATCHER_UNAUTHORIZED: A valid API key is required: send Authorization: Bearer <key>.\n${unauthorizedHint(true)}`,
     );
     expect(`${out}${err}`).not.toContain(KEY);
     expect(process.exitCode).toBe(1);
   });
 
   it.each([
-    [
-      'a missing file',
-      undefined,
-      /^Config apply failed: cannot read patch file .+ \(ENOENT\)$/,
-    ],
-    [
-      'invalid JSON',
-      '{nope',
-      /^Config apply failed: patch is not valid JSON \(.+\)$/,
-    ],
-    [
-      'a non-object',
-      '[1]',
-      /^Config apply failed: patch must be a JSON object$/,
-    ],
-  ])(
-    'reports %s cleanly with exit code 1',
-    async (_label, content, message) => {
-      const file = join(dir, 'patch.json');
-      if (content !== undefined) writeFileSync(file, content);
-      const { err } = await runCli(['config', 'apply', '--file', file]);
-      expect(err).toMatch(message);
-      expect(fetchMock).not.toHaveBeenCalled();
-      expect(process.exitCode).toBe(1);
-    },
-  );
-});
-
-describe('authenticateConfigCommands guards', () => {
-  it('leaves a program without a config command untouched', () => {
-    const program = new Command();
-    expect(() => {
-      authenticateConfigCommands(program);
-    }).not.toThrow();
-    expect(program.commands).toHaveLength(0);
+    ['a missing file', undefined, /ENOENT/],
+    ['invalid JSON', '{nope', SyntaxError],
+  ])('rejects %s before sending anything', async (_label, content, error) => {
+    const file = join(dir, 'patch.json');
+    if (content !== undefined) writeFileSync(file, content);
+    await expect(runCli(['config', 'apply', '--file', file])).rejects.toThrow(
+      error,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('re-wires config even when it has no apply subcommand', () => {
-    const program = new Command();
-    const config = program.command('config');
-    authenticateConfigCommands(program);
-    expect(config.options.map((o) => o.long)).toEqual(['--api-key']);
-    expect(config.commands).toHaveLength(0);
+  it('refuses a non-object patch with exit code 1 before sending it', async () => {
+    const file = join(dir, 'patch.json');
+    writeFileSync(file, '[1]');
+    const { err } = await runCli(['config', 'apply', '--file', file]);
+    expect(err).toMatch(
+      /^Config apply failed: Invalid input for "configApply": patch: /,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('prints no key hint after a 403', async () => {
+    const file = join(dir, 'patch.json');
+    writeFileSync(file, '{}');
+    respond(403, {
+      statusCode: 403,
+      code: 'WATCHER_FORBIDDEN',
+      error: 'Forbidden',
+      message: 'Forbidden.',
+    });
+    const { err } = await runCli([
+      'config',
+      'apply',
+      '--file',
+      file,
+      '--api-key',
+      KEY,
+    ]);
+    expect(err).toBe(
+      'Config apply failed: HTTP 403 WATCHER_FORBIDDEN: Forbidden.',
+    );
+    expect(process.exitCode).toBe(1);
+  });
+});
+
+describe('status', () => {
+  it('takes no --api-key and sends no key, even with the env var set', async () => {
+    vi.stubEnv(API_KEY_ENV_VAR, KEY);
+    respond(200, {
+      name: 'watcher',
+      version: '1.0.0',
+      uptime: 1,
+      status: 'healthy',
+      health: {},
+    });
+    const cli = createWatcherCli();
+    const status = cli.commands.find((cmd) => cmd.name() === 'status');
+    expect(status?.options.map((o) => o.long)).not.toContain('--api-key');
+    const { out } = await runCli(['status']);
+    expect(sentUrl()).toBe(`${BASE}/status`);
+    expect(sentAuthorization()).toBeNull();
+    expect(JSON.parse(out)).toMatchObject({ name: 'watcher' });
   });
 });

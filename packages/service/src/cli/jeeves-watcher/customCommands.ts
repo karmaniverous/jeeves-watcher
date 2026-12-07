@@ -8,7 +8,6 @@ import type { Command } from '@commander-js/extra-typings';
 import { reindexScopeSchema } from '@karmaniverous/jeeves-watcher-core';
 
 import { printJson, runApiCommand, withApiOptions } from './apiOptions';
-import { authenticateConfigCommands } from './configCommands';
 import {
   formatHelperSection,
   type HelperEntry,
@@ -23,9 +22,6 @@ import { registerVcsCommands } from './vcsCommands';
  * @param program - The Commander program from createServiceCli.
  */
 export function registerCustomCommands(program: Command): void {
-  // Core's `config` / `config apply` call the API too: give them the key.
-  authenticateConfigCommands(program);
-
   // --- search ---
   withApiOptions(
     program

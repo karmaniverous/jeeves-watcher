@@ -3,7 +3,6 @@
  * Service integration (requires Qdrant): the CLI's API commands against the real Fastify API listening on 127.0.0.1 with api.apiKey set: authenticated requests succeed, unauthenticated ones get 401.
  */
 
-import { createServiceCli } from '@karmaniverous/jeeves';
 import { API_KEY_ENV_VAR } from '@karmaniverous/jeeves-watcher-core';
 import {
   afterAll,
@@ -17,11 +16,11 @@ import {
 } from 'vitest';
 
 import { unauthorizedHint } from '../cli/jeeves-watcher/cliClient';
+import { createWatcherCli } from '../cli/jeeves-watcher/program';
 
-/** What the CLI prints after a 401 (`<code>: <message>`, then the key hint). */
+/** `<code>: <message>` of a 401, then the key hint (core prefixes `HTTP 401 `). */
 const denied401 = (keySent: boolean) =>
   `WATCHER_UNAUTHORIZED: A valid API key is required: send Authorization: Bearer <key>.\n${unauthorizedHint(keySent)}`;
-import { watcherDescriptor } from '../descriptor';
 import { qdrantAvailable } from './harness/qdrant';
 import { type ServiceHarness, startServiceHarness } from './harness/service';
 
@@ -77,7 +76,7 @@ describe.skipIf(!qdrantAvailable())(
     ): Promise<CliRun> {
       const log = vi.spyOn(console, 'log').mockImplementation(() => {});
       const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-      const cli = createServiceCli(watcherDescriptor).exitOverride();
+      const cli = createWatcherCli().exitOverride();
       await cli.parseAsync(['node', 'jeeves-watcher', ...args, ...target]);
       const exitCode = process.exitCode;
       process.exitCode = undefined;
@@ -113,7 +112,9 @@ describe.skipIf(!qdrantAvailable())(
 
       const denied = await runCli(['config'], target);
       expect(denied.exitCode).toBe(1);
-      expect(denied.stderr).toBe(`Config query failed: ${denied401(false)}`);
+      expect(denied.stderr).toBe(
+        `Config query failed: HTTP 401 ${denied401(false)}`,
+      );
     });
 
     it('gets 401 with guidance when no key is supplied', async () => {

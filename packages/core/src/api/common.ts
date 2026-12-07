@@ -97,7 +97,7 @@ export function hasFilterCondition(filter: QdrantFilter): boolean {
  */
 export const nonEmptyQdrantFilterSchema = qdrantFilterSchema.refine(
   hasFilterCondition,
-  { message: 'filter must contain at least one condition' },
+  { error: 'filter must contain at least one condition' },
 );
 
 /**

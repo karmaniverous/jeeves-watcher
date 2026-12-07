@@ -4,19 +4,19 @@
     "url": "https://github.com/karmaniverous/jeeves-watcher/issues"
   },
   "dependencies": {
-    "@karmaniverous/jeeves": "0.11.1",
+    "@karmaniverous/jeeves": "^0.13.0",
     "@karmaniverous/jeeves-watcher-core": "^0.6.3"
   },
   "description": "Typed TypeScript client for the jeeves-watcher HTTP API: search, scan, render, metadata, reindex, issues and source-document notify/delete",
   "devDependencies": {
     "@dotenvx/dotenvx": "^2.38.2",
     "@rollup/plugin-typescript": "^12.3.1",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "cross-env": "^10.1.0",
-    "release-it": "^21.1.2",
-    "rollup": "^4.68.3",
+    "release-it": "^21.1.3",
+    "rollup": "^4.70.0",
     "rollup-plugin-dts": "^6.5.1",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=24.22.2"
