@@ -7,6 +7,10 @@ All notable changes to this project will be documented in this file.
 ### 💼 Other
 
 - Updated dependencies
+
+### ⚙️ Miscellaneous Tasks
+
+- Release @karmaniverous/jeeves-watcher-core v0.6.3
 ## [0.6.2] - 2026-11-13
 
 ### 🚀 Features
