@@ -6,7 +6,7 @@
   "dependencies": {
     "@karmaniverous/jeeves": "^0.13.0",
     "@karmaniverous/jeeves-watcher-core": "^0.6.4",
-    "@karmaniverous/jeeves-watcher-sdk": "^0.4.2"
+    "@karmaniverous/jeeves-watcher-sdk": "^0.4.3"
   },
   "description": "OpenClaw plugin for jeeves-watcher — semantic search and metadata enrichment tools",
   "devDependencies": {
