@@ -126,6 +126,57 @@ describe('empty set values (D209 part 3)', () => {
   });
 });
 
+describe('array set elements (D209 parts 1 and 3)', () => {
+  it('drops an element that resolves to an object, and warns', async () => {
+    const { result, warn } = await apply([
+      rule('thread', {
+        people: {
+          type: 'array',
+          set: ['{{json.owner}}', '{{json.participantNames.[0]}}'],
+        },
+      }),
+    ]);
+    expect(result.metadata['people']).toEqual(['Ann']);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops an element that renders empty', async () => {
+    const { result } = await apply([
+      rule('thread', { tags: { type: 'array', set: ['{{json.title}}', 'x'] } }),
+    ]);
+    expect(result.metadata['tags']).toEqual(['x']);
+  });
+
+  it('leaves the field unset when every element is dropped', async () => {
+    const { result } = await apply([
+      rule('thread', {
+        people: { type: 'array', set: ['{{json.participants}}'] },
+      }),
+    ]);
+    expect(result.metadata).not.toHaveProperty('people');
+  });
+
+  it('keeps an empty array set and elements that are not strings', async () => {
+    const { result } = await apply([
+      rule('thread', {
+        none: { type: 'array', set: [] },
+        nums: { type: 'array', set: [1, '{{json.participantNames.[1]}}'] },
+      }),
+    ]);
+    expect(result.metadata['none']).toEqual([]);
+    expect(result.metadata['nums']).toEqual([1, 'Bo']);
+  });
+});
+
+describe('legacy ${…} sets (D209 part 2)', () => {
+  it('still writes a string field as the literal text', async () => {
+    const { result } = await apply([
+      rule('thread', { from: { type: 'string', set: '${json.title}' } }),
+    ]);
+    expect(result.metadata['from']).toBe('${json.title}');
+  });
+});
+
 describe('ruleFields (D209 part 4)', () => {
   it('lists the fields each rule produced, not those of other rules', async () => {
     const { result } = await apply([
