@@ -20,14 +20,13 @@ import type { GitignoreFilter } from '../gitignore';
 import type { IssuesManager } from '../issues';
 import type { WatcherProcessor } from '../processor';
 import type { EventQueue } from '../queue';
+import type { VirtualRuleStore } from '../rules/virtualRules';
 import { normalizeError } from '../util/normalizeError';
 import type { ValuesManager } from '../values';
 import type { FileSystemWatcher } from '../watcher';
 import type { JeevesWatcherFactories } from './factories';
-import {
-  buildTemplateEngineAndCustomMapLib,
-  getConfigDir,
-} from './initialization';
+import { getConfigDir } from './initialization';
+import { updateProcessorRules } from './updateProcessorRules';
 import {
   rebuildWatcher,
   watchConfigChanged,
@@ -65,6 +64,8 @@ interface ReloadDeps {
   issuesManager?: IssuesManager;
   /** Reads the payload indexes for the facet field check (D206 (4)). */
   facetStore?: FacetConfigCheckDeps['facetStore'];
+  /** Registered virtual rules, kept across the reload (#229). */
+  virtualRuleStore?: VirtualRuleStore;
 }
 
 /**
@@ -104,17 +105,17 @@ export async function reloadConfig(
     state.config = newConfig;
     deps.onConfigLoaded?.(newConfig);
 
-    const compiledRules = deps.factories.compileRules(
-      newConfig.inferenceRules ?? [],
-    );
-
+    // Config rules plus the registered virtual rules (#229).
     const reloadConfigDir = getConfigDir(configPath);
-    const { templateEngine: newTemplateEngine, customMapLib: newCustomMapLib } =
-      await buildTemplateEngineAndCustomMapLib(newConfig, reloadConfigDir);
+    const rules = await updateProcessorRules({
+      config: newConfig,
+      configDir: reloadConfigDir,
+      processor,
+      virtualRuleStore: deps.virtualRuleStore,
+      compileRules: deps.factories.compileRules,
+    });
 
-    processor.updateRules(compiledRules, newTemplateEngine, newCustomMapLib);
-
-    logger.info({ configPath, rules: compiledRules.length }, 'Config reloaded');
+    logger.info({ configPath, rules }, 'Config reloaded');
 
     // Facet config warnings of the reloaded rules (D206 (3), (4)).
     await checkFacetConfig({

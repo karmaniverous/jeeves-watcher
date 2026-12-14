@@ -235,3 +235,43 @@ describe('reloadConfig', () => {
     );
   });
 });
+
+describe('reloadConfig keeps virtual rules (#229)', () => {
+  it('passes config and virtual rules to the processor and the template engine', async () => {
+    const { VirtualRuleStore } = await import('../rules/virtualRules');
+    const { buildTemplateEngineAndCustomMapLib } =
+      await import('./initialization');
+    const store = new VirtualRuleStore();
+    const virtualRule = {
+      name: 'virtual',
+      description: 'virtual',
+      match: { type: 'object' },
+      schema: [{ type: 'object', properties: {} }],
+    };
+    store.register('plugin', [virtualRule] as never);
+    const config = makeConfig();
+    const { logger, factories } = makeDeps(config);
+    const updateRules = vi.fn();
+    const processor = { updateRules } as never;
+
+    await reloadConfig(
+      { config, watcher: undefined, gitignoreFilter: undefined },
+      {
+        configPath: '/path/to/config.json',
+        factories,
+        queue: {} as never,
+        processor,
+        logger,
+        runtimeOptions: {},
+        wiring: { initialScanTracker: {} as never },
+        virtualRuleStore: store,
+      },
+    );
+
+    expect(updateRules.mock.calls[0]?.[0]).toEqual(store.getCompiled());
+    const built = vi
+      .mocked(buildTemplateEngineAndCustomMapLib)
+      .mock.calls.at(-1)?.[0];
+    expect(built?.inferenceRules).toContainEqual(virtualRule);
+  });
+});

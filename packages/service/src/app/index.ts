@@ -287,6 +287,7 @@ export class JeevesWatcher {
       valuesManager: this.stores?.valuesManager,
       issuesManager: this.stores?.issuesManager,
       facetStore: this.vectorStore?.facets,
+      virtualRuleStore: this.virtualRuleStore,
       wiring: this.watcherWiring(),
       onConfigLoaded: (config) => {
         this.config = config;
