@@ -121,3 +121,47 @@ describe('reloadConfig with a virtual rule that breaks the build', () => {
     );
   });
 });
+
+describe('reloadConfig overtaken by a newer rules update', () => {
+  it('keeps the newer rules and says so', async () => {
+    const { buildTemplateEngineAndCustomMapLib } =
+      await import('./initialization');
+    const { updateProcessorRules } = await import('./updateProcessorRules');
+    let finishReloadBuild: (v: unknown) => void = () => undefined;
+    vi.mocked(buildTemplateEngineAndCustomMapLib).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishReloadBuild = resolve as (v: unknown) => void;
+        }),
+    );
+    const config = makeConfig();
+    const { logger, factories } = makeDeps(config);
+    const info = vi.spyOn(logger, 'info');
+    const updateRules = vi.fn();
+    const processor = { updateRules } as never;
+
+    const reload = reloadConfig(
+      { config, watcher: undefined, gitignoreFilter: undefined },
+      {
+        configPath: '/path/to/config.json',
+        factories,
+        queue: {} as never,
+        processor,
+        logger,
+        runtimeOptions: {},
+        wiring: { initialScanTracker: {} as never },
+      },
+    );
+    await vi.waitFor(() => {
+      expect(buildTemplateEngineAndCustomMapLib).toHaveBeenCalled();
+    });
+    await updateProcessorRules({ config, configDir: '/cfg', processor });
+    finishReloadBuild({ templateEngine: undefined, customMapLib: undefined });
+    await reload;
+
+    expect(updateRules).toHaveBeenCalledOnce();
+    expect(info.mock.calls.map((c) => String(c[1]))).toContain(
+      'Config reloaded; a newer rules update had already set the processor rules',
+    );
+  });
+});
