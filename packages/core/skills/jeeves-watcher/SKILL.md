@@ -436,7 +436,7 @@ Trigger a reindex operation (`POST /reindex`). Non-prune scopes return a `plan` 
 **Parameters:**
 
 - `scope` (string, optional) — Reindex scope. The tool sends `"rules"` when omitted (the HTTP API's own default is `"issues"`). One of:
-  - `"rules"` — Re-apply inference rules to every watched file (no re-embedding; changed values written, keys the rules no longer project removed). With `path`, only files matching those globs. Without `path`, every indexed source document is also retrieved through its callback and its stored rule re-applied: unchanged content gets a metadata-only update, and a document is re-embedded only if its rendered text changed.
+  - `"rules"` — Re-apply inference rules to every watched file (no re-embedding; changed values written, keys the rules no longer project removed). With `path`, only files matching those globs. Without `path`, the runtime values index is cleared first and rebuilt, and every indexed source document is also retrieved through its callback and its stored rule re-applied: unchanged content gets a metadata-only update, and a document is re-embedded only if its rendered text changed.
   - `"full"` — Re-extract and re-process every watched file (a file is re-embedded when the text to embed changed or it was never indexed), and retrieve and always re-embed every indexed source document. Clears the runtime values index first.
   - `"issues"` — Re-process the documents in `watcher_list_issues`: failed files, and failed source references (with their stored rule, or the `rule` recorded on the issue when the document was never indexed).
   - `"path"` — Re-process a specific file or all files under a directory. Requires `path`. Each target must be watched and not gitignored (`403 WATCHER_PATH_NOT_WATCHED`) and must exist (`404 WATCHER_NOT_FOUND`). Files only.
@@ -757,7 +757,7 @@ Returns the rule's schema array with named schema references and file references
 watcher_config: path="$.inferenceRules[?(@.name=='jira-issue')].values.status"
 ```
 
-Retrieves valid filter values from the runtime values index (distinct values accumulated during embedding, per rule: never per tenant, and not removed when documents go). In a multi-tenant archive, take one tenant's values from `watcher_count_facets` with the tenant filter instead.
+Retrieves valid filter values from the runtime values index (distinct values of each rule's own fields, accumulated during embedding: never per tenant, and not removed when documents go until a `full` or path-less `rules` reindex). In a multi-tenant archive, take one tenant's values from `watcher_count_facets` with the tenant filter instead.
 
 **When search results span multiple rules** (indicated by `matched_rules` on results): query each unique rule's schema separately and merge mentally. Most result sets share the same rule combination, so this is typically one or two queries, not one per result.
 
@@ -895,6 +895,7 @@ Each inference rule has:
 
 - **`maps` entries are bare strings or inline maps.** A string value is a file path, loaded and parsed as a JsonMap at startup. A `{ path, description }` object is kept as-is and never loaded from the file, so it silently does nothing useful. (`mapHelpers` and `templateHelpers` are different: `{ path, description }` objects are their documented form.)
 - **Metadata is derived with `set`, not `attributes`.** Each schema property's `set` template produces its value. There is no `attributes` key in the config schema; older configs and examples that use one need rewriting.
+- **`set` is Handlebars (`{{json.field}}`); `${json.field}` is written as plain text** (the service warns about it). A `set` that is one bare path to an object, or an array holding one, writes nothing; to an array of strings, it fills an `array` property. A `set` that renders `""` writes nothing. Use a `map` to pick strings out of objects.
 - **`render.frontmatter` accepts picomatch globs and `!` exclusions** alongside explicit keys, e.g. `["meta_id", "*", "!_*", "!chunk_*"]`. Explicit names keep their listed order; keys matched by a glob follow, sorted alphabetically; a key matching an exclusion is dropped.
 - **Virtual rules have a startup window.** Virtual rules are registered at runtime by other services (`POST /rules/register`, e.g. jeeves-meta), so they are absent during the initial file scan after a watcher start. Files indexed in that window lack virtual-rule metadata until the registration's automatic rules reindex runs, or until `POST /rules/reapply` covers them. If metadata from a virtual rule is missing right after a restart, check whether its service has registered yet.
 

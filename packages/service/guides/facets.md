@@ -182,9 +182,9 @@ Fill a multi-tenant UI's value lists from `countFacets` under the tenant filter 
 
 ## The values index
 
-The values `listFacets` returns for a list hint without an `enum` are recorded as documents are embedded, per rule (`values.v8` in the state directory). Two limits:
+The values `listFacets` returns for a list hint without an `enum` are recorded as documents are embedded, per rule (`values.v8` in the state directory): each rule records only its own fields (see [Values Index](./inference-rules.md#values-index-runtime)), and a `set` never records an object as `[object Object]`, a `${…}` template or `""` as a value it produced (see [The `set` keyword](./inference-rules.md#the-set-keyword)). Two limits:
 
-- **Values are never removed when documents go.** A value whose last document was deleted or changed stays listed. A `full` reindex clears the values index and records it again from the documents that remain.
+- **Values are never removed when documents go.** A value whose last document was deleted or changed stays listed. A `full` reindex, or a `rules` reindex without `path` (no re-embedding), clears the values index and records it again from the documents that remain.
 - **Source documents never feed it** (see [Source Documents](./source-documents.md)). Use `countFacets` for their values.
 
 `countFacets` reads Qdrant on every request and has neither limit.
