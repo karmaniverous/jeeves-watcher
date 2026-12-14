@@ -121,7 +121,12 @@ export async function reloadConfig(
       },
     });
 
-    logger.info({ configPath, rules }, 'Config reloaded');
+    logger.info(
+      { configPath, rules },
+      rules === undefined
+        ? 'Config reloaded; a newer rules update had already set the processor rules'
+        : 'Config reloaded',
+    );
 
     // Facet config warnings of the reloaded rules (D206 (3), (4)).
     await checkFacetConfig({

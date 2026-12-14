@@ -12,6 +12,7 @@ const engine = vi.hoisted(() => ({
   resolve: undefined as undefined | ((value: unknown) => void),
   reject: undefined as undefined | ((error: Error) => void),
   resolvers: [] as Array<(value: unknown) => void>,
+  rejecters: [] as Array<(error: Error) => void>,
 }));
 
 vi.mock('../app/initialization', () => ({
@@ -21,6 +22,7 @@ vi.mock('../app/initialization', () => ({
         engine.resolve = resolve;
         engine.reject = reject;
         engine.resolvers.push(resolve);
+        engine.rejecters.push(reject);
       }),
   ),
 }));
@@ -30,6 +32,7 @@ vi.mock('./executeReindex', () => ({
   reindexDepsFrom: vi.fn(),
 }));
 
+import { updateProcessorRules } from '../app/updateProcessorRules';
 import { executeReindex } from './executeReindex';
 import { createOnRulesChanged } from './onRulesChanged';
 
@@ -116,6 +119,44 @@ describe('onRulesChanged ordering (#228)', () => {
     });
     await new Promise((r) => setTimeout(r, 10));
     expect(executeReindex).toHaveBeenCalledOnce();
+    expect(processor.updateRules).toHaveBeenCalledOnce();
+  });
+
+  it('reindexes for an older change when the newer one fails', async () => {
+    const { logger, onRulesChanged } = setup();
+    engine.resolvers.length = 0;
+    engine.rejecters.length = 0;
+    onRulesChanged();
+    onRulesChanged();
+    engine.rejecters[1]?.(new Error('missing template'));
+    await vi.waitFor(() => {
+      expect(logger.error).toHaveBeenCalledOnce();
+    });
+    engine.resolvers[0]?.({
+      templateEngine: undefined,
+      customMapLib: undefined,
+    });
+    await vi.waitFor(() => {
+      expect(executeReindex).toHaveBeenCalledOnce();
+    });
+  });
+
+  it('still reindexes when a newer reload set the processor rules', async () => {
+    const { processor, onRulesChanged } = setup();
+    engine.resolvers.length = 0;
+    onRulesChanged();
+    const reload = updateProcessorRules({
+      config,
+      configDir: '/tmp',
+      processor: processor,
+    });
+    const built = { templateEngine: undefined, customMapLib: undefined };
+    engine.resolvers[1]?.(built);
+    await reload;
+    engine.resolvers[0]?.(built);
+    await vi.waitFor(() => {
+      expect(executeReindex).toHaveBeenCalledOnce();
+    });
     expect(processor.updateRules).toHaveBeenCalledOnce();
   });
 });

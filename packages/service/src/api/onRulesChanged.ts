@@ -60,17 +60,20 @@ export function extractMatchGlobs(
  */
 export function createOnRulesChanged(deps: OnRulesChangedDeps): () => void {
   const { getConfig, configPath, processor, logger, virtualRuleStore } = deps;
+  let changes = 0;
+  /** The newest change whose rules update has resolved. */
+  let newestResolved = 0;
 
   return () => {
+    const change = ++changes;
     const config = getConfig();
     const matchGlobs = extractMatchGlobs(
       Object.values(virtualRuleStore.getAll()).flat(),
     );
     void (async () => {
       // The reindex waits for the processor to hold the new rules (#228).
-      let applied: number | undefined;
       try {
-        applied = await updateProcessorRules({
+        await updateProcessorRules({
           config,
           configDir: dirname(configPath),
           processor,
@@ -83,8 +86,9 @@ export function createOnRulesChanged(deps: OnRulesChangedDeps): () => void {
         );
         return;
       }
-      // A later change superseded this one; its own reindex covers the globs.
-      if (applied === undefined) return;
+      // A newer change has resolved and reindexed every virtual glob.
+      if (change < newestResolved) return;
+      newestResolved = change;
       // Auto-trigger rules reindex scoped to the virtual rule globs (Fix 21)
       if (matchGlobs.length > 0) {
         await executeReindex(reindexDepsFrom(deps), {

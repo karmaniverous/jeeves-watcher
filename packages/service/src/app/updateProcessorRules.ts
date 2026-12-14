@@ -32,13 +32,21 @@ export interface UpdateProcessorRulesDeps {
   onVirtualRulesFailed?: (error: unknown) => void;
 }
 
-/** The latest call per processor; an earlier call that ends later is dropped. */
-const latest = new WeakMap<RulesProcessor, number>();
+/**
+ * The newest call that has updated each processor. A call applies only if
+ * it is newer, so an older build that ends after a newer one has applied is
+ * dropped, while a newer call that fails leaves older ones to apply.
+ */
+const lastApplied = new WeakMap<RulesProcessor, number>();
 let calls = 0;
+
+/** Whether a newer call has already updated the processor. */
+const superseded = (processor: RulesProcessor, call: number) =>
+  (lastApplied.get(processor) ?? 0) > call;
 
 /**
  * Build the template engine over `rules` and hand the compiled rules to the
- * processor, unless a later call for the same processor started meanwhile.
+ * processor, unless a newer call has updated it meanwhile.
  *
  * @returns Whether the processor was updated.
  */
@@ -53,7 +61,8 @@ async function apply(
       { ...deps.config, inferenceRules: rules },
       deps.configDir,
     );
-  if (latest.get(deps.processor) !== call) return false;
+  if (superseded(deps.processor, call)) return false;
+  lastApplied.set(deps.processor, call);
   deps.processor.updateRules(compiled, templateEngine, customMapLib);
   return true;
 }
@@ -66,13 +75,13 @@ async function apply(
  *
  * @param deps - Config, config directory, processor and virtual rules.
  * @returns The number of compiled rules the processor now holds, or
- *   `undefined` when a later call superseded this one (nothing applied).
+ *   `undefined` when a newer call had already updated the processor
+ *   (nothing applied).
  */
 export async function updateProcessorRules(
   deps: UpdateProcessorRulesDeps,
 ): Promise<number | undefined> {
   const call = ++calls;
-  latest.set(deps.processor, call);
   const compileRules = deps.compileRules ?? defaultCompileRules;
   const configRules = deps.config.inferenceRules ?? [];
   const configCompiled = compileRules(configRules);
@@ -94,6 +103,7 @@ export async function updateProcessorRules(
     );
   } catch (error) {
     if (!deps.onVirtualRulesFailed || virtualRules.length === 0) throw error;
+    if (superseded(deps.processor, call)) return undefined;
     deps.onVirtualRulesFailed(error);
     held = configCompiled;
     applied = await apply(deps, call, configRules, configCompiled);

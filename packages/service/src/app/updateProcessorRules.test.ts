@@ -169,4 +169,84 @@ describe('updateProcessorRules', () => {
     ).rejects.toThrow('bad helper');
     expect(onVirtualRulesFailed).not.toHaveBeenCalled();
   });
+
+  it('lets an older call apply when the newer one fails', async () => {
+    const settle: Array<{
+      resolve: (v: unknown) => void;
+      reject: (e: Error) => void;
+    }> = [];
+    vi.mocked(buildTemplateEngineAndCustomMapLib).mockImplementation(
+      () =>
+        new Promise((resolve, reject) => {
+          settle.push({ resolve: resolve as (v: unknown) => void, reject });
+        }),
+    );
+    const updateRules = vi.fn();
+    const processor = { updateRules };
+    const older = updateProcessorRules({
+      config: config([rule('configured')]),
+      configDir: '/cfg',
+      processor,
+    });
+    const newer = updateProcessorRules({
+      config: config([rule('configured')]),
+      configDir: '/cfg',
+      processor,
+    });
+    settle[1]?.reject(new Error('missing template'));
+    await expect(newer).rejects.toThrow('missing template');
+    settle[0]?.resolve({ templateEngine: 'old', customMapLib: 'lib' });
+    await expect(older).resolves.toBe(1);
+    expect(updateRules).toHaveBeenCalledOnce();
+  });
+
+  it('skips the fallback and its warning once a newer call has applied', async () => {
+    const settle: Array<{
+      resolve: (v: unknown) => void;
+      reject: (e: Error) => void;
+    }> = [];
+    vi.mocked(buildTemplateEngineAndCustomMapLib).mockImplementation(
+      () =>
+        new Promise((resolve, reject) => {
+          settle.push({ resolve: resolve as (v: unknown) => void, reject });
+        }),
+    );
+    const store = new VirtualRuleStore();
+    store.register('plugin', [rule('virtual')]);
+    const processor = { updateRules: vi.fn() };
+    const onVirtualRulesFailed = vi.fn();
+    const older = updateProcessorRules({
+      config: config([rule('configured')]),
+      configDir: '/cfg',
+      processor,
+      virtualRuleStore: store,
+      onVirtualRulesFailed,
+    });
+    const newer = updateProcessorRules({
+      config: config([rule('configured')]),
+      configDir: '/cfg',
+      processor,
+    });
+    settle[1]?.resolve({ templateEngine: 'new', customMapLib: 'lib' });
+    await newer;
+    settle[0]?.reject(new Error('missing template'));
+    await expect(older).resolves.toBeUndefined();
+    expect(onVirtualRulesFailed).not.toHaveBeenCalled();
+    expect(settle).toHaveLength(2);
+  });
+
+  it('applies every call that runs after the last one ended', async () => {
+    const updateRules = vi.fn();
+    const processor = { updateRules };
+    for (const name of ['first', 'second']) {
+      await expect(
+        updateProcessorRules({
+          config: config([rule(name)]),
+          configDir: '/cfg',
+          processor,
+        }),
+      ).resolves.toBe(1);
+    }
+    expect(updateRules).toHaveBeenCalledTimes(2);
+  });
 });
