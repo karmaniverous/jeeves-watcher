@@ -59,9 +59,11 @@ const show = (file: string) => `/vcs/show?path={root}/${file}&commit={commit}`;
 
 /** Every slice scenario, in run order. */
 export const WIRE_SCENARIOS: readonly WireScenario[] = [
+  // Degraded first: status caches the collection figures (#317), so once a
+  // read has succeeded a failing store no longer fails the health check.
+  get('status degraded', '/status', { state: { degraded: true } }),
   get('status', '/status'),
   { name: 'status HEAD', method: 'HEAD', url: '/status' },
-  get('status degraded', '/status', { state: { degraded: true } }),
   get('config full', '/config'),
   get('config jsonpath', '/config?path=$.watch.paths'),
   get('config invalid jsonpath', '/config?path=$[(('),
