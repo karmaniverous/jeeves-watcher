@@ -43,19 +43,25 @@ export function singleExpressionPath(template: unknown): string | undefined {
   return SINGLE_PATH.exec(template)?.[1];
 }
 
+/** One path segment: `[literal key]` (dots allowed inside) or a bare name. */
+const SEGMENT = /\[[^\]]+\]|[^.]+/g;
+
 /**
- * Read the value at a dotted Handlebars path (`[x]` segments unwrapped).
- * Own properties only.
+ * Read the value at a dotted Handlebars path: `[x]` segments are unwrapped
+ * (a dot inside is part of the key), and a leading `this` is the attributes
+ * themselves. Own properties only.
  *
  * @param attributes - The attributes the template would render against.
  * @param path - A path from {@link singleExpressionPath}.
  * @returns The value, or `undefined` when any segment is missing.
  */
 export function lookupPath(attributes: RuleAttributes, path: string): unknown {
+  const segments = (path.match(SEGMENT) ?? []).map((s) =>
+    s.startsWith('[') ? s.slice(1, -1) : s,
+  );
+  if (segments[0] === 'this') segments.shift();
   let current: unknown = attributes;
-  for (const raw of path.split('.')) {
-    const segment =
-      raw.startsWith('[') && raw.endsWith(']') ? raw.slice(1, -1) : raw;
+  for (const segment of segments) {
     if (
       current === null ||
       typeof current !== 'object' ||

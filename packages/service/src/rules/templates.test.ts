@@ -39,7 +39,7 @@ describe('singleExpressionPath', () => {
 describe('lookupPath', () => {
   const attributes = {
     ...makeAttributes(),
-    json: { a: { b: [{ name: 'x' }] }, n: null },
+    json: { a: { b: [{ name: 'x' }] }, n: null, 'k.v': { deep: 1 } },
   } as RuleAttributes;
 
   it('reads a nested value, unwrapping [index] segments', () => {
@@ -51,6 +51,15 @@ describe('lookupPath', () => {
     expect(lookupPath(attributes, 'json.missing.x')).toBeUndefined();
     expect(lookupPath(attributes, 'json.n.x')).toBeUndefined();
     expect(lookupPath(attributes, 'json.a.b.[0].name.length')).toBeUndefined();
+  });
+
+  it('reads a [segment] holding a dot as one key', () => {
+    expect(lookupPath(attributes, 'json.[k.v].deep')).toBe(1);
+  });
+
+  it('reads a leading this as the attributes themselves', () => {
+    expect(lookupPath(attributes, 'this.json.a.b.[0].name')).toBe('x');
+    expect(lookupPath(attributes, 'this')).toBe(attributes);
   });
 
   it('reads own properties only', () => {
