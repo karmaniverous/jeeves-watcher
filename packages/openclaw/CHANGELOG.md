@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.21.0] - 2026-12-14
+
+### 💼 Other
+
+- Updated core
+- Updated sdk
+- [JEEVES-0] chore(deps): depend on @karmaniverous/jeeves ^0.17.0
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SoSEtXJz3mjyH4eV8FdtP9
+- [JEEVES-0] docs: the plugin builds on jeeves 0.17
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SoSEtXJz3mjyH4eV8FdtP9
+- Merge remote-tracking branch 'origin/main' into bugfix/status-cached-collection
+
+# Conflicts:
+#	packages/core/src/skill.generated.ts
+- Updated core
+- Updated sdk
+
+### 🧪 Testing
+
+- *(openclaw)* Assert the caret jeeves range in the manifest test
 ## [0.20.1] - 2026-11-23
 
 ### 💼 Other
@@ -9,6 +33,10 @@ All notable changes to this project will be documented in this file.
 - Updated dependencies
 - Updated core
 - Updated sdk
+
+### ⚙️ Miscellaneous Tasks
+
+- Release @karmaniverous/jeeves-watcher-openclaw v0.20.1
 ## [0.20.0] - 2026-11-13
 
 ### 🚀 Features
