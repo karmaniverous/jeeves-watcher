@@ -140,6 +140,15 @@ describe('array set elements (D209 parts 1 and 3)', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it('writes an element that is a path to strings as one joined element', async () => {
+    const { result } = await apply([
+      rule('thread', {
+        names: { type: 'array', set: ['{{json.participantNames}}'] },
+      }),
+    ]);
+    expect(result.metadata['names']).toEqual(['Ann,Bo']);
+  });
+
   it('drops an element that renders empty', async () => {
     const { result } = await apply([
       rule('thread', { tags: { type: 'array', set: ['{{json.title}}', 'x'] } }),

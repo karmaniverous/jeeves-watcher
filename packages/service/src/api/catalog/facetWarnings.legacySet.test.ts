@@ -3,24 +3,10 @@
  * The pre-0.5 `${…}` set check (D209 part 2): which sets it reports and the warning it logs.
  */
 
-import pino from 'pino';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
+import { schema, spyLogger } from '../../test/facetWarningsDeps';
 import { findLegacySetSyntax, warnLegacySetSyntax } from './facetWarnings';
-import type { RuleSchema } from './ruleSchemas';
-
-/** A silent logger whose `warn` is a spy. */
-function spyLogger() {
-  const logger = pino({ level: 'silent' });
-  const warn = vi.spyOn(logger, 'warn');
-  return { logger, warn };
-}
-
-/** One resolved rule schema. */
-const schema = (
-  name: string,
-  properties: RuleSchema['properties'],
-): RuleSchema => ({ rule: name, properties });
 
 describe('findLegacySetSyntax (D209 part 2)', () => {
   it('reports a ${…} set, in a string or an array element, once per property', () => {

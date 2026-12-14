@@ -1,9 +1,9 @@
 import { UI_HINTS } from '@karmaniverous/jeeves-watcher-core';
-import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 
 import { fakeStore, rule } from '../../test/countFacetsDeps';
 import { makeConfig } from '../../test/facetsDeps';
+import { schema, spyLogger } from '../../test/facetWarningsDeps';
 import {
   checkFacetConfig,
   findUnindexedFacetFields,
@@ -11,20 +11,7 @@ import {
   warnUnindexedFacetFields,
   warnUnknownUiHints,
 } from './facetWarnings';
-import { resolveRuleSchemas, type RuleSchema } from './ruleSchemas';
-
-/** A silent logger whose `warn` is a spy. */
-function spyLogger() {
-  const logger = pino({ level: 'silent' });
-  const warn = vi.spyOn(logger, 'warn');
-  return { logger, warn };
-}
-
-/** One resolved rule schema. */
-const schema = (
-  name: string,
-  properties: RuleSchema['properties'],
-): RuleSchema => ({ rule: name, properties });
+import { resolveRuleSchemas } from './ruleSchemas';
 
 describe('findUnknownUiHints', () => {
   it('reports each unknown hint once, with its rule and property', () => {
