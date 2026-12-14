@@ -113,7 +113,7 @@ describe('listFacets values from real rules (D209)', () => {
     return Object.fromEntries(list().facets.map((f) => [f.field, f.values]));
   }
 
-  it('lists no object text, legacy template or empty string', async () => {
+  it('lists no object text or empty string (the array-typed ${…} set fails coercion)', async () => {
     const facets = await index(BROKEN);
     expect(facets).toEqual({ participants: [], last_message_from: ['Ann'] });
   });

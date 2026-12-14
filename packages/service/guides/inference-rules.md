@@ -233,7 +233,8 @@ Templates use Handlebars `{{path.to.field}}` syntax against the attributes objec
 - **One bare path** (`"{{json.participantNames}}"`, nothing else in the string) is read as the raw value first. An array of primitives into an `array` property is written as the array. An object, or an array holding an object, is **not written**: the property is left unset, and the service logs one warning per rule and property. Write such values through a `map` (JsonMap) that picks the strings you want.
 - **Any other template** renders as text, as before: an array of strings into a `string` property is written as `"a,b"`.
 - **An empty render** (a missing path, an empty JSON value, a literal `""`) leaves the property unset, whatever its type.
-- **`${json.field}` is not a template.** It is the syntax before 0.5 (see [Migration](#migration-from-v1-to-v2)) and is written as plain text. The service warns about every `set` holding `${` at start, at each config reload and when a rule is registered.
+- **An array `set`** (`["{{json.a}}", "fixed"]`) resolves each string element the same way: an element that is one bare path to an object, or renders `""`, is dropped (an object also logs the warning), and other elements are kept. When every element is dropped, the property is left unset; `[]` is written as `[]`.
+- **`${json.field}` is not a template.** It is the syntax before 0.5 (see [Migration](#migration-from-v1-to-v2)) and is written as plain text: a `string` property records the literal text, also in the values index. The service warns about every `set` holding `${` (but not `${{`, a `$` before a Handlebars expression) at start, at each config reload and when a rule is registered, and names the Handlebars form to use.
 
 ---
 
