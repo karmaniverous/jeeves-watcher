@@ -1,6 +1,6 @@
 /**
  * @module app/updateProcessorRules
- * Gives the processor the full rule set: the config's rules plus every registered virtual rule, with a template engine built over both (#229). Used by a config reload and by a rule registration; the latest call wins when calls overlap.
+ * Gives the processor the full rule set: the config's rules plus every registered virtual rule, with a template engine built over both (#229). Used by a config reload and by a rule registration; when calls overlap, the newest call that builds wins and an older one never replaces it.
  */
 
 import type { InferenceRule, JeevesWatcherConfig } from '../config/types';
