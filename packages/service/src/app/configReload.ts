@@ -116,7 +116,7 @@ export async function reloadConfig(
 
     logger.info({ configPath, rules: compiledRules.length }, 'Config reloaded');
 
-    // Facet config warnings of the reloaded rules (D206 (3), (4)).
+    // Facet config warnings of the reloaded rules (D206 (3), (4), D209 part 2).
     await checkFacetConfig({
       config: newConfig,
       configDir: reloadConfigDir,

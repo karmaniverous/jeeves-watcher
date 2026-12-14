@@ -110,9 +110,12 @@ export interface LegacySetSyntax {
   set: string;
 }
 
+/** `${` not followed by `{`: `${{json.price}}` is a `$` before Handlebars. */
+const LEGACY = /\$\{(?!\{)/;
+
 /**
  * The properties whose `set` (or a string element of an array `set`) holds
- * `${`: the syntax before 0.5, which is written as plain text, never
+ * `${` (not `${{`): the syntax before 0.5, which is written as plain text, never
  * interpolated. One entry per rule and property. Pure.
  *
  * @param schemas - Resolved rule schemas.
@@ -126,7 +129,7 @@ export function findLegacySetSyntax(
     for (const [property, prop] of Object.entries(properties)) {
       const sets: unknown[] = Array.isArray(prop.set) ? prop.set : [prop.set];
       const legacy = sets.find(
-        (s): s is string => typeof s === 'string' && s.includes('${'),
+        (s): s is string => typeof s === 'string' && LEGACY.test(s),
       );
       if (legacy !== undefined) found.push({ rule, property, set: legacy });
     }
@@ -148,7 +151,7 @@ export function warnLegacySetSyntax(
   for (const legacy of findLegacySetSyntax(schemas)) {
     logger.warn(
       legacy,
-      `Rule "${legacy.rule}" property "${legacy.property}" has a set in the \${…} syntax, which is written as plain text, not interpolated. Use Handlebars: {{json.field}}`,
+      `Rule "${legacy.rule}" property "${legacy.property}" has a set in the \${…} syntax, which is written as plain text, not interpolated. Use Handlebars: ${legacy.set.replace(/\$\{(?!\{)([^}]*)\}/g, '{{$1}}')}`,
     );
   }
 }
@@ -220,8 +223,9 @@ export interface FacetConfigCheckDeps {
 }
 
 /**
- * The facet checks of a config load (the start, a reload): unknown hints
- * and unindexed facet fields of the configured rules. Never throws.
+ * The facet checks of a config load (the start, a reload): unknown hints,
+ * legacy `${…}` sets and unindexed facet fields of the configured rules.
+ * Never throws.
  *
  * @param deps - Config, config directory, facet store and logger.
  */

@@ -99,6 +99,7 @@ describe('findLegacySetSyntax (D209 part 2)', () => {
           ok: { type: 'string', set: '{{json.name}}' },
           none: { type: 'string' },
           price: { type: 'string', set: '$5' },
+          dollar: { type: 'string', set: '${{json.price}}' },
         }),
       ]),
     ).toEqual([
@@ -122,6 +123,7 @@ describe('warnLegacySetSyntax', () => {
         'Rule "a" property "old" has a set in the ${…} syntax',
       ),
     );
+    expect(warn.mock.calls[0]?.[1]).toContain('Use Handlebars: {{json.name}}');
   });
 
   it('is silent for Handlebars sets', () => {
