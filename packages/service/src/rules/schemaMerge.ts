@@ -10,7 +10,12 @@ import type Handlebars from 'handlebars';
 
 import type { RuleAttributes } from './attributes';
 import { coerceType } from './coerceType';
-import { resolveTemplateVars } from './templates';
+import {
+  holdsObject,
+  lookupPath,
+  resolveTemplateVars,
+  singleExpressionPath,
+} from './templates';
 
 /**
  * A property definition in a resolved schema.
@@ -180,16 +185,46 @@ export function extractSetValues(
 export { coerceType } from './coerceType';
 
 /**
+ * Resolve one string `set` against the attributes (D209 parts 1 and 3).
+ * A `set` that is exactly one `{{path}}` is read raw first: an object, or
+ * an array holding one, is unsafe (never rendered as `[object Object]`);
+ * an array of primitives into an `array` property is kept as the array.
+ * Anything else renders as a Handlebars template, and a render of `""`
+ * leaves the field unset.
+ *
+ * @returns `{ value }` (`undefined` = unset) or `{ unsafe: true }`.
+ */
+function resolveSetString(
+  template: string,
+  type: string | undefined,
+  attributes: RuleAttributes,
+  hbs: typeof Handlebars,
+): { value: unknown } | { unsafe: true } {
+  const path = singleExpressionPath(template);
+  if (path !== undefined) {
+    const raw = lookupPath(attributes, path);
+    if (holdsObject(raw)) return { unsafe: true };
+    if (Array.isArray(raw) && type === 'array') return { value: raw };
+  }
+  const rendered = resolveTemplateVars(template, attributes, hbs);
+  return { value: rendered === '' ? undefined : rendered };
+}
+
+/**
  * Resolve set templates against file attributes and coerce to declared types.
  *
  * @param schema - Resolved schema with type information.
  * @param attributes - File attributes for template variable resolution.
+ * @param hbs - Handlebars instance with registered helpers.
+ * @param onUnsafe - Called with the property name when its `set` resolves to
+ *   an object or an array holding one (the property is left unset).
  * @returns Resolved and type-coerced metadata.
  */
 export function resolveAndCoerce(
   schema: ResolvedSchema,
   attributes: RuleAttributes,
   hbs: typeof Handlebars,
+  onUnsafe?: (property: string) => void,
 ): Record<string, unknown> {
   const result: Record<string, unknown> = {};
 
@@ -206,11 +241,19 @@ export function resolveAndCoerce(
       continue;
     }
 
-    // Resolve template
-    const rawValue = resolveTemplateVars(setTemplate, attributes, hbs);
+    const resolved = resolveSetString(
+      setTemplate,
+      propDef.type,
+      attributes,
+      hbs,
+    );
+    if ('unsafe' in resolved) {
+      onUnsafe?.(propName);
+      continue;
+    }
 
     // Coerce to declared type - returns undefined on failure
-    const coerced = coerceType(rawValue, propDef.type) as
+    const coerced = coerceType(resolved.value, propDef.type) as
       string | number | boolean | object | undefined;
 
     // Only include if coercion succeeded

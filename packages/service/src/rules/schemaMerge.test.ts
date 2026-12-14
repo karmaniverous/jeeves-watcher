@@ -342,8 +342,8 @@ describe('resolveAndCoerce', () => {
 
     const result = resolveAndCoerce(schema, attributes, hbs);
 
-    // Empty string for string type is included, but numeric types omit empty
-    expect(result).toEqual({ domain: 'jira', missing_string: '' });
+    // An empty render leaves the field unset, whatever its type (D209 part 3)
+    expect(result).toEqual({ domain: 'jira' });
   });
 
   it('resolves Handlebars helpers in set expressions', () => {
