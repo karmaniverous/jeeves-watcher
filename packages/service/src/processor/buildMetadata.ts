@@ -30,6 +30,8 @@ interface MergedMetadata {
   renderedContent: string | null;
   /** Names of rules that matched. */
   matchedRules: string[];
+  /** Fields each matched rule records in the values index. */
+  ruleFields: Record<string, string[]>;
   /** The renderAs value from the highest-priority matched rule, or null. */
   renderAs: string | null;
   /** Interpolation failures of matched rules (recorded as an issue). */
@@ -79,6 +81,7 @@ export async function buildMergedMetadata(
     metadata: inferred,
     renderedContent,
     matchedRules,
+    ruleFields,
     renderAs,
     errors: ruleErrors,
   } = await applyRules(compiledRules, attributes, ruleOptions);
@@ -93,6 +96,7 @@ export async function buildMergedMetadata(
     extracted,
     renderedContent,
     matchedRules,
+    ruleFields,
     renderAs,
     ruleErrors,
     dates: {

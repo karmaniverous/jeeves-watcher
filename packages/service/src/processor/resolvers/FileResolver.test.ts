@@ -28,6 +28,7 @@ describe('FileResolver', () => {
       extracted: { text: 'body' },
       renderedContent: null,
       matchedRules: ['r'],
+      ruleFields: { r: ['domain'] },
       renderAs: null,
       dates: { createdAt: 1, modifiedAt: 2 },
     });
