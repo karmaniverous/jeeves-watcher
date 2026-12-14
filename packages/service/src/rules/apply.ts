@@ -20,6 +20,7 @@ import type { CompiledRule } from './compile';
 import { createJsonMapLib } from './jsonMapLib';
 import { resolveMapDefinition } from './resolveMap';
 import type { RuleApplicationError } from './ruleErrors';
+import { objectSetWarner, ruleFieldsOf } from './ruleFields';
 import {
   mergeSchemas,
   resolveAndCoerce,
@@ -115,9 +116,6 @@ export interface ApplyRulesOptions {
   warnedObjectSets?: Set<string>;
 }
 
-/** Object-valued `set` warnings already logged in this process. */
-const processWarnedObjectSets = new Set<string>();
-
 /** A content output of a rule: `render` (renderDoc) or `template`. */
 type OutputStage = Exclude<RuleApplicationError['stage'], 'schema'>;
 
@@ -154,7 +152,7 @@ export async function applyRules(
     customMapLib,
     globalSchemas,
     extractText,
-    warnedObjectSets = processWarnedObjectSets,
+    warnedObjectSets,
   } = options;
   const hbs = templateEngine?.hbs ?? createHandlebarsInstance();
 
@@ -208,14 +206,13 @@ export async function applyRules(
           mergedSchema,
           attributes,
           hbs,
-          (property) => {
-            const key = `${rule.name}\u0000${property}`;
-            if (warnedObjectSets.has(key)) return;
-            warnedObjectSets.add(key);
-            log.warn(
-              `Rule "${rule.name}" property "${property}": its set resolved to an object or an array holding one, which is not written; the field is left unset (logged once per rule and property)`,
-            );
-          },
+          objectSetWarner(
+            rule.name,
+            (msg) => {
+              log.warn(msg);
+            },
+            warnedObjectSets,
+          ),
         );
         for (const key of Object.keys(schemaOutput)) ruleProduced.add(key);
         merged = { ...merged, ...schemaOutput };
@@ -303,33 +300,4 @@ export async function applyRules(
     errors,
     ruleFields: ruleFieldsOf(matchedRules, produced, declared),
   };
-}
-
-/**
- * The fields each matched rule records (see `ApplyRulesResult.ruleFields`).
- * Pure.
- *
- * @param matchedRules - Matched rule names, in order.
- * @param produced - Fields each rule's `set` or `map` produced.
- * @param declared - Fields each rule's schema declares.
- * @returns Fields by rule name.
- */
-function ruleFieldsOf(
-  matchedRules: readonly string[],
-  produced: ReadonlyMap<string, ReadonlySet<string>>,
-  declared: ReadonlyMap<string, readonly string[]>,
-): Record<string, string[]> {
-  const producedByAny = new Set<string>();
-  for (const fields of produced.values()) {
-    for (const field of fields) producedByAny.add(field);
-  }
-  const result: Record<string, string[]> = {};
-  for (const rule of matchedRules) {
-    const fields = new Set(produced.get(rule));
-    for (const field of declared.get(rule) ?? []) {
-      if (!producedByAny.has(field)) fields.add(field);
-    }
-    result[rule] = [...fields];
-  }
-  return result;
 }

@@ -13,10 +13,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 
 import { registerApiHooks } from './apiHooks';
 import type { ApiServerOptions } from './apiServerOptions';
-import {
-  warnLegacySetSyntax,
-  warnUnknownUiHints,
-} from './catalog/facetWarnings';
+import { warnRuleSchemas } from './catalog/facetWarnings';
 import { resolveRuleSchemas } from './catalog/ruleSchemas';
 import { createConfigApplyCallback } from './configApplyCallback';
 import { createOnRulesChanged } from './onRulesChanged';
@@ -190,9 +187,10 @@ export function createApiServer(options: ApiServerOptions): FastifyInstance {
         // Unknown uiHints and legacy `${…}` sets of the registered rules
         // only (D206 (3), D209 part 2).
         warnRules: (rules) => {
-          const schemas = resolveRuleSchemas(rules, getConfig(), configDir);
-          warnUnknownUiHints(schemas, logger);
-          warnLegacySetSyntax(schemas, logger);
+          warnRuleSchemas(
+            resolveRuleSchemas(rules, getConfig(), configDir),
+            logger,
+          );
         },
       },
       ...(options.vcsCoordinator

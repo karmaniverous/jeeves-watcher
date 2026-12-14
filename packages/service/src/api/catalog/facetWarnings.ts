@@ -154,6 +154,21 @@ export function warnLegacySetSyntax(
 }
 
 /**
+ * Log the warnings that read only the rule schemas: unknown `uiHint`s and
+ * `${…}` sets.
+ *
+ * @param schemas - Resolved rule schemas.
+ * @param logger - Logger.
+ */
+export function warnRuleSchemas(
+  schemas: readonly RuleSchema[],
+  logger: pino.Logger,
+): void {
+  warnUnknownUiHints(schemas, logger);
+  warnLegacySetSyntax(schemas, logger);
+}
+
+/**
  * Log one `warn` per facet field with no payload index, or one `warn` when
  * the indexes cannot be read. Reads nothing when no schema has a facet
  * field. Never throws; creates nothing.
@@ -218,8 +233,7 @@ export async function checkFacetConfig(
     deps.config,
     deps.configDir,
   );
-  warnUnknownUiHints(schemas, deps.logger);
-  warnLegacySetSyntax(schemas, deps.logger);
+  warnRuleSchemas(schemas, deps.logger);
   if (deps.facetStore) {
     await warnUnindexedFacetFields(schemas, deps.facetStore, deps.logger);
   }
