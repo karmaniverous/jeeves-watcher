@@ -1,13 +1,16 @@
 /**
  * @module app/updateProcessorRules
- * Gives the processor the full rule set: the config's rules plus every registered virtual rule, with a template engine built from both (#229). Used by a config reload and by a rule registration.
+ * Gives the processor the full rule set: the config's rules plus every registered virtual rule, with a template engine built over both (#229). Used by a config reload and by a rule registration; the latest call wins when calls overlap.
  */
 
-import type { JeevesWatcherConfig } from '../config/types';
+import type { InferenceRule, JeevesWatcherConfig } from '../config/types';
 import type { WatcherProcessor } from '../processor';
 import { compileRules as defaultCompileRules } from '../rules';
 import type { VirtualRuleStore } from '../rules/virtualRules';
 import { buildTemplateEngineAndCustomMapLib } from './initialization';
+
+/** The processor as {@link updateProcessorRules} needs it. */
+type RulesProcessor = Pick<WatcherProcessor, 'updateRules'>;
 
 /** Dependencies for {@link updateProcessorRules}. */
 export interface UpdateProcessorRulesDeps {
@@ -16,38 +19,84 @@ export interface UpdateProcessorRulesDeps {
   /** Config directory (template helpers resolve against it). */
   configDir: string;
   /** The processor to update. */
-  processor: Pick<WatcherProcessor, 'updateRules'>;
+  processor: RulesProcessor;
   /** Registered virtual rules, if any. */
   virtualRuleStore?: Pick<VirtualRuleStore, 'getAll' | 'getCompiled'>;
   /** Rule compiler (defaults to the rules module's). */
   compileRules?: typeof defaultCompileRules;
+  /**
+   * When given, a failed build over config and virtual rules is retried over
+   * the config rules alone (a bad virtual rule must not block a reload), and
+   * this is called with the first error.
+   */
+  onVirtualRulesFailed?: (error: unknown) => void;
+}
+
+/** The latest call per processor; an earlier call that ends later is dropped. */
+const latest = new WeakMap<RulesProcessor, number>();
+let calls = 0;
+
+/**
+ * Build the template engine over `rules` and hand the compiled rules to the
+ * processor, unless a later call for the same processor started meanwhile.
+ *
+ * @returns Whether the processor was updated.
+ */
+async function apply(
+  deps: UpdateProcessorRulesDeps,
+  call: number,
+  rules: InferenceRule[],
+  compiled: Parameters<RulesProcessor['updateRules']>[0],
+): Promise<boolean> {
+  const { templateEngine, customMapLib } =
+    await buildTemplateEngineAndCustomMapLib(
+      { ...deps.config, inferenceRules: rules },
+      deps.configDir,
+    );
+  if (latest.get(deps.processor) !== call) return false;
+  deps.processor.updateRules(compiled, templateEngine, customMapLib);
+  return true;
 }
 
 /**
  * Compile the config's rules, add the virtual rules, rebuild the template
- * engine over both and hand all of it to the processor. Resolves once the
- * processor holds the new rules; rejects, leaving the processor as it was,
- * when the template engine cannot be built.
+ * engine over both and hand all of it to the processor. Rejects, leaving the
+ * processor as it was, when the engine cannot be built (and, with
+ * `onVirtualRulesFailed`, cannot be built over the config rules either).
  *
  * @param deps - Config, config directory, processor and virtual rules.
- * @returns The number of compiled rules the processor now holds.
+ * @returns The number of compiled rules the processor now holds, or
+ *   `undefined` when a later call superseded this one (nothing applied).
  */
 export async function updateProcessorRules(
   deps: UpdateProcessorRulesDeps,
-): Promise<number> {
-  const { config, configDir, processor, virtualRuleStore } = deps;
+): Promise<number | undefined> {
+  const call = ++calls;
+  latest.set(deps.processor, call);
   const compileRules = deps.compileRules ?? defaultCompileRules;
-  const configRules = config.inferenceRules ?? [];
-  const virtualRules = Object.values(virtualRuleStore?.getAll() ?? {}).flat();
+  const configRules = deps.config.inferenceRules ?? [];
+  const configCompiled = compileRules(configRules);
+  const virtualRules = Object.values(
+    deps.virtualRuleStore?.getAll() ?? {},
+  ).flat();
   const compiled = [
-    ...compileRules(configRules),
-    ...(virtualRuleStore?.getCompiled() ?? []),
+    ...configCompiled,
+    ...(deps.virtualRuleStore?.getCompiled() ?? []),
   ];
-  const { templateEngine, customMapLib } =
-    await buildTemplateEngineAndCustomMapLib(
-      { ...config, inferenceRules: [...configRules, ...virtualRules] },
-      configDir,
+  let held = compiled;
+  let applied: boolean;
+  try {
+    applied = await apply(
+      deps,
+      call,
+      [...configRules, ...virtualRules],
+      compiled,
     );
-  processor.updateRules(compiled, templateEngine, customMapLib);
-  return compiled.length;
+  } catch (error) {
+    if (!deps.onVirtualRulesFailed || virtualRules.length === 0) throw error;
+    deps.onVirtualRulesFailed(error);
+    held = configCompiled;
+    applied = await apply(deps, call, configRules, configCompiled);
+  }
+  return applied ? held.length : undefined;
 }

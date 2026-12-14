@@ -113,6 +113,12 @@ export async function reloadConfig(
       processor,
       virtualRuleStore: deps.virtualRuleStore,
       compileRules: deps.factories.compileRules,
+      onVirtualRulesFailed: (err) => {
+        logger.warn(
+          { err: normalizeError(err) },
+          'Config reload: the rule set with virtual rules failed to build; applying the config rules alone until the virtual rules change',
+        );
+      },
     });
 
     logger.info({ configPath, rules }, 'Config reloaded');

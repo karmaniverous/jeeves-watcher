@@ -68,8 +68,9 @@ export function createOnRulesChanged(deps: OnRulesChangedDeps): () => void {
     );
     void (async () => {
       // The reindex waits for the processor to hold the new rules (#228).
+      let applied: number | undefined;
       try {
-        await updateProcessorRules({
+        applied = await updateProcessorRules({
           config,
           configDir: dirname(configPath),
           processor,
@@ -82,6 +83,8 @@ export function createOnRulesChanged(deps: OnRulesChangedDeps): () => void {
         );
         return;
       }
+      // A later change superseded this one; its own reindex covers the globs.
+      if (applied === undefined) return;
       // Auto-trigger rules reindex scoped to the virtual rule globs (Fix 21)
       if (matchGlobs.length > 0) {
         await executeReindex(reindexDepsFrom(deps), {

@@ -3,7 +3,7 @@
  * The processor gets config and virtual rules together, with an engine built over both (#229).
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { InferenceRule, JeevesWatcherConfig } from '../config/types';
 import { VirtualRuleStore } from '../rules/virtualRules';
@@ -29,6 +29,13 @@ const config = (inferenceRules?: InferenceRule[]) =>
   ({ inferenceRules, watch: { paths: [] } }) as unknown as JeevesWatcherConfig;
 
 describe('updateProcessorRules', () => {
+  afterEach(() => {
+    vi.mocked(buildTemplateEngineAndCustomMapLib).mockResolvedValue({
+      templateEngine: 'engine',
+      customMapLib: 'lib',
+    } as never);
+  });
+
   it('compiles config rules, then virtual rules, and builds the engine over both', async () => {
     const store = new VirtualRuleStore();
     store.register('plugin', [rule('virtual')]);
@@ -83,5 +90,83 @@ describe('updateProcessorRules', () => {
       }),
     ).rejects.toThrow('bad helper');
     expect(updateRules).not.toHaveBeenCalled();
+  });
+
+  it('applies only the latest of two overlapping calls', async () => {
+    const resolvers: Array<(v: unknown) => void> = [];
+    vi.mocked(buildTemplateEngineAndCustomMapLib).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvers.push(resolve as (v: unknown) => void);
+        }),
+    );
+    const updateRules = vi.fn();
+    const processor = { updateRules };
+    const store = new VirtualRuleStore();
+    const first = updateProcessorRules({
+      config: config([rule('configured')]),
+      configDir: '/cfg',
+      processor,
+    });
+    store.register('plugin', [rule('virtual')]);
+    const second = updateProcessorRules({
+      config: config([rule('configured')]),
+      configDir: '/cfg',
+      processor,
+      virtualRuleStore: store,
+    });
+    resolvers[1]?.({ templateEngine: 'new', customMapLib: 'lib' });
+    await expect(second).resolves.toBe(2);
+    resolvers[0]?.({ templateEngine: 'old', customMapLib: 'lib' });
+    await expect(first).resolves.toBeUndefined();
+    expect(updateRules).toHaveBeenCalledOnce();
+    expect(updateRules.mock.calls[0]?.[1]).toBe('new');
+  });
+
+  it('falls back to the config rules when the virtual rules break the build', async () => {
+    vi.mocked(buildTemplateEngineAndCustomMapLib).mockRejectedValueOnce(
+      new Error('missing template'),
+    );
+    const store = new VirtualRuleStore();
+    store.register('plugin', [rule('virtual')]);
+    const updateRules = vi.fn();
+    const onVirtualRulesFailed = vi.fn();
+
+    const count = await updateProcessorRules({
+      config: config([rule('configured')]),
+      configDir: '/cfg',
+      processor: { updateRules },
+      virtualRuleStore: store,
+      onVirtualRulesFailed,
+    });
+
+    expect(count).toBe(1);
+    expect(onVirtualRulesFailed).toHaveBeenCalledWith(
+      new Error('missing template'),
+    );
+    const compiled = updateRules.mock.calls[0]?.[0] as Array<{
+      rule: InferenceRule;
+    }>;
+    expect(compiled.map((c) => c.rule.name)).toEqual(['configured']);
+    expect(
+      vi.mocked(buildTemplateEngineAndCustomMapLib).mock.calls.at(-1)?.[0],
+    ).toMatchObject({ inferenceRules: [rule('configured')] });
+  });
+
+  it('rethrows without a fallback when there are no virtual rules', async () => {
+    vi.mocked(buildTemplateEngineAndCustomMapLib).mockRejectedValueOnce(
+      new Error('bad helper'),
+    );
+    const onVirtualRulesFailed = vi.fn();
+    await expect(
+      updateProcessorRules({
+        config: config([rule('configured')]),
+        configDir: '/cfg',
+        processor: { updateRules: vi.fn() },
+        virtualRuleStore: new VirtualRuleStore(),
+        onVirtualRulesFailed,
+      }),
+    ).rejects.toThrow('bad helper');
+    expect(onVirtualRulesFailed).not.toHaveBeenCalled();
   });
 });

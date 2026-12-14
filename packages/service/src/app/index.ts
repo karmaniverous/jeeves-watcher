@@ -270,8 +270,7 @@ export class JeevesWatcher {
   }
 
   private async reloadConfig(): Promise<void> {
-    const logger = this.logger;
-    const processor = this.processor;
+    const { logger, processor } = this;
     if (!logger || !processor || !this.configPath) return;
 
     const { config, watcher, gitignoreFilter } = this;

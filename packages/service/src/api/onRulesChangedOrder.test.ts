@@ -11,6 +11,7 @@ import { VirtualRuleStore } from '../rules/virtualRules';
 const engine = vi.hoisted(() => ({
   resolve: undefined as undefined | ((value: unknown) => void),
   reject: undefined as undefined | ((error: Error) => void),
+  resolvers: [] as Array<(value: unknown) => void>,
 }));
 
 vi.mock('../app/initialization', () => ({
@@ -19,6 +20,7 @@ vi.mock('../app/initialization', () => ({
       new Promise((resolve, reject) => {
         engine.resolve = resolve;
         engine.reject = reject;
+        engine.resolvers.push(resolve);
       }),
   ),
 }));
@@ -99,5 +101,21 @@ describe('onRulesChanged ordering (#228)', () => {
     expect(processor.updateRules.mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(executeReindex).mock.invocationCallOrder[0],
     );
+  });
+
+  it('skips the reindex of a change a later one superseded', async () => {
+    const { processor, onRulesChanged } = setup();
+    engine.resolvers.length = 0;
+    onRulesChanged();
+    onRulesChanged();
+    const built = { templateEngine: undefined, customMapLib: undefined };
+    engine.resolvers[1]?.(built);
+    engine.resolvers[0]?.(built);
+    await vi.waitFor(() => {
+      expect(executeReindex).toHaveBeenCalledOnce();
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(executeReindex).toHaveBeenCalledOnce();
+    expect(processor.updateRules).toHaveBeenCalledOnce();
   });
 });
