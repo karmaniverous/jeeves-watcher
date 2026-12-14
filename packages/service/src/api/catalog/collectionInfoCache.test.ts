@@ -1,12 +1,13 @@
 /**
  * @module api/catalog/collectionInfoCache.test
- * `GET /status` collection figures from a cache (#317): fast answers while the vector store is slow, background refresh, age, and errors.
+ * `GET /status` collection figures from a cache (#317): bounded waits while the vector store is slow, refresh of stale figures, age, and errors that never carry the store's own text.
  */
 
 import { describe, expect, it, vi } from 'vitest';
 
 import {
   COLLECTION_INFO_UNAVAILABLE,
+  COLLECTION_READ_FAILED,
   type CollectionFigures,
   CollectionInfoCache,
 } from './collectionInfoCache';
@@ -29,11 +30,35 @@ function controlledFetch() {
 /** Let settled promises run their handlers. */
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
+/** A cache with warm figures (1 point) read at time 0, on a test clock. */
+async function warmCache(
+  options: { refreshMs?: number; slowMs?: number; readWaitMs?: number } = {},
+) {
+  const { fetch, calls } = controlledFetch();
+  const clock = { now: 0 };
+  const onReadFailed = vi.fn();
+  const cache = new CollectionInfoCache(fetch, {
+    now: () => clock.now,
+    refreshMs: 100,
+    readWaitMs: 5,
+    onReadFailed,
+    ...options,
+  });
+  const first = cache.read();
+  calls[0]?.resolve({ pointCount: 1, dimensions: 3 });
+  await first;
+  return { cache, fetch, calls, clock, onReadFailed };
+}
+
 describe('CollectionInfoCache', () => {
-  it('answers the first read once the figures arrive within the wait', async () => {
+  it('answers the first read as soon as the figures arrive', async () => {
     const { fetch, calls } = controlledFetch();
     let now = 1_000;
-    const cache = new CollectionInfoCache(fetch, { now: () => now });
+    // A wait far beyond the test timeout: only the read's end can answer.
+    const cache = new CollectionInfoCache(fetch, {
+      now: () => now,
+      readWaitMs: 60_000,
+    });
     const read = cache.read();
     now = 1_010;
     calls[0]?.resolve({ pointCount: 7, dimensions: 3 });
@@ -44,25 +69,48 @@ describe('CollectionInfoCache', () => {
     });
   });
 
-  it('throws when no figures arrive within the first wait', async () => {
+  it('throws a fixed message, with the cause, when there are no figures', async () => {
+    const { fetch, calls } = controlledFetch();
+    const cache = new CollectionInfoCache(fetch, { readWaitMs: 60_000 });
+    const read = cache.read();
+    const cause = new Error('connect ECONNREFUSED 10.0.0.5:6333');
+    calls[0]?.reject(cause);
+    const error = await read.then(
+      () => new Error('resolved'),
+      (e: unknown) => e as Error,
+    );
+    expect(error.message).toBe(COLLECTION_INFO_UNAVAILABLE);
+    expect(error.cause).toBe(cause);
+  });
+
+  it('throws when no figures arrive within the wait', async () => {
     const { fetch } = controlledFetch();
-    const cache = new CollectionInfoCache(fetch, { firstReadWaitMs: 5 });
+    const cache = new CollectionInfoCache(fetch, { readWaitMs: 5 });
     await expect(cache.read()).rejects.toThrow(COLLECTION_INFO_UNAVAILABLE);
   });
 
-  it('serves cached figures at once while a refresh is slow, then reports it', async () => {
-    const { fetch, calls } = controlledFetch();
-    let now = 0;
-    const cache = new CollectionInfoCache(fetch, {
-      now: () => now,
-      refreshMs: 100,
-      slowMs: 1_000,
+  it('refreshes stale figures from the boundary on, and shows a quick read in the same reply', async () => {
+    const { cache, fetch, calls, clock } = await warmCache({
+      readWaitMs: 60_000,
     });
-    const first = cache.read();
-    calls[0]?.resolve({ pointCount: 1, dimensions: 3 });
-    await first;
+    clock.now = 99;
+    await cache.read();
+    expect(fetch).toHaveBeenCalledOnce();
 
-    now = 150; // stale: starts a refresh, answers from the cache
+    clock.now = 100;
+    const read = cache.read();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    calls[1]?.resolve({ pointCount: 2, dimensions: 3 });
+    await expect(read).resolves.toEqual({
+      pointCount: 2,
+      dimensions: 3,
+      ageMs: 0,
+    });
+  });
+
+  it('answers from the cache after the wait while a refresh is slow, then reports it', async () => {
+    const { cache, fetch, calls, clock } = await warmCache({ slowMs: 1_000 });
+    clock.now = 150;
     await expect(cache.read()).resolves.toEqual({
       pointCount: 1,
       dimensions: 3,
@@ -70,9 +118,12 @@ describe('CollectionInfoCache', () => {
     });
     expect(fetch).toHaveBeenCalledTimes(2);
 
-    now = 1_200; // the refresh has run for over slowMs
-    const slow = await cache.read();
-    expect(slow.error).toContain('taken over 1000 ms');
+    clock.now = 1_149; // in flight 999 ms
+    expect((await cache.read()).error).toBeUndefined();
+    clock.now = 1_150; // in flight exactly slowMs
+    expect((await cache.read()).error).toBe(
+      'Reading the collection figures has taken over 1000 ms.',
+    );
     expect(fetch).toHaveBeenCalledTimes(2); // one read at a time
 
     calls[1]?.resolve({ pointCount: 2, dimensions: 3 });
@@ -84,64 +135,39 @@ describe('CollectionInfoCache', () => {
     });
   });
 
-  it('keeps the last figures and reports a failed refresh until one succeeds', async () => {
-    const { fetch, calls } = controlledFetch();
-    let now = 0;
-    const cache = new CollectionInfoCache(fetch, {
-      now: () => now,
-      refreshMs: 100,
+  it('reports a failed read in the same reply with fixed text, logs it once per outage, and clears it', async () => {
+    const { cache, calls, clock, onReadFailed } = await warmCache({
+      readWaitMs: 60_000,
     });
-    const first = cache.read();
-    calls[0]?.resolve({ pointCount: 1, dimensions: 3 });
-    await first;
-
-    now = 200;
-    await cache.read();
-    calls[1]?.reject(new Error('qdrant down'));
-    await flush();
-    const failed = await cache.read(); // starts a third read
-    expect(failed).toMatchObject({ pointCount: 1, ageMs: 200 });
-    expect(failed.error).toBe(
-      'Reading the collection figures failed: qdrant down',
-    );
-
-    calls[2]?.resolve({ pointCount: 5, dimensions: 3 });
-    await flush();
-    expect((await cache.read()).error).toBeUndefined();
-  });
-
-  it('does not refresh fresh figures', async () => {
-    const { fetch, calls } = controlledFetch();
-    let now = 0;
-    const cache = new CollectionInfoCache(fetch, {
-      now: () => now,
-      refreshMs: 100,
+    const cause = new Error('connect ECONNREFUSED 10.0.0.5:6333');
+    clock.now = 200;
+    const failing = cache.read();
+    calls[1]?.reject(cause);
+    const failed = await failing;
+    expect(failed).toEqual({
+      pointCount: 1,
+      dimensions: 3,
+      ageMs: 200,
+      error: COLLECTION_READ_FAILED,
     });
-    const first = cache.read();
-    calls[0]?.resolve({ pointCount: 1, dimensions: 3 });
-    await first;
-    now = 99;
-    await cache.read();
-    expect(fetch).toHaveBeenCalledOnce();
-  });
+    expect(onReadFailed).toHaveBeenCalledExactlyOnceWith(cause);
 
-  it('reports a failure that is not an Error by its text', async () => {
-    let now = 0;
-    const fetch = vi
-      .fn<() => Promise<CollectionFigures>>()
-      .mockReturnValue(new Promise(() => undefined))
-      .mockResolvedValueOnce({ pointCount: 1, dimensions: 3 })
-      .mockRejectedValueOnce('timeout');
-    const cache = new CollectionInfoCache(fetch, {
-      now: () => now,
-      refreshMs: 1,
-    });
-    await cache.read();
-    now = 5;
-    await cache.read();
-    await flush();
-    expect((await cache.read()).error).toBe(
-      'Reading the collection figures failed: timeout',
-    );
+    // Still down: the next read fails too, without a second log line.
+    const again = cache.read();
+    calls[2]?.reject(new Error('still down'));
+    expect((await again).error).toBe(COLLECTION_READ_FAILED);
+    expect(onReadFailed).toHaveBeenCalledOnce();
+
+    // Back up: the reply that starts the read already shows the recovery.
+    const recovered = cache.read();
+    calls[3]?.resolve({ pointCount: 5, dimensions: 3 });
+    expect(await recovered).toEqual({ pointCount: 5, dimensions: 3, ageMs: 0 });
+
+    // A new outage is logged again.
+    clock.now = 400;
+    const next = cache.read();
+    calls[4]?.reject(cause);
+    await next;
+    expect(onReadFailed).toHaveBeenCalledTimes(2);
   });
 });

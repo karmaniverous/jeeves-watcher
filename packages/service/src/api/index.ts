@@ -102,6 +102,7 @@ export function createApiServer(options: ApiServerOptions): FastifyInstance {
       cacheTtlMs,
       status: {
         vectorStore,
+        logger,
         getConfig,
         version,
         reindexTracker,

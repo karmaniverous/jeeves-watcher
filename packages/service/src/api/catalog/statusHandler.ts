@@ -14,7 +14,9 @@ import type {
   SystemIndexes,
   VcsHealth,
 } from '@karmaniverous/jeeves-watcher-core';
+import type pino from 'pino';
 
+import { normalizeError } from '../../util/normalizeError';
 import type { InitialScanTracker } from '../InitialScanTracker';
 import type { ReindexTracker } from '../ReindexTracker';
 import {
@@ -55,6 +57,8 @@ export interface CatalogStatusDeps {
   getIndexCheckHealth?: () => IndexCheckHealth;
   /** Timing of the cached collection figures (#317). */
   collectionInfo?: CollectionInfoCacheOptions;
+  /** Logs a failed read of the collection figures with its cause (#317). */
+  logger?: Pick<pino.Logger, 'warn'>;
 }
 
 /**
@@ -109,15 +113,28 @@ export function createCatalogStatusSource(
 /** The undecorated status handler. */
 function statusSource(deps: CatalogStatusDeps): StatusHandler {
   const { vectorStore } = deps;
+  const { logger } = deps;
   const collectionInfo = new CollectionInfoCache(
     () => vectorStore.getCollectionInfo(),
-    deps.collectionInfo,
+    {
+      ...(logger
+        ? {
+            onReadFailed: (err: unknown) => {
+              logger.warn(
+                { err: normalizeError(err) },
+                'Reading the collection figures failed',
+              );
+            },
+          }
+        : {}),
+      ...deps.collectionInfo,
+    },
   );
   return createStatusHandler({
     name: 'watcher',
     version: deps.version ?? 'unknown',
     getHealth: async () => {
-      // Cached figures (#317): never waits on a slow vector store once known.
+      // Cached figures (#317): waits at most readWaitMs on the vector store.
       const snapshot = await collectionInfo.read();
       return {
         collection: {

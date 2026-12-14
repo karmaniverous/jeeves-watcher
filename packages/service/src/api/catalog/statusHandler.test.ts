@@ -5,8 +5,9 @@
  * tracker is given.
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { COLLECTION_READ_FAILED } from './collectionInfoCache';
 import { createCatalogStatusSource } from './statusHandler';
 
 describe('createCatalogStatusSource', () => {
@@ -82,7 +83,12 @@ describe('GET /status with a slow vector store (#317)', () => {
       },
       getConfig: () => ({ vectorStore: { collectionName: 'watcher' } }),
       reindexTracker: { getStatus: () => ({ active: false }) } as never,
-      collectionInfo: { now: () => now, refreshMs: 1_000, slowMs: 2_000 },
+      collectionInfo: {
+        now: () => now,
+        refreshMs: 1_000,
+        slowMs: 2_000,
+        readWaitMs: 50,
+      },
     });
     await source();
 
@@ -103,5 +109,37 @@ describe('GET /status with a slow vector store (#317)', () => {
       pointCount: 7,
       error: expect.stringContaining('taken over') as unknown,
     });
+  });
+
+  it('logs a failed read with its cause and reports it without the store text', async () => {
+    let calls = 0;
+    let now = 0;
+    const warn = vi.fn();
+    const source = createCatalogStatusSource({
+      vectorStore: {
+        getCollectionInfo: () =>
+          ++calls === 1
+            ? Promise.resolve({ pointCount: 7, dimensions: 3 })
+            : Promise.reject(new Error('connect ECONNREFUSED 10.0.0.5:6333')),
+      },
+      getConfig: () => ({ vectorStore: { collectionName: 'watcher' } }),
+      reindexTracker: { getStatus: () => ({ active: false }) } as never,
+      logger: { warn },
+      collectionInfo: { now: () => now, refreshMs: 1_000 },
+    });
+    await source();
+
+    now = 5_000;
+    const down = await source();
+    expect(down.body.status).toBe('degraded');
+    expect(down.body.health['collection']).toMatchObject({
+      pointCount: 7,
+      error: COLLECTION_READ_FAILED,
+    });
+    expect(JSON.stringify(down.body)).not.toContain('ECONNREFUSED');
+    expect(warn).toHaveBeenCalledOnce();
+    expect(String(warn.mock.calls[0]?.[1])).toBe(
+      'Reading the collection figures failed',
+    );
   });
 });
