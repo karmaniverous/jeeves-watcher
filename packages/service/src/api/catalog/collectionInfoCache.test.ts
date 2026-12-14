@@ -111,12 +111,15 @@ describe('CollectionInfoCache', () => {
     await first;
   });
 
-  it('never reports a negative age, and refreshes, when the clock steps back', async () => {
+  it('never reports a negative age when the clock steps back, and refreshes once it catches up', async () => {
     const { cache, fetch, clock } = await warmCache();
     clock.now = -5_000;
     const snapshot = await cache.read();
     expect(snapshot.ageMs).toBe(0);
     expect(fetch).toHaveBeenCalledOnce();
+    clock.now = 100; // refreshMs past the read
+    await cache.read();
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it('uses a monotonic clock by default', async () => {
