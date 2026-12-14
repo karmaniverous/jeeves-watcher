@@ -136,7 +136,13 @@ export async function executeReindex(
     const targets = prepared ?? (await prepareReindex(deps, scope, path));
     const { fileList, sources } = targets;
     plan = targets.plan;
-    if (scope === 'full' && valuesManager) {
+    // A full reindex, and a rules reindex over every watched file, rebuild
+    // the values index from scratch, so values no document still holds go
+    // (D209 part 4). A rules reindex limited to some roots keeps it.
+    if (
+      valuesManager &&
+      (scope === 'full' || (scope === 'rules' && !pathArray?.length))
+    ) {
       valuesManager.clearAll();
     }
 

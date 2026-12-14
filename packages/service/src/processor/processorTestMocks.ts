@@ -124,6 +124,7 @@ export function defaultMergedMetadata(overrides: Record<string, unknown> = {}) {
     extracted: { text: 'hello world', frontmatter: null, json: null },
     renderedContent: null,
     matchedRules: ['rule1'],
+    ruleFields: { rule1: ['domain'] },
     inferred: { domain: 'test' },
     enrichment: null,
     attributes: {},

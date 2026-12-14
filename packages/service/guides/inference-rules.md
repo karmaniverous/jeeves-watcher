@@ -226,7 +226,15 @@ The `set` keyword within a property schema serves three purposes:
 }
 ```
 
-Templates use Handlebars `{{path.to.field}}` syntax against the attributes object, without HTML escaping; registered `templateHelpers` are available. Undefined paths resolve to an empty string. A non-string `set` value (for example a number) is passed to coercion unchanged. Properties without `set` produce no value.
+Templates use Handlebars `{{path.to.field}}` syntax against the attributes object, without HTML escaping; registered `templateHelpers` are available. A non-string `set` value (for example a number) is passed to coercion unchanged. Properties without `set` produce no value.
+
+**What a `set` can write** (0.23.0):
+
+- **One bare path** (`"{{json.participantNames}}"`, nothing else in the string) is read as the raw value first. An array of primitives into an `array` property is written as the array. An object, or an array holding an object, is **not written**: the property is left unset, and the service logs one warning per rule and property. Write such values through a `map` (JsonMap) that picks the strings you want.
+- **Any other template** renders as text, as before: an array of strings into a `string` property is written as `"a,b"`.
+- **An empty render** (a missing path, an empty JSON value, a literal `""`) leaves the property unset, whatever its type.
+- **An array `set`** (`["{{json.a}}", "fixed"]`) resolves each string element the same way: an element that is one bare path to an object, or renders `""`, is dropped (an object also logs the warning), and other elements are kept. An element is never spread: `["{{json.participantNames}}"]` writes one element, `"Ann,Bo"`; set the property to `"{{json.participantNames}}"` to write the array. When every element is dropped, the property is left unset; `[]` is written as `[]`.
+- **`${json.field}` is not a template.** It is the syntax before 0.5 (see [Migration](#migration-from-v1-to-v2)) and is written as plain text: a `string` property records the literal text, also in the values index. The service warns about every `set` holding `${` (but not `${{`, a `$` before a Handlebars expression) at start, at each config reload and when a rule is registered, and names the Handlebars form to use.
 
 ---
 
@@ -236,14 +244,14 @@ After template interpolation, values are automatically coerced to their declared
 
 | Type | Coercion Rules | Examples |
 | --- | --- | --- |
-| `string` | Strings unchanged; numbers and booleans stringified; objects and arrays JSON-stringified | `"42"` → `"42"`, `""` → `""` |
+| `string` | Strings unchanged; numbers and booleans stringified; objects and arrays JSON-stringified | `"42"` → `"42"` |
 | `integer` | The trimmed string must be exactly an integer; numbers must be integers; else `undefined` | `"42"` → `42`, `"42.5"` → `undefined`, `""` → `undefined` |
 | `number` | Parse as float (`parseFloat`); non-finite → `undefined` | `"3.14"` → `3.14`, `""` → `undefined` |
 | `boolean` | `"true"` / `"false"` (case-insensitive) or a boolean; else `undefined` | `"TRUE"` → `true`, `""` → `undefined` |
 | `array` | Parse JSON array string; already array → passthrough | `"[1,2,3]"` → `[1,2,3]`, `[1,2]` → `[1,2]` |
 | `object` | Parse JSON object string; already object → passthrough | `"{\"x\":1}"` → `{x:1}` |
 
-**Empty string behavior:** Empty strings (`""`) coerce to `undefined` for all non-string types, and `null` coerces to `undefined` for every type. A property whose value coerces to `undefined` is left out of the metadata, so invalid data never reaches Qdrant.
+**Empty string behavior:** A `set` that renders `""` leaves the property unset for every type (before 0.23.0 a `string` property kept `""`), and `null` coerces to `undefined` for every type. A property whose value coerces to `undefined` is left out of the metadata, so invalid data never reaches Qdrant.
 
 **Example:**
 
@@ -521,7 +529,7 @@ Every embedded point includes a `matched_rules` field: an array of the names of 
 
 ## Values Index (Runtime)
 
-The watcher maintains a **values index** (`values.v8` in `stateDir`, a V8-serialized file) tracking distinct values per rule. For each rule that matched a document, the distinct values of the document's metadata fields are recorded under that rule's name. Only trackable primitives (string, number, boolean) are indexed; arrays contribute their primitive elements.
+The watcher maintains a **values index** (`values.v8` in `stateDir`, a V8-serialized file) tracking distinct values per rule. For each rule that matched a document, the document's values of that rule's own fields are recorded under its name: the fields its schema `set` or its `map` produced, plus the fields its schema declares that no matched rule produced (so a value set only by enrichment is still listed). A field another rule produced is not listed under this one (0.23.0; before, every field of the document was). Only trackable primitives (string, number, boolean) are indexed; arrays contribute their primitive elements.
 
 **Purpose:** Populate dropdowns for the list hints (`dropdown`, `tags`, `select`, `multiselect`) when no `enum` is declared in the schema. Values are kept per rule, never per tenant: a UI serving several tenants fills its lists from `POST /search/facets/counts` under the tenant filter instead (see [Facets](./facets.md#several-tenants)).
 
@@ -546,10 +554,10 @@ Values are kept sorted.
 **Update dynamics:**
 
 - **On each embed, rules re-application and file move:** Values are upserted (set-add) for the matched rules
-- **Prior to full reindex:** Entire values index is cleared, then rebuilt from scratch
-- **Prior to issues reindex:** Values index is not cleared (only issue files are re-processed)
+- **Prior to a full reindex, or a `rules` reindex without `path`:** Entire values index is cleared, then rebuilt from scratch (the `rules` scope since 0.23.0)
+- **Prior to an issues, path, or `rules` reindex with `path`:** Values index is not cleared
 
-**Deletion behavior:** When a file is deleted, its chunks are removed from Qdrant but the values index is **not updated** (no reference counting). Stale values persist until the next full reindex. This is acceptable: a stale value in a dropdown is cosmetic, not a correctness issue.
+**Deletion behavior:** When a file is deleted, its chunks are removed from Qdrant but the values index is **not updated** (no reference counting). Stale values persist until the next full reindex, or `rules` reindex without `path`. This is acceptable: a stale value in a dropdown is cosmetic, not a correctness issue.
 
 **Queryable via JSONPath:**
 

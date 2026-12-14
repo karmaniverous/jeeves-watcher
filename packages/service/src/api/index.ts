@@ -13,7 +13,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 
 import { registerApiHooks } from './apiHooks';
 import type { ApiServerOptions } from './apiServerOptions';
-import { warnUnknownUiHints } from './catalog/facetWarnings';
+import { warnRuleSchemas } from './catalog/facetWarnings';
 import { resolveRuleSchemas } from './catalog/ruleSchemas';
 import { createConfigApplyCallback } from './configApplyCallback';
 import { createOnRulesChanged } from './onRulesChanged';
@@ -184,9 +184,10 @@ export function createApiServer(options: ApiServerOptions): FastifyInstance {
         virtualRuleStore,
         logger,
         onRulesChanged,
-        // Unknown uiHints of the registered rules only (D206 (3)).
+        // Unknown uiHints and legacy `${…}` sets of the registered rules
+        // only (D206 (3), D209 part 2).
         warnRules: (rules) => {
-          warnUnknownUiHints(
+          warnRuleSchemas(
             resolveRuleSchemas(rules, getConfig(), configDir),
             logger,
           );

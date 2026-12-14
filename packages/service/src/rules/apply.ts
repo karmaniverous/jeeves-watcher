@@ -20,6 +20,7 @@ import type { CompiledRule } from './compile';
 import { createJsonMapLib } from './jsonMapLib';
 import { resolveMapDefinition } from './resolveMap';
 import type { RuleApplicationError } from './ruleErrors';
+import { objectSetWarner, RuleFieldTracker } from './ruleFields';
 import {
   mergeSchemas,
   resolveAndCoerce,
@@ -81,6 +82,13 @@ export interface ApplyRulesResult {
    * of matched rules, in order. Each was also logged as a warning.
    */
   errors: RuleApplicationError[];
+  /**
+   * The fields whose values each matched rule records in the values index
+   * (D209 part 4): the fields its own schema `set` or `map` produced, plus
+   * the fields its schema declares that no matched rule produced (set only
+   * by enrichment, if at all). Keyed by rule name, in match order.
+   */
+  ruleFields: Record<string, string[]>;
 }
 
 /**
@@ -101,6 +109,11 @@ export interface ApplyRulesOptions {
   globalSchemas?: Record<string, SchemaEntry>;
   /** Optional callback to extract text from a file path (for fetchSiblings). */
   extractText?: (filePath: string) => string | undefined;
+  /**
+   * `rule\u0000property` keys already warned about an object-valued `set`,
+   * so each is logged once (defaults to one set for the process).
+   */
+  warnedObjectSets?: Set<string>;
 }
 
 /** A content output of a rule: `render` (renderDoc) or `template`. */
@@ -139,6 +152,7 @@ export async function applyRules(
     customMapLib,
     globalSchemas,
     extractText,
+    warnedObjectSets,
   } = options;
   const hbs = templateEngine?.hbs ?? createHandlebarsInstance();
 
@@ -154,6 +168,7 @@ export async function applyRules(
   let renderAs: string | null = null;
   const matchedRules: string[] = [];
   const errors: RuleApplicationError[] = [];
+  const fields = new RuleFieldTracker();
   const log: RuleLogger = logger ?? console;
 
   /** Record an interpolation failure; returns its message. */
@@ -170,6 +185,7 @@ export async function applyRules(
   for (const [, { rule, validate }] of compiledRules.entries()) {
     if (!validate(attributes)) continue;
     matchedRules.push(rule.name);
+    fields.match(rule.name);
     // Resolve renderAs (last-match-wins)
     if (rule.renderAs) renderAs = rule.renderAs;
 
@@ -182,7 +198,20 @@ export async function applyRules(
         });
         validateSchemaCompleteness(mergedSchema, rule.name);
         validateFacetTypes(mergedSchema, rule.name);
-        const schemaOutput = resolveAndCoerce(mergedSchema, attributes, hbs);
+        fields.declare(Object.keys(mergedSchema.properties));
+        const schemaOutput = resolveAndCoerce(
+          mergedSchema,
+          attributes,
+          hbs,
+          objectSetWarner(
+            rule.name,
+            (msg) => {
+              log.warn(msg);
+            },
+            warnedObjectSets,
+          ),
+        );
+        fields.produce(Object.keys(schemaOutput));
         merged = { ...merged, ...schemaOutput };
       } catch (error) {
         const message = fail(rule.name, 'schema', error);
@@ -207,6 +236,7 @@ export async function applyRules(
           typeof mapOutput === 'object' &&
           !Array.isArray(mapOutput)
         ) {
+          fields.produce(Object.keys(mapOutput));
           merged = { ...merged, ...(mapOutput as Record<string, unknown>) };
         } else {
           log.warn(
@@ -259,5 +289,12 @@ export async function applyRules(
     }
   }
 
-  return { metadata: merged, renderedContent, matchedRules, renderAs, errors };
+  return {
+    metadata: merged,
+    renderedContent,
+    matchedRules,
+    renderAs,
+    errors,
+    ruleFields: fields.ruleFields(),
+  };
 }

@@ -81,11 +81,7 @@ export class FileResolver implements DocumentResolver<string> {
       logLabel: 'File',
       // Values must reflect current rule matches even when content is unchanged.
       onResolved: () => {
-        updateValues(
-          this.ctx.valuesManager,
-          built.matchedRules,
-          built.metadata,
-        );
+        updateValues(this.ctx.valuesManager, built.ruleFields, built.metadata);
       },
       prepare: async () => {
         // File-level hash for the move correlation cache.

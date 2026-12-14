@@ -10,7 +10,7 @@ import type Handlebars from 'handlebars';
 
 import type { RuleAttributes } from './attributes';
 import { coerceType } from './coerceType';
-import { resolveTemplateVars } from './templates';
+import { resolveSetArray, resolveSetString } from './resolveSet';
 
 /**
  * A property definition in a resolved schema.
@@ -184,12 +184,17 @@ export { coerceType } from './coerceType';
  *
  * @param schema - Resolved schema with type information.
  * @param attributes - File attributes for template variable resolution.
+ * @param hbs - Handlebars instance with registered helpers.
+ * @param onUnsafe - Called with the property name when its `set` (or an
+ *   element of an array `set`) resolves to an object or an array holding
+ *   one; that value is not written.
  * @returns Resolved and type-coerced metadata.
  */
 export function resolveAndCoerce(
   schema: ResolvedSchema,
   attributes: RuleAttributes,
   hbs: typeof Handlebars,
+  onUnsafe?: (property: string) => void,
 ): Record<string, unknown> {
   const result: Record<string, unknown> = {};
 
@@ -197,20 +202,27 @@ export function resolveAndCoerce(
     const setTemplate = propDef.set;
     if (setTemplate === undefined) continue;
 
-    // For array-typed properties with array set values, resolve each element
+    // An array set resolves element by element.
     if (Array.isArray(setTemplate)) {
-      const resolved = setTemplate.map((item) =>
-        resolveTemplateVars(item, attributes, hbs),
-      );
-      result[propName] = resolved;
+      const { value, unsafe } = resolveSetArray(setTemplate, attributes, hbs);
+      if (unsafe) onUnsafe?.(propName);
+      if (value !== undefined) result[propName] = value;
       continue;
     }
 
-    // Resolve template
-    const rawValue = resolveTemplateVars(setTemplate, attributes, hbs);
+    const resolved = resolveSetString(
+      setTemplate,
+      propDef.type,
+      attributes,
+      hbs,
+    );
+    if ('unsafe' in resolved) {
+      onUnsafe?.(propName);
+      continue;
+    }
 
     // Coerce to declared type - returns undefined on failure
-    const coerced = coerceType(rawValue, propDef.type) as
+    const coerced = coerceType(resolved.value, propDef.type) as
       string | number | boolean | object | undefined;
 
     // Only include if coercion succeeded

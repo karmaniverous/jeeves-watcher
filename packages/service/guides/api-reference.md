@@ -972,7 +972,7 @@ Re-processes documents with open issues (from `GET /issues`): files, and source 
 
 Re-reads file attributes, re-applies current inference rules, updates Qdrant payloads of indexed files (changed values are written, keys the rules no longer project are removed; files that are not indexed are skipped). **No re-embedding** for files. Use after editing inference rules.
 
-With `path`, the entries are globs matched (case-insensitively) against the watched files, and only matching files are covered. Without `path`, every watched file is covered and so are the source documents: each is retrieved through its callback and its stored rule re-applied. Unchanged content gets a metadata-only `setPayload`; if the rule now renders different text, the document is re-embedded.
+With `path`, the entries are globs matched (case-insensitively) against the watched files, and only matching files are covered. Without `path`, the values index is cleared first and rebuilt from the files (v0.23.0+), and every watched file is covered and so are the source documents: each is retrieved through its callback and its stored rule re-applied. Unchanged content gets a metadata-only `setPayload`; if the rule now renders different text, the document is re-embedded.
 
 #### `full`
 
