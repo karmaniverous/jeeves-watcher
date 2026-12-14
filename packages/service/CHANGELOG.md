@@ -2,6 +2,61 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.23.0] - 2026-12-14
+
+### 🚀 Features
+
+- *(service)* Never write object text or empty strings from a rule set (#324)
+- *(service)* Record each rule's own fields in the values index (#324)
+- *(service)* Warn about ${...} in a rule set (#324)
+
+### 🐛 Bug Fixes
+
+- *(service)* GET /status answers from cached collection figures (#317)
+- *(service)* Status cache sends fixed error text, logs the cause, and shows a quick refresh in the same reply
+- *(service)* Status cache age uses a monotonic clock; cold reads share the first read; timeout cause
+- *(service)* Read a dotted [key] and a leading this in a single-path set (#324)
+- *(service)* An array set drops object and empty elements (#324)
+- *(service)* The ${…} warning skips ${{ and names the Handlebars form (#324)
+- *(service)* Keep virtual rules across a config reload; reindex after the processor holds new rules (#229, #228)
+- *(service)* The latest rules update wins; a bad virtual rule no longer blocks a reload (#229, #228)
+- *(service)* An older rule set never replaces a newer one; a failed newer one leaves the older to apply (#228)
+
+### 💼 Other
+
+- [JEEVES-0] chore(deps): depend on @karmaniverous/jeeves ^0.17.0
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SoSEtXJz3mjyH4eV8FdtP9
+- Merge remote-tracking branch 'origin/main' into bugfix/status-cached-collection
+
+# Conflicts:
+#	packages/core/src/skill.generated.ts
+- Updated core
+- Updated sdk
+
+### 🚜 Refactor
+
+- *(service)* Move per-rule values bookkeeping out of apply, one schema warning helper (#324)
+- *(service)* Drop an unreachable fallback in lookupPath (#324)
+- *(service)* Track rule fields in one helper; apply.ts within 300 lines (#324)
+
+### 📚 Documentation
+
+- What a rule set can write, the values index, upgrading to 0.23.0 (#324)
+- Fix the facets guide link to type coercion (#324)
+- Array sets, ${…} values are still written (#324)
+- Which sets skip object text; array set elements are not spread (#324)
+- Split the facets guide's values sentence (#324)
+- *(service)* Describe the apply-if-newer rule and registration reindex accurately
+
+### 🧪 Testing
+
+- *(service)* Wire baseline for cached status figures
+- *(service)* Clock-step test also checks the refresh after the clock catches up
+- *(service)* Legacy set checks in their own file, under 300 lines (#324)
+- *(service)* Shared facet warning test helpers; pin unspread array set elements (#324)
+- *(service)* A reload overtaken by a newer rules update (#228)
 ## [0.22.4] - 2026-12-07
 
 ### 💼 Other
@@ -12,6 +67,10 @@ All notable changes to this project will be documented in this file.
 ### 🚜 Refactor
 
 - *(service)* Adopt createServiceCli's catalog and apiKey options
+
+### ⚙️ Miscellaneous Tasks
+
+- Release @karmaniverous/jeeves-watcher v0.22.4
 ## [0.22.3] - 2026-11-23
 
 ### 💼 Other
