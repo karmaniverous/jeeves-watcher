@@ -83,10 +83,52 @@ describe('CollectionInfoCache', () => {
     expect(error.cause).toBe(cause);
   });
 
-  it('throws when no figures arrive within the wait', async () => {
-    const { fetch } = controlledFetch();
+  it('throws when no figures arrive within the wait, naming the timeout', async () => {
+    const { fetch, calls } = controlledFetch();
     const cache = new CollectionInfoCache(fetch, { readWaitMs: 5 });
-    await expect(cache.read()).rejects.toThrow(COLLECTION_INFO_UNAVAILABLE);
+    const first = cache.read();
+    calls[0]?.reject(new Error('connect ECONNREFUSED'));
+    await expect(first).rejects.toThrow(COLLECTION_INFO_UNAVAILABLE);
+    // The next read hangs: the cause is the timeout, not the earlier failure.
+    const error = await cache.read().then(
+      () => new Error('resolved'),
+      (e: unknown) => e as Error,
+    );
+    expect(error.message).toBe(COLLECTION_INFO_UNAVAILABLE);
+    expect((error.cause as Error).message).toBe(
+      'No answer within 5 ms; the read continues.',
+    );
+  });
+
+  it("a second cold read waits for the first one's figures", async () => {
+    const { fetch, calls } = controlledFetch();
+    const cache = new CollectionInfoCache(fetch, { readWaitMs: 60_000 });
+    const first = cache.read();
+    const second = cache.read();
+    expect(fetch).toHaveBeenCalledOnce();
+    calls[0]?.resolve({ pointCount: 7, dimensions: 3 });
+    await expect(second).resolves.toMatchObject({ pointCount: 7 });
+    await first;
+  });
+
+  it('never reports a negative age, and refreshes, when the clock steps back', async () => {
+    const { cache, fetch, clock } = await warmCache();
+    clock.now = -5_000;
+    const snapshot = await cache.read();
+    expect(snapshot.ageMs).toBe(0);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('uses a monotonic clock by default', async () => {
+    const fetch = vi.fn(() =>
+      Promise.resolve({ pointCount: 1, dimensions: 3 }),
+    );
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1_000.4);
+    const cache = new CollectionInfoCache(fetch);
+    await cache.read();
+    now.mockReturnValue(1_250.6);
+    expect((await cache.read()).ageMs).toBe(251);
+    now.mockRestore();
   });
 
   it('refreshes stale figures from the boundary on, and shows a quick read in the same reply', async () => {

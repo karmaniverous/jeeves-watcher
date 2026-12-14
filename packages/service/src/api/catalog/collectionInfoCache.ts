@@ -29,7 +29,7 @@ export interface CollectionInfoCacheOptions {
   slowMs?: number;
   /** Called with the cause when a read fails after the last one succeeded. */
   onReadFailed?: (error: unknown) => void;
-  /** Clock (tests). */
+  /** Monotonic clock in ms (tests); the default never steps back. */
   now?: () => number;
 }
 
@@ -73,7 +73,7 @@ export class CollectionInfoCache {
     this.readWaitMs = options.readWaitMs ?? 500;
     this.slowMs = options.slowMs ?? 3_000;
     this.onReadFailed = options.onReadFailed;
-    this.now = options.now ?? Date.now;
+    this.now = options.now ?? (() => Math.round(performance.now()));
   }
 
   /**
@@ -85,13 +85,20 @@ export class CollectionInfoCache {
    * @throws When no figures are known by then (the read failed or is slow).
    */
   async read(): Promise<CollectionSnapshot> {
-    const stale = !this.figures || this.now() - this.readAt >= this.refreshMs;
+    const stale = !this.figures || this.age() >= this.refreshMs;
     const started = !this.inFlight && stale;
     if (started) this.refresh();
     if (started || !this.figures) await this.waitForRead();
     const { figures } = this;
     if (!figures)
-      throw new Error(COLLECTION_INFO_UNAVAILABLE, { cause: this.lastError });
+      throw new Error(COLLECTION_INFO_UNAVAILABLE, {
+        // Still reading: the wait ran out; otherwise this read's failure.
+        cause: this.inFlight
+          ? new Error(
+              `No answer within ${String(this.readWaitMs)} ms; the read continues.`,
+            )
+          : this.lastError,
+      });
     const error = this.failed
       ? COLLECTION_READ_FAILED
       : this.inFlight && this.now() - this.inFlightSince >= this.slowMs
@@ -99,9 +106,14 @@ export class CollectionInfoCache {
         : undefined;
     return {
       ...figures,
-      ageMs: this.now() - this.readAt,
+      ageMs: this.age(),
       ...(error ? { error } : {}),
     };
+  }
+
+  /** Milliseconds since the figures were read, never negative. */
+  private age(): number {
+    return Math.max(0, this.now() - this.readAt);
   }
 
   /** Wait for the running read to end, or `readWaitMs`. */
