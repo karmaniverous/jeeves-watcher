@@ -6,8 +6,10 @@ import { fakeStore, rule } from '../../test/countFacetsDeps';
 import { makeConfig } from '../../test/facetsDeps';
 import {
   checkFacetConfig,
+  findLegacySetSyntax,
   findUnindexedFacetFields,
   findUnknownUiHints,
+  warnLegacySetSyntax,
   warnUnindexedFacetFields,
   warnUnknownUiHints,
 } from './facetWarnings';
@@ -84,6 +86,51 @@ describe('findUnindexedFacetFields', () => {
         { matched_rules: 'keyword' },
       ),
     ).toEqual([]);
+  });
+});
+
+describe('findLegacySetSyntax (D209 part 2)', () => {
+  it('reports a ${…} set, in a string or an array element, once per property', () => {
+    expect(
+      findLegacySetSyntax([
+        schema('a', {
+          old: { type: 'string', set: '${json.name}' },
+          mixed: { type: 'array', set: ['x', 'Hi ${json.name}', '${json.y}'] },
+          ok: { type: 'string', set: '{{json.name}}' },
+          none: { type: 'string' },
+          price: { type: 'string', set: '$5' },
+        }),
+      ]),
+    ).toEqual([
+      { rule: 'a', property: 'old', set: '${json.name}' },
+      { rule: 'a', property: 'mixed', set: 'Hi ${json.name}' },
+    ]);
+  });
+});
+
+describe('warnLegacySetSyntax', () => {
+  it('warns once per legacy set, naming rule and property', () => {
+    const { logger, warn } = spyLogger();
+    warnLegacySetSyntax(
+      [schema('a', { old: { type: 'string', set: '${json.name}' } })],
+      logger,
+    );
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      { rule: 'a', property: 'old', set: '${json.name}' },
+      expect.stringContaining(
+        'Rule "a" property "old" has a set in the ${…} syntax',
+      ),
+    );
+  });
+
+  it('is silent for Handlebars sets', () => {
+    const { logger, warn } = spyLogger();
+    warnLegacySetSyntax(
+      [schema('a', { ok: { type: 'string', set: '{{json.name}}' } })],
+      logger,
+    );
+    expect(warn).not.toHaveBeenCalled();
   });
 });
 
@@ -202,6 +249,20 @@ describe('checkFacetConfig', () => {
         knownHints: UI_HINTS.join(', '),
       },
       { field: 'odd', rules: ['a'] },
+    ]);
+  });
+
+  it('warns about a legacy ${…} set of the configured rules', async () => {
+    const { logger, warn } = spyLogger();
+    await checkFacetConfig({
+      config: makeConfig([
+        rule('b', { name: { type: 'string', set: '${json.name}' } }),
+      ]),
+      configDir: '/tmp',
+      logger,
+    });
+    expect(warn.mock.calls.map((c) => c[0])).toEqual([
+      { rule: 'b', property: 'name', set: '${json.name}' },
     ]);
   });
 
