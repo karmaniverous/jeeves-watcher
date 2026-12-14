@@ -75,6 +75,16 @@
                                 "description": "System payload index state: building (background creation running), ready, conflict (the field has another index type; left alone) or failed (creation failed; retried at the next start)."
                               },
                               "description": "System payload indexes the service creates whatever payloadIndexes says (chunk_index integer, file_path and matched_rules keyword), by field."
+                            },
+                            "ageMs": {
+                              "description": "Milliseconds since the collection figures were read.",
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "error": {
+                              "description": "Why the figures may be out of date: the last read failed, or a read has run over 3 s. Fixed text, never the store error.",
+                              "type": "string"
                             }
                           },
                           "required": [

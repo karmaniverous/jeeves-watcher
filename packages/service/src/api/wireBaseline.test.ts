@@ -283,4 +283,11 @@ describe('catalog response validation', () => {
     );
     expect(mismatches).toEqual([]);
   });
+
+  it('logs the failed collection read of `status degraded` (#317)', () => {
+    const failed = captured.records.filter(
+      (r) => r.msg === 'Reading the collection figures failed',
+    );
+    expect(failed).toHaveLength(1);
+  });
 });

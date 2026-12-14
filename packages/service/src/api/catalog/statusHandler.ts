@@ -14,9 +14,15 @@ import type {
   SystemIndexes,
   VcsHealth,
 } from '@karmaniverous/jeeves-watcher-core';
+import type pino from 'pino';
 
+import { normalizeError } from '../../util/normalizeError';
 import type { InitialScanTracker } from '../InitialScanTracker';
 import type { ReindexTracker } from '../ReindexTracker';
+import {
+  CollectionInfoCache,
+  type CollectionInfoCacheOptions,
+} from './collectionInfoCache';
 
 /** A vector store's collection-info read, as `status` needs it. */
 export interface CatalogStatusVectorStore {
@@ -49,11 +55,16 @@ export interface CatalogStatusDeps {
   getChangeSourceHealth?: () => ChangeSourceHealth;
   /** Index check at start (`health.indexCheck`, D197). */
   getIndexCheckHealth?: () => IndexCheckHealth;
+  /** Timing of the cached collection figures (#317). */
+  collectionInfo?: CollectionInfoCacheOptions;
+  /** Logs a failed read of the collection figures with its cause (#317). */
+  logger?: Pick<pino.Logger, 'warn'>;
 }
 
 /**
- * Whether a status body is `degraded` (D86): embeddings failing, or any VCS
- * circuit breaker tripped. Pure.
+ * Whether a status body is `degraded` (D86): embeddings failing, any VCS
+ * circuit breaker tripped, or the collection figures out of date because
+ * their read failed or is slow (#317). Pure.
  *
  * @param health - The status body's `health`.
  * @returns True when the service is degraded.
@@ -61,8 +72,10 @@ export interface CatalogStatusDeps {
 export function isDegraded(health: Record<string, unknown>): boolean {
   const embedding = health.embedding as { state?: unknown } | undefined;
   const vcs = health.vcs as { trippedRoots?: unknown } | undefined;
+  const collection = health.collection as { error?: unknown } | undefined;
   return (
     embedding?.state === 'failing' ||
+    typeof collection?.error === 'string' ||
     (typeof vcs?.trippedRoots === 'number' && vcs.trippedRoots > 0)
   );
 }
@@ -99,17 +112,34 @@ export function createCatalogStatusSource(
 
 /** The undecorated status handler. */
 function statusSource(deps: CatalogStatusDeps): StatusHandler {
+  const { vectorStore } = deps;
+  const { logger } = deps;
+  const collectionInfo = new CollectionInfoCache(
+    () => vectorStore.getCollectionInfo(),
+    {
+      ...(logger
+        ? {
+            onReadFailed: (err: unknown) => {
+              logger.warn(
+                { err: normalizeError(err) },
+                'Reading the collection figures failed',
+              );
+            },
+          }
+        : {}),
+      ...deps.collectionInfo,
+    },
+  );
   return createStatusHandler({
     name: 'watcher',
     version: deps.version ?? 'unknown',
     getHealth: async () => {
-      const { vectorStore } = deps;
-      const collectionInfo = await vectorStore.getCollectionInfo();
+      // Cached figures (#317): waits at most readWaitMs on the vector store.
+      const snapshot = await collectionInfo.read();
       return {
         collection: {
           name: deps.getConfig().vectorStore.collectionName,
-          pointCount: collectionInfo.pointCount,
-          dimensions: collectionInfo.dimensions,
+          ...snapshot,
           ...(vectorStore.systemIndexStates
             ? { systemIndexes: vectorStore.systemIndexStates() }
             : {}),

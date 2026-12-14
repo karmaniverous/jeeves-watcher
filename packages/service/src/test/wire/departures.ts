@@ -199,22 +199,31 @@ function stripNewConfigKeys(received: WireRecord): {
 const NEW_HEALTH_KEYS = ['vcs', 'changeSource', 'indexCheck'];
 
 /**
- * Strip `health.vcs`, `health.changeSource` and `health.indexCheck` from a
- * `/status` record; all must be present, or one departure is stale.
+ * Strip `health.vcs`, `health.changeSource`, `health.indexCheck` and the
+ * 0.23.0 `health.collection.ageMs` (#317) from a `/status` record; all must
+ * be present, or one departure is stale.
  */
 function stripNewHealthKeys(received: WireRecord): {
   record: WireRecord;
   stripped: number;
 } {
   const body = received.body as { health?: Record<string, Json> };
-  const health = body.health;
-  if (!health || !NEW_HEALTH_KEYS.every((key) => key in health)) {
+  const { health } = body;
+  const collection = health?.collection as Record<string, Json> | undefined;
+  if (
+    !health ||
+    !NEW_HEALTH_KEYS.every((key) => key in health) ||
+    typeof collection?.ageMs !== 'number'
+  ) {
     return { record: received, stripped: 0 };
   }
-  const rest = NEW_HEALTH_KEYS.reduce(withoutKey, health);
+  const rest = {
+    ...NEW_HEALTH_KEYS.reduce(withoutKey, health),
+    collection: withoutKey(collection, 'ageMs'),
+  };
   return {
     record: { ...received, body: { ...body, health: rest } },
-    stripped: NEW_HEALTH_KEYS.length,
+    stripped: NEW_HEALTH_KEYS.length + 1,
   };
 }
 
@@ -279,7 +288,7 @@ export const WIRE_DEPARTURES: Partial<Record<string, WireDeparture>> = {
   'status degraded': HEALTH_ERROR_TEXT,
   status: {
     reason:
-      'P5 B2: GET /status health gains vcs (D86); P11 B5b: health gains changeSource (D133, D157); P13a: health gains indexCheck (D197), Design 2',
+      'P5 B2: GET /status health gains vcs (D86); P11 B5b: health gains changeSource (D133, D157); P13a: health gains indexCheck (D197), Design 2; #317 (0.23.0): health.collection gains ageMs',
     strip: stripNewHealthKeys,
   },
   configSchema: CONFIG_KEYS,
