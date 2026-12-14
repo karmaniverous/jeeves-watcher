@@ -2,11 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.5.0] - 2026-12-14
+
+### 💼 Other
+
+- [JEEVES-0] chore(deps): depend on @karmaniverous/jeeves ^0.17.0
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SoSEtXJz3mjyH4eV8FdtP9
+- Merge remote-tracking branch 'origin/main' into bugfix/status-cached-collection
+
+# Conflicts:
+#	packages/core/src/skill.generated.ts
+- Updated core
 ## [0.4.3] - 2026-12-07
 
 ### 💼 Other
 
 - Updated core
+
+### ⚙️ Miscellaneous Tasks
+
+- Release @karmaniverous/jeeves-watcher-sdk v0.4.3
 ## [0.4.2] - 2026-11-23
 
 ### 💼 Other
