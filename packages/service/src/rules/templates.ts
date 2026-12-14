@@ -56,7 +56,7 @@ const SEGMENT = /\[[^\]]+\]|[^.]+/g;
  * @returns The value, or `undefined` when any segment is missing.
  */
 export function lookupPath(attributes: RuleAttributes, path: string): unknown {
-  const segments = (path.match(SEGMENT) ?? []).map((s) =>
+  const segments = Array.from(path.matchAll(SEGMENT), ([s]) =>
     s.startsWith('[') ? s.slice(1, -1) : s,
   );
   if (segments[0] === 'this') segments.shift();
