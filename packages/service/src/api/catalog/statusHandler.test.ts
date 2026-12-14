@@ -68,3 +68,40 @@ describe('createCatalogStatusSource', () => {
     expect(result.body.health['error']).toBe('The health check failed.');
   });
 });
+
+describe('GET /status with a slow vector store (#317)', () => {
+  it('answers from cached figures within a few hundred ms and reports degraded', async () => {
+    let calls = 0;
+    let now = 0;
+    const source = createCatalogStatusSource({
+      vectorStore: {
+        getCollectionInfo: () =>
+          ++calls === 1
+            ? Promise.resolve({ pointCount: 7, dimensions: 3 })
+            : new Promise(() => undefined), // Qdrant hangs from now on
+      },
+      getConfig: () => ({ vectorStore: { collectionName: 'watcher' } }),
+      reindexTracker: { getStatus: () => ({ active: false }) } as never,
+      collectionInfo: { now: () => now, refreshMs: 1_000, slowMs: 2_000 },
+    });
+    await source();
+
+    now = 5_000;
+    const started = performance.now();
+    const stale = await source(); // starts the hanging refresh
+    expect(performance.now() - started).toBeLessThan(300);
+    expect(stale.body.status).toBe('healthy');
+    expect(stale.body.health['collection']).toMatchObject({
+      pointCount: 7,
+      ageMs: 5_000,
+    });
+
+    now = 8_000;
+    const slow = await source();
+    expect(slow.body.status).toBe('degraded');
+    expect(slow.body.health['collection']).toMatchObject({
+      pointCount: 7,
+      error: expect.stringContaining('taken over') as unknown,
+    });
+  });
+});

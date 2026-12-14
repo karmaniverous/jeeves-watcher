@@ -162,6 +162,10 @@ export const watcherHealthSchema = z.looseObject({
       dimensions: z.number(),
       /** System payload index states (D74, D154, D155). */
       systemIndexes: systemIndexesSchema.optional(),
+      /** Milliseconds since the figures were read (#317). */
+      ageMs: z.number().optional(),
+      /** Why the figures may be out of date: a failed or slow read (#317). */
+      error: z.string().optional(),
     })
     .optional(),
   /** Reindex state. */
