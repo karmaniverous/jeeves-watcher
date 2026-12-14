@@ -20,7 +20,7 @@ import type { CompiledRule } from './compile';
 import { createJsonMapLib } from './jsonMapLib';
 import { resolveMapDefinition } from './resolveMap';
 import type { RuleApplicationError } from './ruleErrors';
-import { objectSetWarner, ruleFieldsOf } from './ruleFields';
+import { objectSetWarner, RuleFieldTracker } from './ruleFields';
 import {
   mergeSchemas,
   resolveAndCoerce,
@@ -168,9 +168,7 @@ export async function applyRules(
   let renderAs: string | null = null;
   const matchedRules: string[] = [];
   const errors: RuleApplicationError[] = [];
-  /** Per matched rule: fields produced, fields declared. */
-  const produced = new Map<string, Set<string>>();
-  const declared = new Map<string, string[]>();
+  const fields = new RuleFieldTracker();
   const log: RuleLogger = logger ?? console;
 
   /** Record an interpolation failure; returns its message. */
@@ -187,8 +185,7 @@ export async function applyRules(
   for (const [, { rule, validate }] of compiledRules.entries()) {
     if (!validate(attributes)) continue;
     matchedRules.push(rule.name);
-    const ruleProduced = new Set<string>();
-    produced.set(rule.name, ruleProduced);
+    fields.match(rule.name);
     // Resolve renderAs (last-match-wins)
     if (rule.renderAs) renderAs = rule.renderAs;
 
@@ -201,7 +198,7 @@ export async function applyRules(
         });
         validateSchemaCompleteness(mergedSchema, rule.name);
         validateFacetTypes(mergedSchema, rule.name);
-        declared.set(rule.name, Object.keys(mergedSchema.properties));
+        fields.declare(Object.keys(mergedSchema.properties));
         const schemaOutput = resolveAndCoerce(
           mergedSchema,
           attributes,
@@ -214,7 +211,7 @@ export async function applyRules(
             warnedObjectSets,
           ),
         );
-        for (const key of Object.keys(schemaOutput)) ruleProduced.add(key);
+        fields.produce(Object.keys(schemaOutput));
         merged = { ...merged, ...schemaOutput };
       } catch (error) {
         const message = fail(rule.name, 'schema', error);
@@ -239,7 +236,7 @@ export async function applyRules(
           typeof mapOutput === 'object' &&
           !Array.isArray(mapOutput)
         ) {
-          for (const key of Object.keys(mapOutput)) ruleProduced.add(key);
+          fields.produce(Object.keys(mapOutput));
           merged = { ...merged, ...(mapOutput as Record<string, unknown>) };
         } else {
           log.warn(
@@ -298,6 +295,6 @@ export async function applyRules(
     matchedRules,
     renderAs,
     errors,
-    ruleFields: ruleFieldsOf(matchedRules, produced, declared),
+    ruleFields: fields.ruleFields(),
   };
 }
