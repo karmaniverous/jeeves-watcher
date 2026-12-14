@@ -86,6 +86,18 @@ describe('executeReindex', () => {
     expect(mocks.clearAll).toHaveBeenCalled();
   });
 
+  it('clears valuesManager on rules scope over every watched file (D209)', async () => {
+    const { deps, mocks } = makeDeps();
+    await executeReindex(deps, { scope: 'rules' });
+    expect(mocks.clearAll).toHaveBeenCalled();
+  });
+
+  it('keeps valuesManager on rules scope limited to some roots', async () => {
+    const { deps, mocks } = makeDeps();
+    await executeReindex(deps, { scope: 'rules', path: ['docs'] });
+    expect(mocks.clearAll).not.toHaveBeenCalled();
+  });
+
   it('does not clear valuesManager on issues scope', async () => {
     const { deps, mocks } = makeDeps({
       issuesManager: {

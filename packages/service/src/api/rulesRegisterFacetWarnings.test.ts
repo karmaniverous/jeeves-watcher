@@ -58,6 +58,16 @@ describe('POST /rules/register facet warnings', () => {
     ]);
   });
 
+  it('warns once about a legacy ${…} set, and still registers (D209)', async () => {
+    const { status, warned } = await register('legacy', {
+      name: { type: 'string', set: '${json.name}' },
+    });
+    expect(status).toBe(200);
+    expect(warned).toEqual([
+      expect.objectContaining({ rule: 'legacy', property: 'name' }),
+    ]);
+  });
+
   it('is silent for known hints', async () => {
     const { status, warned } = await register('fine', {
       kind: { type: 'string', uiHint: 'select' },

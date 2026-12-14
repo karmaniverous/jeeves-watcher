@@ -6,6 +6,17 @@ title: Upgrading
 
 What changes for an existing deployment, release by release. The [Changelog](../CHANGELOG.md) lists every commit; this page lists what you may need to act on.
 
+## 0.23.0
+
+No route, body, status, error code, config key, tool name or parameter changes. What changes is which values a rule's `set` writes and which values `listFacets` lists (spec D209, issue #324):
+
+- **A `set` that is one bare path to an object, or to an array holding an object, writes nothing** (it used to write `[object Object]`) and logs one warning per rule and property. One bare path to an array of strings now fills an `array` property; before, such a set never landed.
+- **A `set` that renders `""` writes nothing**, for every type (a `string` property used to get `""`). A query that filtered on `""` should test for the field's absence instead.
+- **`${…}` in a `set` logs a warning** at start, reload and rule registration. It was never interpolated; use `{{…}}`.
+- **The values index lists each rule's own fields**, and a `rules` reindex without `path` clears it first.
+
+After upgrading, fix any rule the warnings name, then run one `rules` reindex without `path` (`POST /reindex` with `{ "scope": "rules" }`, no re-embedding). It rewrites the affected payloads and rebuilds the values `listFacets` returns. Points keep their old values until then.
+
 ## 0.22.1
 
 0.22.1 ships with OpenClaw plugin 0.20.0, on watcher-core 0.6.0 and SDK 0.4.0 (both unchanged) and `@karmaniverous/jeeves` 0.11.0. Nothing changes on the wire, in the config or in the tools' names and parameters; what changes is how the packages are installed (spec D205).

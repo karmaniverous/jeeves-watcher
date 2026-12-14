@@ -1,24 +1,29 @@
 /**
  * @module processor/valuesIndex
- * Feeds the values index (facet values) with rule-extracted metadata, once per matched rule. Files only: source documents never update it.
+ * Feeds the values index (facet values) with rule-extracted metadata: each matched rule records only its own fields (D209 part 4). Files only: source documents never update it.
  */
 
 import type { ValuesManager } from '../values';
 
 /**
- * Record rule-extracted values for every matched rule.
+ * Record, for every matched rule, the values of its own fields.
  *
  * @param valuesManager - Values index, if any.
- * @param matchedRules - Matched rule names.
- * @param metadata - Rule metadata.
+ * @param ruleFields - Fields each matched rule records (`applyRules`'
+ *   `ruleFields`).
+ * @param metadata - The document's metadata (rules, then enrichment).
  */
 export function updateValues(
   valuesManager: Pick<ValuesManager, 'update'> | undefined,
-  matchedRules: readonly string[],
+  ruleFields: Readonly<Record<string, readonly string[]>>,
   metadata: Record<string, unknown>,
 ): void {
   if (!valuesManager) return;
-  for (const ruleName of matchedRules) {
-    valuesManager.update(ruleName, metadata);
+  for (const [ruleName, fields] of Object.entries(ruleFields)) {
+    const own: Record<string, unknown> = {};
+    for (const field of fields) {
+      if (field in metadata) own[field] = metadata[field];
+    }
+    valuesManager.update(ruleName, own);
   }
 }

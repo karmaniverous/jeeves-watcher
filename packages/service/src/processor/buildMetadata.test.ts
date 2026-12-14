@@ -130,6 +130,7 @@ describe('buildMergedMetadata', () => {
       metadata: { category: 'doc' },
       renderedContent: null,
       matchedRules: ['rule-md'],
+      ruleFields: { 'rule-md': ['category'] },
       renderAs: 'md',
       errors: [],
     });
@@ -147,6 +148,7 @@ describe('buildMergedMetadata', () => {
       metadata: { category: 'doc' },
       renderedContent: null,
       matchedRules: ['rule-md', 'rule-html'],
+      ruleFields: { 'rule-md': ['category'], 'rule-html': [] },
       renderAs: 'html',
       errors: [],
     });
@@ -167,6 +169,7 @@ describe('buildMergedMetadata', () => {
       metadata: { category: 'doc' },
       renderedContent: null,
       matchedRules: ['rule-1'],
+      ruleFields: { 'rule-1': ['category'] },
       renderAs: null,
       errors,
     });

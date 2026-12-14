@@ -2,16 +2,14 @@
  * @module api/onRulesChanged
  * Factory for the `onRulesChanged` callback used by virtual rule registration routes.
  *
- * Handles three concerns on rule change:
- * 1. Recompile merged (config + virtual) rules.
- * 2. Rebuild the template engine with the merged rule set.
- * 3. Extract match globs from virtual rules and trigger a scoped reindex.
+ * On rule change: give the processor the merged (config + virtual) rules
+ * with a rebuilt template engine, then, once it holds them (#228), reindex
+ * the virtual rules' match globs.
  */
 
 import { dirname } from 'node:path';
 
-import { buildTemplateEngineAndCustomMapLib } from '../app/initialization';
-import { compileRules } from '../rules';
+import { updateProcessorRules } from '../app/updateProcessorRules';
 import type { VirtualRuleStore } from '../rules/virtualRules';
 import {
   executeReindex,
@@ -62,43 +60,42 @@ export function extractMatchGlobs(
  */
 export function createOnRulesChanged(deps: OnRulesChangedDeps): () => void {
   const { getConfig, configPath, processor, logger, virtualRuleStore } = deps;
+  let changes = 0;
+  /** The newest change whose rules update has resolved. */
+  let newestResolved = 0;
 
   return () => {
+    const change = ++changes;
     const config = getConfig();
-    const configRules = config.inferenceRules ?? [];
-    const virtualRulesBySource = virtualRuleStore.getAll();
-    const allVirtualRules = Object.values(virtualRulesBySource).flat();
-    const mergedRules = [...configRules, ...allVirtualRules];
-    const configCompiled = compileRules(configRules);
-    const virtualCompiled = virtualRuleStore.getCompiled();
-
-    // Rebuild template engine asynchronously with merged rules
-    buildTemplateEngineAndCustomMapLib(
-      { ...config, inferenceRules: mergedRules },
-      dirname(configPath),
-    )
-      .then(({ templateEngine: newEngine, customMapLib: newMapLib }) => {
-        processor.updateRules(
-          [...configCompiled, ...virtualCompiled],
-          newEngine,
-          newMapLib,
-        );
-      })
-      .catch((err: unknown) => {
+    const matchGlobs = extractMatchGlobs(
+      Object.values(virtualRuleStore.getAll()).flat(),
+    );
+    void (async () => {
+      // The reindex waits for the processor to hold the new rules (#228).
+      try {
+        await updateProcessorRules({
+          config,
+          configDir: dirname(configPath),
+          processor,
+          virtualRuleStore,
+        });
+      } catch (err: unknown) {
         logger.error(
           { err },
           'onRulesChanged: failed to rebuild template engine; processor rules not updated',
         );
-      });
-
-    // Auto-trigger rules reindex scoped to newly registered rule globs (Fix 21)
-    const matchGlobs = extractMatchGlobs(allVirtualRules);
-
-    if (matchGlobs.length > 0) {
-      void executeReindex(reindexDepsFrom(deps), {
-        scope: 'rules',
-        path: matchGlobs,
-      });
-    }
+        return;
+      }
+      // A newer change has resolved and reindexed every virtual glob.
+      if (change < newestResolved) return;
+      newestResolved = change;
+      // Auto-trigger rules reindex scoped to the virtual rule globs (Fix 21)
+      if (matchGlobs.length > 0) {
+        await executeReindex(reindexDepsFrom(deps), {
+          scope: 'rules',
+          path: matchGlobs,
+        });
+      }
+    })();
   };
 }

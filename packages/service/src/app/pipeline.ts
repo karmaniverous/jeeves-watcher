@@ -82,7 +82,7 @@ export async function buildPipeline(inputs: PipelineInputs): Promise<Pipeline> {
     // Read per document, so a reload applies to the next one (D44).
     getProcessingLimits: () => resolveProcessingLimits(getConfig()),
   });
-  // Facet config warnings of the configured rules (D206 (3), (4)).
+  // Facet config warnings of the configured rules (D206 (3), (4), D209 part 2).
   await checkFacetConfig({
     config,
     configDir,

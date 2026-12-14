@@ -1,6 +1,6 @@
 /**
  * @module rules/rules.set.test
- * Rules engine schema `set` values: template variables (missing ones render empty), and later matching rules overriding earlier ones while every match applies.
+ * Rules engine schema `set` values: template variables (a missing one leaves the field unset), and later matching rules overriding earlier ones while every match applies.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -103,7 +103,7 @@ describe('rules engine: set values', () => {
     expect(result.metadata).toEqual({ a: 1, b: 2, shared: 'second' });
   });
 
-  it('treats missing template variables as empty string', async () => {
+  it('leaves a field unset when its template renders empty (D209 part 3)', async () => {
     const rules: InferenceRule[] = [
       {
         name: 'missing-vars',
@@ -123,6 +123,6 @@ describe('rules engine: set values', () => {
     const compiled = compileRules(rules);
     const result = await applyRules(compiled, makeAttributes());
 
-    expect(result.metadata).toEqual({ title: '', path: 'docs/readme.md' });
+    expect(result.metadata).toEqual({ path: 'docs/readme.md' });
   });
 });

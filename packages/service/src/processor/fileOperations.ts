@@ -131,7 +131,7 @@ export async function reapplyFileRules(
 
   ctx.issuesManager?.clear(filePath);
   recordRuleErrors(ctx.issuesManager, filePath, built.ruleErrors);
-  updateValues(ctx.valuesManager, matchedRules, metadata);
+  updateValues(ctx.valuesManager, built.ruleFields, metadata);
 
   const chunks = getChunkCount(existing);
   ctx.logger.info({ filePath, chunks }, 'Rules re-applied');
@@ -201,7 +201,7 @@ export async function moveFilePoints(
   ctx.issuesManager?.clear(oldPath);
   ctx.issuesManager?.clear(newPath);
   recordRuleErrors(ctx.issuesManager, newPath, built.ruleErrors);
-  updateValues(ctx.valuesManager, matchedRules, metadata);
+  updateValues(ctx.valuesManager, built.ruleFields, metadata);
 
   const oldHash = ctx.contentHashCache?.get(oldPath);
   if (oldHash) ctx.contentHashCache?.set(newPath, oldHash);

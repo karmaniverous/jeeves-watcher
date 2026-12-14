@@ -1,6 +1,6 @@
 /**
  * @module api/catalog/facetWarnings
- * Facet configuration warnings (spec D206 (3), (4)): an unknown `uiHint` on a rule schema property, and a facet field with no payload index. Logs `warn` only; never changes the config or creates an index. Reads the collection's payload indexes through the facet store.
+ * Facet configuration warnings (spec D206 (3), (4), D209 part 2): an unknown `uiHint` on a rule schema property, a `set` in the pre-0.5 `${…}` syntax, and a facet field with no payload index. Logs `warn` only; never changes the config or creates an index. Reads the collection's payload indexes through the facet store.
  */
 
 import { isUiHint, UI_HINTS } from '@karmaniverous/jeeves-watcher-core';
@@ -100,6 +100,77 @@ export function warnUnknownUiHints(
   }
 }
 
+/** A rule schema property whose `set` uses the pre-0.5 `${…}` syntax. */
+export interface LegacySetSyntax {
+  /** Rule name. */
+  rule: string;
+  /** Property name. */
+  property: string;
+  /** The `set` string holding `${`. */
+  set: string;
+}
+
+/** `${` not followed by `{`: `${{json.price}}` is a `$` before Handlebars. */
+const LEGACY = /\$\{(?!\{)/;
+
+/**
+ * The properties whose `set` (or a string element of an array `set`) holds
+ * `${` (not `${{`): the syntax before 0.5, which is written as plain text, never
+ * interpolated. One entry per rule and property. Pure.
+ *
+ * @param schemas - Resolved rule schemas.
+ * @returns The legacy sets, in rule and property order.
+ */
+export function findLegacySetSyntax(
+  schemas: readonly RuleSchema[],
+): LegacySetSyntax[] {
+  const found: LegacySetSyntax[] = [];
+  for (const { rule, properties } of schemas) {
+    for (const [property, prop] of Object.entries(properties)) {
+      const sets: unknown[] = Array.isArray(prop.set) ? prop.set : [prop.set];
+      const legacy = sets.find(
+        (s): s is string => typeof s === 'string' && LEGACY.test(s),
+      );
+      if (legacy !== undefined) found.push({ rule, property, set: legacy });
+    }
+  }
+  return found;
+}
+
+/**
+ * Log one `warn` per property whose `set` uses `${…}`. The rule still loads
+ * and the text is still written.
+ *
+ * @param schemas - Resolved rule schemas.
+ * @param logger - Logger.
+ */
+export function warnLegacySetSyntax(
+  schemas: readonly RuleSchema[],
+  logger: pino.Logger,
+): void {
+  for (const legacy of findLegacySetSyntax(schemas)) {
+    logger.warn(
+      legacy,
+      `Rule "${legacy.rule}" property "${legacy.property}" has a set in the \${…} syntax, which is written as plain text, not interpolated. Use Handlebars: ${legacy.set.replace(/\$\{(?!\{)([^}]*)\}/g, '{{$1}}')}`,
+    );
+  }
+}
+
+/**
+ * Log the warnings that read only the rule schemas: unknown `uiHint`s and
+ * `${…}` sets.
+ *
+ * @param schemas - Resolved rule schemas.
+ * @param logger - Logger.
+ */
+export function warnRuleSchemas(
+  schemas: readonly RuleSchema[],
+  logger: pino.Logger,
+): void {
+  warnUnknownUiHints(schemas, logger);
+  warnLegacySetSyntax(schemas, logger);
+}
+
 /**
  * Log one `warn` per facet field with no payload index, or one `warn` when
  * the indexes cannot be read. Reads nothing when no schema has a facet
@@ -152,8 +223,9 @@ export interface FacetConfigCheckDeps {
 }
 
 /**
- * The facet checks of a config load (the start, a reload): unknown hints
- * and unindexed facet fields of the configured rules. Never throws.
+ * The facet checks of a config load (the start, a reload): unknown hints,
+ * legacy `${…}` sets and unindexed facet fields of the configured rules.
+ * Never throws.
  *
  * @param deps - Config, config directory, facet store and logger.
  */
@@ -165,7 +237,7 @@ export async function checkFacetConfig(
     deps.config,
     deps.configDir,
   );
-  warnUnknownUiHints(schemas, deps.logger);
+  warnRuleSchemas(schemas, deps.logger);
   if (deps.facetStore) {
     await warnUnindexedFacetFields(schemas, deps.facetStore, deps.logger);
   }
