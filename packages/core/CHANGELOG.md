@@ -2,6 +2,37 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.0] - 2026-12-14
+
+### 🐛 Bug Fixes
+
+- *(service)* GET /status answers from cached collection figures (#317)
+- *(service)* Status cache sends fixed error text, logs the cause, and shows a quick refresh in the same reply
+
+### 💼 Other
+
+- [JEEVES-0] chore(deps): depend on @karmaniverous/jeeves ^0.17.0
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SoSEtXJz3mjyH4eV8FdtP9
+- Merge remote-tracking branch 'origin/main' into bugfix/status-cached-collection
+
+# Conflicts:
+#	packages/core/src/skill.generated.ts
+
+### 📚 Documentation
+
+- What a rule set can write, the values index, upgrading to 0.23.0 (#324)
+- Array sets, ${…} values are still written (#324)
+
+### ⚙️ Miscellaneous Tasks
+
+- *(core)* Regenerate openapi.json for collection ageMs and error
+## [0.6.4] - 2026-12-07
+
+### ⚙️ Miscellaneous Tasks
+
+- Release @karmaniverous/jeeves-watcher-core v0.6.4
 ## [0.6.3] - 2026-11-23
 
 ### 💼 Other
