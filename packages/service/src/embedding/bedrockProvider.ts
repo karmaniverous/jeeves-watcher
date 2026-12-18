@@ -27,6 +27,7 @@ import {
   type BedrockEmbeddingFormat,
   resolveBedrockFormat,
 } from './bedrockFormats';
+import { checkVectors } from './checkVectors';
 import {
   EmbeddingRateLimitError,
   EmbeddingUnavailableError,
@@ -77,20 +78,12 @@ async function invoke(
     throw new BedrockCallError(failure, error);
   }
   const body: unknown = JSON.parse(new TextDecoder().decode(output.body));
-  const vectors = context.format.vectors(body);
-  if (vectors.length !== texts.length) {
-    throw new Error(
-      `Bedrock embedding returned ${String(vectors.length)} vectors for ${String(texts.length)} texts`,
-    );
-  }
-  for (const vector of vectors) {
-    if (vector.length !== context.dimensions) {
-      throw new Error(
-        `Bedrock embedding returned invalid dimensions: expected ${String(context.dimensions)}, got ${String(vector.length)}`,
-      );
-    }
-  }
-  return vectors;
+  return checkVectors(
+    'Bedrock',
+    context.format.vectors(body),
+    texts.length,
+    context.dimensions,
+  );
 }
 
 /** Whether a provider-internal retry may resend the request. */

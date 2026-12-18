@@ -83,6 +83,14 @@ describe('createGeminiProvider', () => {
     vi.useRealTimers();
   });
 
+  it('refuses an answer with another number of vectors than texts', async () => {
+    responses.push({ status: 200, body: okBody });
+    const provider = createGeminiProvider(config);
+    await expect(provider.embed(['a', 'b'])).rejects.toThrow(
+      'Gemini embedding returned 1 vectors for 2 texts',
+    );
+  });
+
   it('returns vectors on success', async () => {
     responses.push({ status: 200, body: okBody });
     const provider = createGeminiProvider(config);
