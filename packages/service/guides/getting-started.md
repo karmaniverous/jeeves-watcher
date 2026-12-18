@@ -122,6 +122,10 @@ The Gemini provider requires `embedding.apiKey`. Add it to the config as an envi
 }
 ```
 
+### Amazon Bedrock
+
+Use `"provider": "bedrock"` with a Bedrock model id (for example `"us.cohere.embed-v4:0"`, 1536 dimensions). There is no API key: the AWS SDK's credential chain signs each request (EC2 instance role, or an SSO profile through `AWS_PROFILE`), and the region comes from `AWS_REGION` or `embedding.region`. See [Amazon Bedrock](./configuration.md#amazon-bedrock) and the [deployment guide](./deployment.md#amazon-bedrock).
+
 **Note:** Set templates in inference rules use Handlebars `{{...}}` syntax (e.g. `{{frontmatter.title}}`), which is distinct from the `${...}` environment variable syntax used in config values like `embedding.apiKey`.
 
 Or hardcode the key (not recommended for committed configs):

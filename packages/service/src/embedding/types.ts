@@ -47,7 +47,16 @@ export interface EmbedOptions {
    * propagate without retrying.
    */
   beforeRetry?: () => Promise<void>;
+  /**
+   * What the texts are: documents being indexed, or a search query. Models
+   * that embed the two differently (Cohere Embed v4 on Bedrock) need it;
+   * others ignore it. Default: `document`.
+   */
+  inputType?: EmbedInputType;
 }
+
+/** What embedded texts are: indexed documents or a search query. */
+export type EmbedInputType = 'document' | 'query';
 
 /**
  * An embedding provider that converts text into vector representations.
@@ -57,6 +66,11 @@ export interface EmbeddingProvider {
   embed(texts: string[], options?: EmbedOptions): Promise<number[][]>;
   /** The dimensionality of the embedding vectors. */
   dimensions: number;
+  /**
+   * Check, once at start, that the provider can serve (e.g. a probe
+   * embedding). A rejection fails the start; absent, nothing is checked.
+   */
+  init?: () => Promise<void>;
 }
 
 /**

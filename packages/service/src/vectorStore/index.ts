@@ -3,6 +3,7 @@
  * Qdrant-backed {@link VectorStore}: collection setup, retried writes (see `writes`), payload reads, search, hybrid search and scrolling. Qdrant I/O.
  */
 
+import type { CollectionEmbedding } from '@karmaniverous/jeeves-watcher-core';
 import { QdrantClient } from '@qdrant/js-client-rest';
 import type pino from 'pino';
 
@@ -123,14 +124,15 @@ export class VectorStoreClient implements VectorStore {
   }
 
   /**
-   * Ensure the collection exists (Cosine, configured dimensions) and create
-   * any missing payload indexes (configured plus `source`/`source_rule`),
-   * then start the background system-index builds (D74, D154; not awaited).
+   * Ensure the collection exists (Cosine, configured dimensions; a new one
+   * records `embedding`, an existing one is checked against it) and its
+   * payload indexes, then start the system-index builds (D74, D154).
    */
-  async ensureCollection(): Promise<void> {
+  async ensureCollection(embedding?: CollectionEmbedding): Promise<void> {
     await ensureCollectionHelper(this.client, {
       collectionName: this.collectionName,
       dimensions: this.dims,
+      embedding,
       payloadIndexes: this.payloadIndexes,
       logger: this.pinoLogger,
     });

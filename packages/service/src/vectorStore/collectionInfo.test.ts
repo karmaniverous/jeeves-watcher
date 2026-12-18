@@ -39,6 +39,16 @@ describe('getCollectionInfo', () => {
     expect(info.dimensions).toBe(384);
   });
 
+  it('returns the recorded embedding, and none when there is no valid record', async () => {
+    const embedding = { provider: 'bedrock', model: 'm', dimensions: 384 };
+    const { client } = makeMockClient({
+      config: { params: { vectors: { size: 384 } }, metadata: { embedding } },
+    });
+    expect((await getCollectionInfo(client, 'c')).embedding).toEqual(embedding);
+    const { client: bare } = makeMockClient();
+    expect(await getCollectionInfo(bare, 'c')).not.toHaveProperty('embedding');
+  });
+
   it('uses payload_schema when indexes exist', async () => {
     const { client, scrollMock } = makeMockClient();
     const info = await getCollectionInfo(client, 'test-col');

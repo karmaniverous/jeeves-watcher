@@ -30,6 +30,17 @@ describe('RateLimitedEmbeddingProvider', () => {
     expect(limited.dimensions).toBe(2);
   });
 
+  it('forwards inputType to the inner provider, and nothing when unset', async () => {
+    const { inner, embed } = makeInner();
+    const limited = new RateLimitedEmbeddingProvider(inner, {
+      maxBackoffMs: 60_000,
+    });
+    await limited.embed(['q'], { inputType: 'query' });
+    await limited.embed(['d']);
+    expect(embed.mock.calls[0][1]).toMatchObject({ inputType: 'query' });
+    expect(embed.mock.calls[1][1]).not.toHaveProperty('inputType');
+  });
+
   it('counts texts, not requests: a 100-text batch takes 100 of the minute', async () => {
     const { inner, embed } = makeInner();
     const limited = new RateLimitedEmbeddingProvider(inner, {

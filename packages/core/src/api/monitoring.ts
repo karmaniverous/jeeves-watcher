@@ -6,6 +6,7 @@
 import { z } from 'zod';
 
 import { changeSourceHealthSchema } from './changeSource.js';
+import { collectionEmbeddingSchema } from './collectionEmbedding.js';
 import { indexCheckHealthSchema } from './indexCheck.js';
 
 /** Response body for `GET /status` (standard Jeeves component status). */
@@ -160,6 +161,8 @@ export const watcherHealthSchema = z.looseObject({
       pointCount: z.number(),
       /** Vector dimensions. */
       dimensions: z.number(),
+      /** The embedding the collection records (0.24.0 Design 4). */
+      embedding: collectionEmbeddingSchema.optional(),
       /** System payload index states (D74, D154, D155). */
       systemIndexes: systemIndexesSchema.optional(),
       /** Milliseconds since the figures were read (#317). */

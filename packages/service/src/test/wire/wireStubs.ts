@@ -219,6 +219,8 @@ export function wireServerOptions(
           : Promise.resolve({
               pointCount: 7,
               dimensions: 3,
+              // 0.24.0 Design 4: the embedding the collection records.
+              embedding: { provider: 'mock', model: 'mock', dimensions: 3 },
               payloadFields: {},
             }),
       search: () =>

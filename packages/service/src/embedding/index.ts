@@ -7,16 +7,28 @@
 import type pino from 'pino';
 
 import type { EmbeddingConfig } from '../config/types';
+import { createBedrockProvider } from './bedrockProvider';
 import { createGeminiProvider } from './geminiProvider';
 import { createMockFromConfig } from './mockProvider';
-import type { EmbeddingProvider, EmbedOptions, ProviderFactory } from './types';
+import type {
+  EmbeddingProvider,
+  EmbedInputType,
+  EmbedOptions,
+  ProviderFactory,
+} from './types';
 
 // Re-export types for public API
-export type { EmbeddingProvider, EmbedOptions, ProviderFactory };
+export type {
+  EmbeddingProvider,
+  EmbedInputType,
+  EmbedOptions,
+  ProviderFactory,
+};
 
 const embeddingProviderRegistry = new Map<string, ProviderFactory>([
   ['mock', createMockFromConfig],
   ['gemini', createGeminiProvider],
+  ['bedrock', createBedrockProvider],
 ]);
 
 /**

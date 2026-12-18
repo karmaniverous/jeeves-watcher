@@ -3,12 +3,16 @@
  * Cached collection figures for `GET /status` (#317): `status` answers from the last figures read, so a slow Qdrant never delays the reply beyond a short wait.
  */
 
+import type { CollectionEmbedding } from '@karmaniverous/jeeves-watcher-core';
+
 /** The collection figures `status` reports. */
 export interface CollectionFigures {
   /** Indexed points. */
   pointCount: number;
   /** Vector dimensions. */
   dimensions: number;
+  /** The embedding the collection records (0.24.0 Design 4). */
+  embedding?: CollectionEmbedding;
 }
 
 /** What {@link CollectionInfoCache.read} answers. */
@@ -132,8 +136,12 @@ export class CollectionInfoCache {
   private refresh(): void {
     this.inFlightSince = this.now();
     this.inFlight = this.fetch()
-      .then(({ pointCount, dimensions }) => {
-        this.figures = { pointCount, dimensions };
+      .then(({ pointCount, dimensions, embedding }) => {
+        this.figures = {
+          pointCount,
+          dimensions,
+          ...(embedding ? { embedding } : {}),
+        };
         this.readAt = this.now();
         this.failed = false;
         this.lastError = undefined;

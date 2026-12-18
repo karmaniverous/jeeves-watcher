@@ -34,6 +34,8 @@ export const SEARCH_EMBED_BUDGET: EmbedOptions = {
   attempts: 3,
   maxWaitMs: 10_000,
   interactive: true,
+  // A query, not a document: models that embed them differently need it.
+  inputType: 'query',
 };
 
 /** Dependencies for the catalog `search` entry's handler. */

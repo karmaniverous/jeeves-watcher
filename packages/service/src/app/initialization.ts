@@ -19,22 +19,13 @@ import type pino from 'pino';
 
 import type { JeevesWatcherConfig } from '../config/types';
 import {
-  EmbeddingHealth,
-  type EmbeddingTransition,
-} from '../embedding/EmbeddingHealth';
-import {
   createEmbeddingAlert,
   type EmbeddingAlertOptions,
 } from '../embedding/healthAlert';
-import {
-  embeddingPauseCeilingMs,
-  RateLimitedEmbeddingProvider,
-} from '../embedding/rateLimitedProvider';
 import { type AllHelpersIntrospection, introspectAllHelpers } from '../helpers';
 import type { ProcessorConfig } from '../processor';
 import { loadCustomMapHelpers } from '../rules/apply';
 import { buildTemplateEngine, type TemplateEngine } from '../templates';
-import { normalizeError } from '../util/normalizeError';
 import {
   checkGitAvailable,
   configureRepoIdentity,
@@ -45,6 +36,7 @@ import {
 } from '../vcs';
 import { globRoot } from '../watcher/globToDir.js';
 import type { JeevesWatcherFactories } from './factories';
+import { initEmbeddingAndStore } from './initEmbeddingAndStore';
 
 /**
  * Resolve maps config entries to plain JsonMapMap records.
@@ -65,52 +57,6 @@ export function resolveMapsConfig(
     }
   }
   return resolved;
-}
-
-/**
- * Initialize embedding provider and vector store. The provider is wrapped
- * once in the shared {@link RateLimitedEmbeddingProvider}, so every consumer
- * (watch queue, reindex, search) draws from the same per-item budget.
- */
-export async function initEmbeddingAndStore(
-  config: JeevesWatcherConfig,
-  factories: JeevesWatcherFactories,
-  logger: pino.Logger,
-  onTransition?: (transition: EmbeddingTransition) => void,
-) {
-  let embeddingProvider;
-  try {
-    embeddingProvider = new RateLimitedEmbeddingProvider(
-      factories.createEmbeddingProvider(config.embedding, logger),
-      {
-        rateLimitPerMinute: config.embedding.rateLimitPerMinute,
-        maxBackoffMs: embeddingPauseCeilingMs(
-          config.maxBackoffMs ?? ROOT_DEFAULTS.maxBackoffMs,
-        ),
-        logger,
-      },
-    );
-  } catch (error) {
-    logger.fatal(
-      { err: normalizeError(error) },
-      'Failed to create embedding provider',
-    );
-    throw error;
-  }
-
-  const vectorStore = factories.createVectorStoreClient(
-    config.vectorStore,
-    embeddingProvider.dimensions,
-    logger,
-  );
-  await vectorStore.ensureCollection();
-
-  // Health wraps the shared limiter, so every consumer's calls count (D86).
-  const embeddingHealth = new EmbeddingHealth(embeddingProvider, {
-    logger,
-    onTransition,
-  });
-  return { embeddingProvider: embeddingHealth, embeddingHealth, vectorStore };
 }
 
 /**

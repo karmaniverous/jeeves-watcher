@@ -7,6 +7,7 @@
     "url": "https://github.com/karmaniverous/jeeves-watcher/issues"
   },
   "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1193.0",
     "@commander-js/extra-typings": "^15.1.0",
     "@karmaniverous/jeeves": "^0.17.0",
     "@karmaniverous/jeeves-watcher-core": "^0.7.0",

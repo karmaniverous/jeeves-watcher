@@ -1,6 +1,6 @@
 /**
  * @module app/initEmbeddingAndStore.test
- * initEmbeddingAndStore wraps the configured embedding provider once in the shared RateLimitedEmbeddingProvider, with the per-item rate from config and a 429 pause ceiling of max(maxBackoffMs, 65 s).
+ * initEmbeddingAndStore runs the provider's start check, wraps the provider once in the shared RateLimitedEmbeddingProvider (per-item rate from config, 429 pause ceiling of max(maxBackoffMs, 65 s)), and checks the collection against the configured embedding.
  */
 
 import pino from 'pino';
@@ -14,7 +14,7 @@ import {
   EmbeddingUnavailableError,
 } from '../embedding/rateLimitError';
 import type { JeevesWatcherFactories } from './factories';
-import { initEmbeddingAndStore } from './initialization';
+import { initEmbeddingAndStore } from './initEmbeddingAndStore';
 
 /** Factories whose provider answers its first request with a 429 asking for `retryAfterMs`. */
 function rateLimitedOnce(retryAfterMs: number) {
@@ -126,4 +126,57 @@ describe('initEmbeddingAndStore', () => {
       expect(embed).toHaveBeenCalledTimes(2);
     },
   );
+
+  it('runs the provider start check, then checks the collection embedding', async () => {
+    const order: string[] = [];
+    const ensureCollection = vi.fn(() => {
+      order.push('ensureCollection');
+      return Promise.resolve();
+    });
+    const init = vi.fn(() => {
+      order.push('init');
+      return Promise.resolve();
+    });
+    const factories = {
+      createEmbeddingProvider: vi.fn(() => ({
+        dimensions: 1536,
+        embed: vi.fn(),
+        init,
+      })),
+      createVectorStoreClient: vi.fn(() => ({ ensureCollection })),
+    } as unknown as JeevesWatcherFactories;
+    await initEmbeddingAndStore(
+      {
+        ...BASE_CONFIG,
+        embedding: { provider: 'bedrock', model: 'us.cohere.embed-v4:0' },
+      },
+      factories,
+      pino({ level: 'silent' }),
+    );
+    expect(order).toEqual(['init', 'ensureCollection']);
+    expect(ensureCollection).toHaveBeenCalledWith({
+      provider: 'bedrock',
+      model: 'cohere.embed-v4:0',
+      dimensions: 1536,
+    });
+  });
+
+  it('fails the start when the provider start check fails', async () => {
+    const factories = {
+      createEmbeddingProvider: vi.fn(() => ({
+        dimensions: 1,
+        embed: vi.fn(),
+        init: () => Promise.reject(new Error('probe failed')),
+      })),
+      createVectorStoreClient: vi.fn(),
+    } as unknown as JeevesWatcherFactories;
+    const fatal = vi.fn();
+    await expect(
+      initEmbeddingAndStore(BASE_CONFIG, factories, {
+        fatal,
+      } as unknown as pino.Logger),
+    ).rejects.toThrow('probe failed');
+    expect(fatal).toHaveBeenCalledTimes(1);
+    expect(factories.createVectorStoreClient).not.toHaveBeenCalled();
+  });
 });

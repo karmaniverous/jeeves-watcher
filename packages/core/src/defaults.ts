@@ -95,6 +95,8 @@ export const PROCESSING_DEFAULTS = {
 
 /** Default embedding configuration. */
 export const EMBEDDING_DEFAULTS = {
+  /** `embedding.model` when unset (a Gemini model; `bedrock` must set its own). */
+  model: 'gemini-embedding-001',
   chunkSize: 1000,
   chunkOverlap: 200,
   dimensions: 3072,
@@ -104,6 +106,14 @@ export const EMBEDDING_DEFAULTS = {
    */
   rateLimitPerMinute: 4000,
   concurrency: 5,
+};
+
+/** Defaults of the `bedrock` embedding provider (D214, D218). */
+export const BEDROCK_EMBEDDING_DEFAULTS = {
+  /** Cohere Embed v4's largest size (D214). */
+  dimensions: 1536,
+  /** Cohere Embed v4's texts per request. */
+  batchSize: 96,
 };
 
 /** Default init command config template. */
@@ -116,7 +126,7 @@ export const INIT_CONFIG_TEMPLATE = {
   configWatch: CONFIG_WATCH_DEFAULTS,
   embedding: {
     provider: 'gemini' as const,
-    model: 'gemini-embedding-001',
+    model: EMBEDDING_DEFAULTS.model,
     /** The model's native size (the service requests exactly this size). */
     dimensions: EMBEDDING_DEFAULTS.dimensions,
   },

@@ -5,7 +5,7 @@
 
 import { z } from 'zod';
 
-import { EMBEDDING_DEFAULTS } from '../defaults.js';
+import { BEDROCK_EMBEDDING_DEFAULTS, EMBEDDING_DEFAULTS } from '../defaults.js';
 import { payloadIndexesSchema } from './payloadIndexes.js';
 
 /**
@@ -16,13 +16,15 @@ export const embeddingConfigSchema = z.object({
   provider: z
     .string()
     .default('gemini')
-    .describe('Embedding provider name. Default: "gemini".'),
+    .describe(
+      'Embedding provider name: "gemini" or "bedrock" (Amazon Bedrock, through the AWS credential chain). Default: "gemini".',
+    ),
   /** The embedding model name. */
   model: z
     .string()
-    .default('gemini-embedding-001')
+    .default(EMBEDDING_DEFAULTS.model)
     .describe(
-      'Embedding model identifier for the provider. Default: "gemini-embedding-001".',
+      `Embedding model identifier for the provider: for "bedrock", a Bedrock model id or system inference profile id (e.g. "cohere.embed-v4:0", "us.cohere.embed-v4:0"), which must be set. Recorded on the collection. Default: "${EMBEDDING_DEFAULTS.model}".`,
     ),
   /** Maximum tokens per chunk for splitting. */
   chunkSize: z
@@ -38,7 +40,43 @@ export const embeddingConfigSchema = z.object({
   dimensions: z
     .number()
     .optional()
-    .describe('Embedding vector dimensions (must match model output).'),
+    .describe(
+      `Embedding vector dimensions (must match model output). Default: ${String(EMBEDDING_DEFAULTS.dimensions)}; ${String(BEDROCK_EMBEDDING_DEFAULTS.dimensions)} for provider "bedrock".`,
+    ),
+  /** AWS region of the Bedrock endpoint (`bedrock` only). */
+  region: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'AWS region of the Bedrock endpoint (provider "bedrock" only). Default: the region in inferenceProfileArn, else the AWS SDK\'s own (AWS_REGION, AWS_DEFAULT_REGION, the profile). Must agree with inferenceProfileArn when both are set.',
+    ),
+  /** Bedrock inference profile ARN sent as the model id (`bedrock` only). */
+  inferenceProfileArn: z
+    .string()
+    .regex(/^arn:aws[\w-]*:bedrock:[a-z0-9-]+:\d{12}:/u, {
+      error: 'embedding.inferenceProfileArn must be a Bedrock ARN',
+    })
+    .optional()
+    .describe(
+      'Bedrock inference profile ARN (provider "bedrock" only). When set, every request is sent to it instead of to model, so spend is metered by the profile\'s tags; model still names the model recorded on the collection.',
+    ),
+  /** Request and response shape the Bedrock model speaks (`bedrock` only). */
+  format: z
+    .enum(['cohere'])
+    .optional()
+    .describe(
+      'Request and response shape of the Bedrock embedding model (provider "bedrock" only). "cohere": Cohere Embed v4. Default: "cohere" when model contains "cohere.embed"; otherwise required.',
+    ),
+  /** Texts per Bedrock request (`bedrock` only). */
+  batchSize: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe(
+      `Most texts sent in one Bedrock request (provider "bedrock" only); a larger call is sent as several requests in order. Default: ${String(BEDROCK_EMBEDDING_DEFAULTS.batchSize)}, Cohere Embed v4's limit.`,
+    ),
   /** API key for the embedding provider. */
   apiKey: z
     .string()

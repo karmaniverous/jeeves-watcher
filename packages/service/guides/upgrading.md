@@ -6,6 +6,14 @@ title: Upgrading
 
 What changes for an existing deployment, release by release. The [Changelog](../CHANGELOG.md) lists every commit; this page lists what you may need to act on.
 
+## 0.24.0
+
+Nothing to do to stay on Gemini. What changes:
+
+- **The collection records its embedding.** The first start of 0.24.0 writes `metadata.embedding` (`provider`, `model`, `dimensions`) on the existing collection: one collection update, no reindex. From then on every start checks the collection against the config and refuses to start when the vector size, provider or model differs, naming both values. Before, a size change failed every upsert file by file, and a model change at the same size quietly mixed vectors from two models. An install that changed model without changing size before upgrading cannot be detected: if that is you, move to a new collection (below). `GET /status` shows the record as `health.collection.embedding`.
+- **Amazon Bedrock embeddings** (`embedding.provider: "bedrock"`, Cohere Embed v4) are available. To move: edit `embedding` (provider, model, optional `inferenceProfileArn`, `dimensions`, `rateLimitPerMinute`; remove `apiKey`), set a **new** `vectorStore.collectionName`, and restart. The start fills the new collection from every watched file; run a `full` reindex afterwards for source documents, watch `GET /status` until `pointCount` is steady, then delete the old collection. Rollback, until then: restore the old `embedding` and `collectionName` and restart. See [Amazon Bedrock](./configuration.md#amazon-bedrock) and the [deployment guide](./deployment.md#amazon-bedrock).
+- **Search queries are embedded as queries.** `EmbedOptions` gains an optional `inputType` (`query` for search); Gemini and the mock ignore it, so their vectors do not change. A custom provider compiles and behaves as before.
+
 ## 0.23.0
 
 No route, body, status, error code, config key, tool name or parameter changes. What changes is which values a rule's `set` writes and which values `listFacets` lists (spec D209, issue #324):

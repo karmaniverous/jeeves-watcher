@@ -9,7 +9,7 @@ Filesystem watcher that keeps a Qdrant vector store in sync with document change
 - **Watches** directories for file additions, modifications, and deletions
 - **Extracts** text from various formats (Markdown, PDF, DOCX, HTML, JSON, plain text)
 - **Chunks** large documents for optimal embedding
-- **Embeds** content using configurable providers (Google Gemini, mock for testing)
+- **Embeds** content using configurable providers (Google Gemini, Amazon Bedrock, mock for testing)
 - **Syncs** to Qdrant for fast semantic search
 - **Enriches** metadata via rules and API endpoints
 - **Indexes source documents** (v0.20.0+): records that live in another system, retrieved by HTTP callback when the owner notifies the watcher (`POST /documents`)
@@ -54,7 +54,7 @@ jeeves-watcher init -o ./config
 Edit `./config/config.json` to specify:
 
 - **Watch paths**: Directories to monitor
-- **Embedding provider**: Google Gemini or mock (for testing)
+- **Embedding provider**: Google Gemini, Amazon Bedrock (Cohere Embed v4), or mock (for testing)
 - **Qdrant connection**: URL and collection name
 - **Inference rules**: Automatic metadata enrichment based on file patterns
 
@@ -156,6 +156,20 @@ If `GOOGLE_API_KEY` is set in the environment, the value is substituted at confi
   }
 }
 ```
+
+#### Amazon Bedrock
+
+```json
+{
+  "embedding": {
+    "provider": "bedrock",
+    "model": "us.cohere.embed-v4:0",
+    "dimensions": 1536
+  }
+}
+```
+
+AWS credentials come from the SDK's default chain (instance role, SSO profile); see the [configuration](packages/service/guides/configuration.md#amazon-bedrock) and [deployment](packages/service/guides/deployment.md#amazon-bedrock) guides.
 
 ### Vector Store
 

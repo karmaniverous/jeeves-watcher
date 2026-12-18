@@ -232,12 +232,16 @@ The config-triggered reindex covers files only; source documents are re-processe
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `provider` | `string` | `"gemini"` | Embedding provider: `"gemini"`, `"mock"`. Any other name stops the service at startup (`Unsupported embedding provider`). |
-| `model` | `string` | `"gemini-embedding-001"` | Model name (e.g., `"gemini-embedding-001"` for Gemini). |
-| `apiKey` | `string` | `undefined` | API key. Supports `${ENV_VAR}` template syntax. Required by the Gemini provider (startup fails without it); ignored by mock. |
+| `provider` | `string` | `"gemini"` | Embedding provider: `"gemini"`, `"bedrock"` (Amazon Bedrock, v0.24.0+), `"mock"`. Any other name stops the service at startup (`Unsupported embedding provider`). |
+| `model` | `string` | `"gemini-embedding-001"` | Model name (e.g., `"gemini-embedding-001"` for Gemini; a Bedrock model or system inference profile id such as `"cohere.embed-v4:0"` or `"us.cohere.embed-v4:0"` for Bedrock, where it must be set). Recorded on the collection: see [Collection embedding check](#collection-embedding-check). |
+| `apiKey` | `string` | `undefined` | API key. Supports `${ENV_VAR}` template syntax. Required by the Gemini provider (startup fails without it); ignored by mock, and by Bedrock with one warning at startup (Bedrock uses the AWS credential chain). |
+| `region` | `string` | see description | Bedrock only. AWS region of the Bedrock endpoint. Default: the region in `inferenceProfileArn`, else the AWS SDK's own (`AWS_REGION`, `AWS_DEFAULT_REGION`, the profile). A `region` that differs from the ARN's region stops the service at startup. |
+| `inferenceProfileArn` | `string` | `undefined` | Bedrock only. An application inference profile ARN: every request is sent to it instead of to `model`, so spend is metered by the profile's tags. `model` still names the model recorded on the collection. |
+| `format` | `string` | see description | Bedrock only. The request and response shape the model speaks: `"cohere"` (Cohere Embed v4). Default: `"cohere"` when `model` contains `cohere.embed`; any other model needs it set. |
+| `batchSize` | `number` | `96` | Bedrock only. Most texts in one Bedrock request; a larger call is sent as several requests, in order. `96` is Cohere Embed v4's limit. |
 | `chunkSize` | `number` | `1000` | Maximum characters per chunk for text splitting. |
 | `chunkOverlap` | `number` | `200` | Overlap between consecutive chunks (helps preserve context at boundaries). |
-| `dimensions` | `number` | `3072` | Vector dimensions: the size of a new collection, and the vector size requested from Gemini (`outputDimensionality`). Must match an existing collection. |
+| `dimensions` | `number` | `3072` (`1536` for Bedrock) | Vector dimensions: the size of a new collection, and the vector size requested from the provider (Gemini `outputDimensionality`, Cohere `output_dimension`). Must match an existing collection, or the service refuses to start. |
 | `rateLimitPerMinute` | `number` | `4000` | Max embeddings (**items**: texts embedded) per minute, shared by every caller. `0` disables the rate limit. See [Rate Limiting](#embedding-rate-limiting). |
 | `concurrency` | `number` | `5` | Max documents processed concurrently by the file event queue, and by the source-document notify queue. |
 | `alertUrl` | `string` | `undefined` | URL that receives a POST when embedding health turns failing or recovers. Read at each transition (a reload applies). See [Embedding Health](#embedding-health). |
@@ -330,6 +334,31 @@ A provider back-off (a requested delay over the pause ceiling, max(`maxBackoffMs
 
 The provider calls the Gemini `batchEmbedContents` REST endpoint and requests vectors of the configured `dimensions` (`outputDimensionality`), so any size the model supports works: `3072` (native, the default and the `init` template value) or a smaller one such as `768` or `1536`. A response of any other length fails with `Gemini embedding returned invalid dimensions`. Reduced-size Gemini vectors are not normalised; the collection's Cosine distance makes that irrelevant for search. `dimensions` must still match an existing collection.
 
+#### Amazon Bedrock
+
+**v0.24.0+**
+
+```json
+{
+  "embedding": {
+    "provider": "bedrock",
+    "model": "us.cohere.embed-v4:0",
+    "inferenceProfileArn": "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abc123",
+    "dimensions": 1536,
+    "rateLimitPerMinute": 1800
+  }
+}
+```
+
+The provider calls Bedrock `InvokeModel` through the AWS SDK. Credentials come from the SDK's default chain (environment, SSO or shared profile, container, EC2 instance role); the config never holds an AWS credential. The [deployment guide](./deployment.md#amazon-bedrock) covers credentials, IAM, the one-time model subscription and quotas.
+
+- **Models are configuration.** The code holds no list of models: `model` is any Bedrock embedding model id or system profile id, and `format` says how to talk to it. `"cohere"` (Cohere Embed v4) is the format this release implements; a newer Cohere model needs only config.
+- **Documents and queries.** Cohere embeds a document and a search query differently: indexed chunks are sent as `search_document`, the query of `POST /search` as `search_query`.
+- **Size.** Every request asks for `dimensions` values (`output_dimension`; Cohere Embed v4 offers 256, 512, 1024 and 1536). Over-long texts are cut on the right rather than failing (`truncate: RIGHT`).
+- **Check at startup.** The provider embeds one probe text. A size the model does not return, a missing region, or an access or validation error (`403`, `400`, including a model the account has not subscribed to) stops the service, naming the model. A transient failure (throttling, a `5xx`, a network error or timeout) only logs a warning.
+- **Errors.** Throttling (`ThrottlingException`, `ServiceQuotaExceededException`) goes to the shared limiter as a `429` (Bedrock sends no `Retry-After`, so the limiter's backoff applies). Server errors, timeouts and network errors are retried (5 attempts, each taking its items from the limiter). Access, validation, missing-model and model errors are not retried: the document gets an `embedding_error` issue, and `health.embedding` reports `http_<status>`. The SDK makes no retries of its own; each request times out after 60 seconds.
+- **Rate limit.** The default `rateLimitPerMinute` (4000) was sized for Gemini. Bedrock quotas are per account and region and shared by every instance there; size it from the account's quota ([Sizing for Bedrock](./deployment.md#sizing-ratelimitperminute-for-bedrock)).
+
 #### Mock (Testing)
 
 ```json
@@ -367,16 +396,27 @@ Generates deterministic embeddings from content hashes. No API calls, no cost. I
 **On startup**, the watcher:
 
 1. Checks if the collection exists
-2. If not, creates it with the configured vector dimensions and Cosine distance
-3. If it already exists, uses it as-is (dimensions and distance are not validated)
+2. If not, creates it with the configured vector dimensions and Cosine distance, recording the configured embedding in the collection's metadata
+3. If it already exists, checks it against the configured embedding (see [Collection embedding check](#collection-embedding-check))
 4. Creates any missing payload index (configured, plus the automatic `source` and `source_rule` indexes)
 
-**Warning:** If the collection exists with different dimensions (e.g., manually created with 768 instead of 3072), the service will start but embedding upserts will fail with a dimension mismatch error.
+### Collection embedding check
 
-To change embedding settings that affect vector dimensions:
+**v0.24.0+**
 
-1. Delete the old collection (or rename `collectionName` in config)
-2. Restart the watcher (it will recreate the collection and reindex)
+Vectors from different models, or of different sizes, cannot share a collection. The collection records the embedding it was built with in its Qdrant metadata, `metadata.embedding = { provider, model, dimensions }`, and `GET /status` shows it as `health.collection.embedding`. For `bedrock`, the recorded model drops a cross-region profile's leading segment (`us.cohere.embed-v4:0` is recorded as `cohere.embed-v4:0`); a profile ARN is never recorded, so a new application profile for the same model is not a change.
+
+At every start:
+
+| Collection | Result |
+| --- | --- |
+| Missing | Created, with the embedding recorded. |
+| Vector size differs from `embedding.dimensions` | The service refuses to start, naming both sizes. |
+| Records another `provider` or `model` | The service refuses to start, naming both. |
+| Records nothing (built before 0.24.0) | Adopted: the configured embedding is recorded (one collection update, no reindex). An install that changed model without changing size before upgrading cannot be detected. |
+| The Qdrant server keeps no collection metadata | One warning; the model check is skipped. |
+
+To change the embedding model or size, set a new `vectorStore.collectionName` with the new `embedding` and restart: the start creates the new collection and indexes every watched file into it, and the old collection stays until you delete it, so going back is restoring the old settings. Run a `full` reindex afterwards to add source documents (`POST /reindex`). The service never deletes or re-creates a collection itself.
 
 ### Payload Indexes
 

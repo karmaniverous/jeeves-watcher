@@ -3,6 +3,8 @@
  * Vector store interface and type definitions.
  */
 
+import type { CollectionEmbedding } from '@karmaniverous/jeeves-watcher-core';
+
 /**
  * A point to upsert into the vector store.
  */
@@ -59,6 +61,8 @@ export interface CollectionInfo {
   pointCount: number;
   /** Vector dimensions for the collection's configured vector params. */
   dimensions: number;
+  /** The embedding the collection records in its metadata (Design 4). */
+  embedding?: CollectionEmbedding;
   /** Payload field schema keyed by field name. */
   payloadFields: Record<string, PayloadFieldSchema>;
 }
@@ -70,9 +74,11 @@ export interface CollectionInfo {
  */
 export interface VectorStore {
   /**
-   * Ensure the collection exists with correct configuration.
+   * Ensure the collection exists with correct configuration. With an
+   * embedding, a new collection records it and an existing one is checked
+   * against it (a mismatch rejects).
    */
-  ensureCollection(): Promise<void>;
+  ensureCollection(embedding?: CollectionEmbedding): Promise<void>;
 
   /**
    * Count points matching a filter.
