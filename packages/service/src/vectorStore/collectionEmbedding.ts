@@ -56,14 +56,14 @@ export function vectorSize(vectors: unknown): number {
     : 0;
 }
 
-/** Whether collection metadata holds an `embedding` key at all. */
-function hasEmbeddingKey(metadata: unknown): boolean {
-  return (
-    typeof metadata === 'object' &&
+/** The `embedding` value of collection metadata, or `undefined` (absent or `null`). */
+function embeddingValue(metadata: unknown): unknown {
+  return typeof metadata === 'object' &&
     metadata !== null &&
     'embedding' in metadata &&
-    metadata.embedding != null
-  );
+    metadata.embedding !== null
+    ? metadata.embedding
+    : undefined;
 }
 
 /**
@@ -75,11 +75,7 @@ function hasEmbeddingKey(metadata: unknown): boolean {
 export function recordedEmbedding(
   metadata: unknown,
 ): CollectionEmbedding | undefined {
-  const value =
-    typeof metadata === 'object' && metadata !== null && 'embedding' in metadata
-      ? metadata.embedding
-      : undefined;
-  const parsed = collectionEmbeddingSchema.safeParse(value);
+  const parsed = collectionEmbeddingSchema.safeParse(embeddingValue(metadata));
   return parsed.success ? parsed.data : undefined;
 }
 
@@ -120,7 +116,7 @@ export async function checkCollectionEmbedding(
     }
     return;
   }
-  if (hasEmbeddingKey(info.config.metadata)) {
+  if (embeddingValue(info.config.metadata) !== undefined) {
     logger?.warn(
       { collection: collectionName },
       'The collection records an embedding that cannot be read; replacing it with the configured one',
