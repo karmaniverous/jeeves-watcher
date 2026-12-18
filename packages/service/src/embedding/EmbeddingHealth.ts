@@ -81,13 +81,19 @@ function ownErrorCode(error: Error): string {
   const fromMessage = /\bAPI error (\d{3})\b/u.exec(error.message);
   if (fromMessage) return `http_${fromMessage[1]}`;
   const code = (error as { code?: unknown }).code;
-  if (typeof code === 'string' && /^E[A-Z]+$/u.test(code)) return 'network';
+  if (typeof code === 'string' && /^(?:E[A-Z]+|ERR_HTTP2_\w+)$/u.test(code)) {
+    return 'network';
+  }
   return 'error';
 }
 
+/** How deep {@link embeddingErrorCode} follows an error's `cause` chain. */
+const CAUSE_DEPTH = 3;
+
 /**
  * The code of an embedding error (no provider text). An error that gives
- * none is read through its `cause` (a wrapped SDK timeout or network error).
+ * none is read through its `cause` chain (a wrapped SDK timeout, or an
+ * HTTP/2 or socket error), and the first code found wins.
  *
  * @param error - What the call threw.
  * @returns `rate_limited`, `timeout`, `http_<status>`, `network` or `error`.
@@ -95,9 +101,14 @@ function ownErrorCode(error: Error): string {
 export function embeddingErrorCode(error: unknown): string {
   if (error instanceof EmbeddingUnavailableError) return 'rate_limited';
   if (!(error instanceof Error)) return 'error';
-  const code = ownErrorCode(error);
-  if (code !== 'error' || !(error.cause instanceof Error)) return code;
-  return ownErrorCode(error.cause);
+  let current: unknown = error;
+  for (let depth = 0; depth <= CAUSE_DEPTH; depth++) {
+    if (!(current instanceof Error)) break;
+    const code = ownErrorCode(current);
+    if (code !== 'error') return code;
+    current = current.cause;
+  }
+  return 'error';
 }
 
 /** Health-tracking decorator of the shared embedding provider. */

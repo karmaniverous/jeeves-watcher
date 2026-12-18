@@ -208,6 +208,20 @@ describe('embeddingErrorCode', () => {
   it.each([
     [Object.assign(new Error('t'), { name: 'TimeoutError' }), 'timeout'],
     [Object.assign(new Error('n'), { code: 'ECONNRESET' }), 'network'],
+    // The HTTP/2 client's shapes: an ERR_HTTP2_* code, the socket error one level further down.
+    [
+      Object.assign(
+        new Error('c', {
+          cause: Object.assign(new Error('r'), { code: 'ECONNREFUSED' }),
+        }),
+        { code: 'ERR_HTTP2_STREAM_CANCEL' },
+      ),
+      'network',
+    ],
+    [
+      Object.assign(new Error('g'), { code: 'ERR_HTTP2_SESSION_ERROR' }),
+      'network',
+    ],
     [
       Object.assign(new Error('d'), {
         name: 'AccessDeniedException',
