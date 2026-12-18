@@ -56,6 +56,16 @@ export function vectorSize(vectors: unknown): number {
     : 0;
 }
 
+/** Whether collection metadata holds an `embedding` key at all. */
+function hasEmbeddingKey(metadata: unknown): boolean {
+  return (
+    typeof metadata === 'object' &&
+    metadata !== null &&
+    'embedding' in metadata &&
+    metadata.embedding != null
+  );
+}
+
 /**
  * The embedding a collection's metadata records, when it records a valid one.
  *
@@ -109,6 +119,12 @@ export async function checkCollectionEmbedding(
       );
     }
     return;
+  }
+  if (hasEmbeddingKey(info.config.metadata)) {
+    logger?.warn(
+      { collection: collectionName },
+      'The collection records an embedding that cannot be read; replacing it with the configured one',
+    );
   }
   await client.updateCollection(collectionName, { metadata: { embedding } });
   const after = await client.getCollection(collectionName);

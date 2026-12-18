@@ -130,6 +130,29 @@ describe('checkCollectionEmbedding', () => {
     expect(logger.warn).not.toHaveBeenCalled();
   });
 
+  it('warns before replacing a record it cannot read', async () => {
+    const { client, updateCollection } = makeClient(
+      info(1536, { embedding: { provider: 'bedrock' } }),
+      info(1536, { embedding: bedrock }),
+    );
+    const { logger, log } = makeLogger();
+    await checkCollectionEmbedding(client, 'docs', bedrock, log);
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.warn.mock.calls[0][1]).toContain('cannot be read');
+    expect(updateCollection).toHaveBeenCalledTimes(1);
+    expect(logger.info).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not warn about a null record (Qdrant removes keys set to null)', async () => {
+    const { client } = makeClient(
+      info(1536, { embedding: null }),
+      info(1536, { embedding: bedrock }),
+    );
+    const { logger, log } = makeLogger();
+    await checkCollectionEmbedding(client, 'docs', bedrock, log);
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
   it('warns when the store keeps no metadata', async () => {
     const { client } = makeClient(info(1536), info(1536));
     const { logger, log } = makeLogger();
