@@ -71,15 +71,8 @@ export interface EmbeddingHealthOptions {
   now?: () => number;
 }
 
-/**
- * The code of an embedding error (no provider text).
- *
- * @param error - What the call threw.
- * @returns `rate_limited`, `timeout`, `http_<status>`, `network` or `error`.
- */
-export function embeddingErrorCode(error: unknown): string {
-  if (error instanceof EmbeddingUnavailableError) return 'rate_limited';
-  if (!(error instanceof Error)) return 'error';
+/** The code an error gives by itself, or `error` when it gives none. */
+function ownErrorCode(error: Error): string {
   if (error.name === 'TimeoutError' || error.name === 'AbortError') {
     return 'timeout';
   }
@@ -90,6 +83,21 @@ export function embeddingErrorCode(error: unknown): string {
   const code = (error as { code?: unknown }).code;
   if (typeof code === 'string' && /^E[A-Z]+$/u.test(code)) return 'network';
   return 'error';
+}
+
+/**
+ * The code of an embedding error (no provider text). An error that gives
+ * none is read through its `cause` (a wrapped SDK timeout or network error).
+ *
+ * @param error - What the call threw.
+ * @returns `rate_limited`, `timeout`, `http_<status>`, `network` or `error`.
+ */
+export function embeddingErrorCode(error: unknown): string {
+  if (error instanceof EmbeddingUnavailableError) return 'rate_limited';
+  if (!(error instanceof Error)) return 'error';
+  const code = ownErrorCode(error);
+  if (code !== 'error' || !(error.cause instanceof Error)) return code;
+  return ownErrorCode(error.cause);
 }
 
 /** Health-tracking decorator of the shared embedding provider. */

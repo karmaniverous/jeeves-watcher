@@ -6,6 +6,7 @@
 import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 
+import { BedrockCallError, classifyBedrockError } from '../bedrock/errors';
 import {
   embeddingErrorCode,
   EmbeddingHealth,
@@ -202,5 +203,30 @@ describe('embeddingErrorCode', () => {
     ['a string', 'error'],
   ])('%s -> %s', (error, code) => {
     expect(embeddingErrorCode(error)).toBe(code);
+  });
+
+  it.each([
+    [Object.assign(new Error('t'), { name: 'TimeoutError' }), 'timeout'],
+    [Object.assign(new Error('n'), { code: 'ECONNRESET' }), 'network'],
+    [
+      Object.assign(new Error('d'), {
+        name: 'AccessDeniedException',
+        $metadata: { httpStatusCode: 403 },
+      }),
+      'http_403',
+    ],
+  ])('a Bedrock failure caused by %s -> %s', (cause, code) => {
+    const error = new BedrockCallError(classifyBedrockError(cause), cause);
+    expect(embeddingErrorCode(error)).toBe(code);
+  });
+
+  it('reads the cause only when the error itself gives no code', () => {
+    const cause = Object.assign(new Error('t'), { name: 'TimeoutError' });
+    expect(
+      embeddingErrorCode(
+        Object.assign(new Error('s', { cause }), { status: 500 }),
+      ),
+    ).toBe('http_500');
+    expect(embeddingErrorCode(new Error('x', { cause: 'text' }))).toBe('error');
   });
 });
