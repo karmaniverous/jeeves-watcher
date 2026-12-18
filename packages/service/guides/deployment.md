@@ -434,9 +434,9 @@ With `embedding.provider: "bedrock"`, define `AWS_REGION` (unless `embedding.reg
 
 ### Credentials and region
 
-- **On EC2:** the instance role, through IMDSv2. Nothing to set beyond the region.
+- **On EC2:** the instance role, through IMDSv2. Nothing to set: the region also comes from instance metadata when no key or variable names one.
 - **On a workstation:** an SSO or shared profile: set `AWS_PROFILE` in the [service environment](#service-environment) and sign in (`aws sso login`) before starting.
-- **Region:** `embedding.region`, else the region in `embedding.inferenceProfileArn`, else `AWS_REGION` (or `AWS_DEFAULT_REGION`, or the profile's). With none, the service refuses to start. Outside EC2 with neither key set, put `AWS_REGION` in the service environment.
+- **Region:** `embedding.region`, else the region in `embedding.inferenceProfileArn`, else `AWS_REGION`, else `AWS_DEFAULT_REGION`, else the profile's region, else (on EC2) the instance's own region from instance metadata. With none, the service refuses to start. Outside EC2 with neither key set, put `AWS_REGION` in the service environment.
 
 ### IAM and model access
 

@@ -49,7 +49,7 @@ export const embeddingConfigSchema = z.object({
     .min(1)
     .optional()
     .describe(
-      'AWS region of the Bedrock endpoint (provider "bedrock" only). Default: the region in inferenceProfileArn, else the AWS SDK\'s own (AWS_REGION, AWS_DEFAULT_REGION, the profile). Must agree with inferenceProfileArn when both are set.',
+      'AWS region of the Bedrock endpoint (provider "bedrock" only). Default: the region in inferenceProfileArn, else AWS_REGION, else AWS_DEFAULT_REGION, else the AWS profile\'s region, else (on EC2) the instance\'s region. Must agree with inferenceProfileArn when both are set.',
     ),
   /** Bedrock inference profile ARN sent as the model id (`bedrock` only). */
   inferenceProfileArn: z

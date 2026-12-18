@@ -37,10 +37,29 @@ describe('resolveBedrockRegion', () => {
   });
 
   it('leaves the region to the SDK when neither is set', () => {
-    expect(resolveBedrockRegion({}, 'embedding')).toBeUndefined();
+    expect(resolveBedrockRegion({}, 'embedding', {})).toBeUndefined();
     expect(
-      resolveBedrockRegion({ inferenceProfileArn: 'arn:aws:bedrock' }, 'x'),
+      resolveBedrockRegion({ inferenceProfileArn: 'arn:aws:bedrock' }, 'x', {}),
     ).toBeUndefined();
+  });
+
+  it('falls back to AWS_DEFAULT_REGION, which the SDK ignores, unless AWS_REGION is set', () => {
+    expect(
+      resolveBedrockRegion({}, 'embedding', {
+        AWS_DEFAULT_REGION: 'eu-west-1',
+      }),
+    ).toBe('eu-west-1');
+    expect(
+      resolveBedrockRegion({}, 'embedding', {
+        AWS_REGION: 'us-east-1',
+        AWS_DEFAULT_REGION: 'eu-west-1',
+      }),
+    ).toBeUndefined();
+    expect(
+      resolveBedrockRegion({ region: 'ap-south-1' }, 'embedding', {
+        AWS_DEFAULT_REGION: 'eu-west-1',
+      }),
+    ).toBe('ap-south-1');
   });
 
   it('refuses a key that differs from the ARN, naming both', () => {
@@ -72,6 +91,13 @@ describe('createBedrockClient', () => {
       createBedrockClient({ region: 'ap-south-1', requestTimeoutMs: 2000 }),
     ).not.toBe(a);
     expect(await a.config.maxAttempts()).toBe(1);
+    // The timeout reaches the SDK's HTTP handler.
+    const handler = a.config.requestHandler as unknown as {
+      configProvider: Promise<unknown>;
+    };
+    await expect(handler.configProvider).resolves.toMatchObject({
+      requestTimeout: 1000,
+    });
     expect(await clientRegion(a)).toBe('ap-south-1');
   });
 

@@ -1007,7 +1007,7 @@
       "type": "number"
     },
     "__schema79": {
-      "description": "AWS region of the Bedrock endpoint (provider \"bedrock\" only). Default: the region in inferenceProfileArn, else the AWS SDK's own (AWS_REGION, AWS_DEFAULT_REGION, the profile). Must agree with inferenceProfileArn when both are set.",
+      "description": "AWS region of the Bedrock endpoint (provider \"bedrock\" only). Default: the region in inferenceProfileArn, else AWS_REGION, else AWS_DEFAULT_REGION, else the AWS profile's region, else (on EC2) the instance's region. Must agree with inferenceProfileArn when both are set.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema80"

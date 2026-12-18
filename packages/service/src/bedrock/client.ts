@@ -29,16 +29,20 @@ function arnRegion(arn: string): string | undefined {
 
 /**
  * The region a Bedrock section uses: its `region` key, else the region of
- * its `inferenceProfileArn`, else none (the SDK resolves one).
+ * its `inferenceProfileArn`, else `AWS_DEFAULT_REGION` when `AWS_REGION` is
+ * unset (the JS SDK reads only `AWS_REGION`), else none (the SDK resolves
+ * one: `AWS_REGION`, the profile, EC2 instance metadata).
  *
  * @param location - The section's `region` and `inferenceProfileArn`.
  * @param section - The config section, for the error message.
+ * @param env - The environment (tests).
  * @returns The region, or `undefined` when the SDK should resolve it.
  * @throws When `region` and the ARN's region differ.
  */
 export function resolveBedrockRegion(
   location: BedrockLocation,
   section: string,
+  env: NodeJS.ProcessEnv = process.env,
 ): string | undefined {
   const fromArn = location.inferenceProfileArn
     ? arnRegion(location.inferenceProfileArn)
@@ -48,7 +52,8 @@ export function resolveBedrockRegion(
       `${section}.region "${location.region}" differs from the region of ${section}.inferenceProfileArn ("${fromArn}")`,
     );
   }
-  return location.region ?? fromArn;
+  const fromEnv = env.AWS_REGION ? undefined : env.AWS_DEFAULT_REGION;
+  return location.region ?? fromArn ?? (fromEnv || undefined);
 }
 
 const clients = new Map<string, BedrockRuntimeClient>();
