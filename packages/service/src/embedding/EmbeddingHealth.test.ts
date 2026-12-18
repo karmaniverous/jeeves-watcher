@@ -234,6 +234,28 @@ describe('embeddingErrorCode', () => {
     expect(embeddingErrorCode(error)).toBe(code);
   });
 
+  it('follows the cause chain past one level, and stops on a cycle', () => {
+    const deep = new Error('a', {
+      cause: new Error('b', {
+        cause: Object.assign(new Error('c'), { code: 'ECONNRESET' }),
+      }),
+    });
+    expect(embeddingErrorCode(deep)).toBe('network');
+    const cyclic: Error = new Error('loop');
+    cyclic.cause = cyclic;
+    expect(embeddingErrorCode(cyclic)).toBe('error');
+  });
+
+  it('keeps a client-side HTTP/2 fault as error', () => {
+    expect(
+      embeddingErrorCode(
+        Object.assign(new Error('h'), {
+          code: 'ERR_HTTP2_INVALID_HEADER_VALUE',
+        }),
+      ),
+    ).toBe('error');
+  });
+
   it('reads the cause only when the error itself gives no code', () => {
     const cause = Object.assign(new Error('t'), { name: 'TimeoutError' });
     expect(

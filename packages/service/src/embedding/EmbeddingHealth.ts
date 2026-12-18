@@ -71,6 +71,15 @@ export interface EmbeddingHealthOptions {
   now?: () => number;
 }
 
+/** Node HTTP/2 codes of a failed connection or stream (the Bedrock client's transport), not of a client-side fault. */
+const HTTP2_NETWORK_CODES = new Set([
+  'ERR_HTTP2_STREAM_CANCEL',
+  'ERR_HTTP2_STREAM_ERROR',
+  'ERR_HTTP2_SESSION_ERROR',
+  'ERR_HTTP2_GOAWAY_SESSION',
+  'ERR_HTTP2_ERROR',
+]);
+
 /** The code an error gives by itself, or `error` when it gives none. */
 function ownErrorCode(error: Error): string {
   if (error.name === 'TimeoutError' || error.name === 'AbortError') {
@@ -81,7 +90,10 @@ function ownErrorCode(error: Error): string {
   const fromMessage = /\bAPI error (\d{3})\b/u.exec(error.message);
   if (fromMessage) return `http_${fromMessage[1]}`;
   const code = (error as { code?: unknown }).code;
-  if (typeof code === 'string' && /^(?:E[A-Z]+|ERR_HTTP2_\w+)$/u.test(code)) {
+  if (
+    typeof code === 'string' &&
+    (/^E[A-Z]+$/u.test(code) || HTTP2_NETWORK_CODES.has(code))
+  ) {
     return 'network';
   }
   return 'error';
