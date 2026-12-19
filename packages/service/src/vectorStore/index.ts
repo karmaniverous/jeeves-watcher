@@ -34,6 +34,7 @@ import type {
 import { QdrantWriter } from './writes';
 
 // Re-export types for public API
+export type { CollectionEmbeddingState } from './collectionEmbedding';
 export type {
   FacetHit,
   FacetRead,

@@ -15,10 +15,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { execFileAsync } from '../test/git';
 import { makeFastVcsConfig as makeConfig, makeTempRepo } from '../test/vcsRepo';
-import { CommitMessageGenerator } from './CommitMessageGenerator';
+import type { CommitMessageWriter } from './CommitMessageGenerator';
 import { VcsManager } from './VcsManager';
 
 const silentLogger = pino({ level: 'silent' });
+
+/** A generator stand-in whose `generate` each test sets. */
+function writer(): CommitMessageWriter {
+  return { generate: () => Promise.resolve(null) };
+}
 
 describe('VcsManager instance', () => {
   let tempDir: string;
@@ -33,12 +38,7 @@ describe('VcsManager instance', () => {
 
   describe('AI commit messages', () => {
     it('uses AI-generated commit message when generator is provided', async () => {
-      const generator = new CommitMessageGenerator(
-        'anthropic',
-        'claude-haiku-5-5',
-        'test-key',
-        silentLogger,
-      );
+      const generator = writer();
       vi.spyOn(generator, 'generate').mockResolvedValue('Add test file');
 
       const manager = new VcsManager(
@@ -65,12 +65,7 @@ describe('VcsManager instance', () => {
     });
 
     it('falls back to template when generator returns null', async () => {
-      const generator = new CommitMessageGenerator(
-        'anthropic',
-        'claude-haiku-5-5',
-        'test-key',
-        silentLogger,
-      );
+      const generator = writer();
       vi.spyOn(generator, 'generate').mockResolvedValue(null);
 
       const manager = new VcsManager(
@@ -97,12 +92,7 @@ describe('VcsManager instance', () => {
     });
 
     it('falls back to template when generator throws', async () => {
-      const generator = new CommitMessageGenerator(
-        'anthropic',
-        'claude-haiku-5-5',
-        'test-key',
-        silentLogger,
-      );
+      const generator = writer();
       vi.spyOn(generator, 'generate').mockRejectedValue(
         new Error('Network error'),
       );
@@ -131,12 +121,7 @@ describe('VcsManager instance', () => {
     });
 
     it('uses revert prefix with AI description for reversions', async () => {
-      const generator = new CommitMessageGenerator(
-        'anthropic',
-        'claude-haiku-5-5',
-        'test-key',
-        silentLogger,
-      );
+      const generator = writer();
       vi.spyOn(generator, 'generate').mockResolvedValue(
         'Restore original config values',
       );
@@ -179,12 +164,7 @@ describe('VcsManager instance', () => {
     });
 
     it('uses template revert message when AI fails for reversions', async () => {
-      const generator = new CommitMessageGenerator(
-        'anthropic',
-        'claude-haiku-5-5',
-        'test-key',
-        silentLogger,
-      );
+      const generator = writer();
       vi.spyOn(generator, 'generate').mockResolvedValue(null);
 
       const manager = new VcsManager(

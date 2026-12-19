@@ -79,6 +79,43 @@ export function recordedEmbedding(
   return parsed.success ? parsed.data : undefined;
 }
 
+/** What a collection holds, as the embedding check reads it. */
+export interface CollectionEmbeddingState {
+  /** Its vector size (0 when not a single vector). */
+  size: number;
+  /** The embedding it records, when it records a valid one. */
+  recorded: CollectionEmbedding | undefined;
+}
+
+/**
+ * Why a collection cannot be used with an embedding: a different vector
+ * size, or a recorded provider or model that differs. Each reason names
+ * both values and the fix.
+ *
+ * @param collectionName - The collection.
+ * @param state - What it holds.
+ * @param embedding - The configured embedding.
+ * @returns The reason, or `undefined` when it can be used.
+ */
+export function embeddingMismatch(
+  collectionName: string,
+  state: CollectionEmbeddingState,
+  embedding: CollectionEmbedding,
+): string | undefined {
+  if (state.size !== embedding.dimensions) {
+    return `Collection "${collectionName}" holds vectors of ${String(state.size)} dimensions; the embedding config makes ${String(embedding.dimensions)}. ${FIX}`;
+  }
+  const { recorded } = state;
+  if (
+    recorded &&
+    (recorded.provider !== embedding.provider ||
+      recorded.model !== embedding.model)
+  ) {
+    return `Collection "${collectionName}" was built with ${recorded.provider} model "${recorded.model}"; the embedding config names ${embedding.provider} model "${embedding.model}". ${FIX}`;
+  }
+  return undefined;
+}
+
 /**
  * Check an existing collection against the configured embedding at start:
  * a different vector size, or a recorded provider or model that differs,
@@ -98,24 +135,16 @@ export async function checkCollectionEmbedding(
   logger?: pino.Logger,
 ): Promise<void> {
   const info = await client.getCollection(collectionName);
-  const size = vectorSize(info.config.params.vectors);
-  if (size !== embedding.dimensions) {
-    throw new CollectionEmbeddingMismatchError(
-      `Collection "${collectionName}" holds vectors of ${String(size)} dimensions; the embedding config makes ${String(embedding.dimensions)}. ${FIX}`,
-    );
-  }
   const recorded = recordedEmbedding(info.config.metadata);
-  if (recorded) {
-    if (
-      recorded.provider !== embedding.provider ||
-      recorded.model !== embedding.model
-    ) {
-      throw new CollectionEmbeddingMismatchError(
-        `Collection "${collectionName}" was built with ${recorded.provider} model "${recorded.model}"; the embedding config names ${embedding.provider} model "${embedding.model}". ${FIX}`,
-      );
-    }
-    return;
+  const mismatch = embeddingMismatch(
+    collectionName,
+    { size: vectorSize(info.config.params.vectors), recorded },
+    embedding,
+  );
+  if (mismatch !== undefined) {
+    throw new CollectionEmbeddingMismatchError(mismatch);
   }
+  if (recorded) return;
   if (embeddingValue(info.config.metadata) !== undefined) {
     logger?.warn(
       { collection: collectionName },

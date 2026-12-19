@@ -19,6 +19,9 @@ export const RESTART_EXIT_CODE = 75;
 
 export type { RestartCause };
 
+/** The parcel causes' reason (D196). */
+const PARCEL_REASON = '@parcel/watcher cannot unsubscribe on Windows (D196)';
+
 /** One request to exit for a restart. */
 export interface RestartRequest {
   /** The cause (a code, no path: it reaches health, D89). */
@@ -57,6 +60,15 @@ export function parcelNeverUnsubscribes(platform: NodeJS.Platform): boolean {
   return platform === 'win32';
 }
 
+/** Why the process exits rather than rebuilding in place, per cause. */
+const RESTART_REASONS: Record<RestartCause, string> = {
+  'watch-config-changed': PARCEL_REASON,
+  'subscription-error': PARCEL_REASON,
+  'root-gone': PARCEL_REASON,
+  'embedding-config-changed':
+    'the embedding or vectorStore config changed and the embedding provider and collection are built at start (0.24.0 Design 10); without a service manager, start the watcher again',
+};
+
 /**
  * The log line of an exit for a restart: the cause, the exit code and why
  * the process exits rather than resubscribing or rebuilding (D196).
@@ -73,7 +85,7 @@ export function logRestart(logger: pino.Logger, request: RestartRequest): void {
       ...(root === undefined ? {} : { root }),
       ...(err === undefined ? {} : { err: normalizeError(err) }),
     },
-    `Exiting for a service-manager restart (${cause}): @parcel/watcher cannot unsubscribe on Windows (D196)`,
+    `Exiting for a service-manager restart (${cause}): ${RESTART_REASONS[cause]}`,
   );
 }
 

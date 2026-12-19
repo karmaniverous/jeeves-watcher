@@ -8,12 +8,19 @@ import { z } from 'zod';
 /**
  * Why a process exited for a service-manager restart (D196): a watch config
  * change that needs a watcher rebuild, an error on a live parcel
- * subscription, or a watched root gone. Windows parcel only.
+ * subscription, or a watched root gone (Windows parcel only); or a config
+ * reload that changed the embedding or vector store (0.24.0 Design 10, any
+ * platform).
  */
 export const restartCauseSchema = z
-  .enum(['watch-config-changed', 'subscription-error', 'root-gone'])
+  .enum([
+    'watch-config-changed',
+    'subscription-error',
+    'root-gone',
+    'embedding-config-changed',
+  ])
   .describe(
-    'Why the previous process exited for a service-manager restart (D196).',
+    'Why the previous process exited for a service-manager restart (D196); embedding-config-changed: a config reload changed the embedding or vectorStore section (0.24.0).',
   );
 
 /** Why a process exited for a restart (D196). */
@@ -88,7 +95,7 @@ export const changeSourceHealthSchema = z
     lastRestartCause: restartCauseSchema
       .nullable()
       .describe(
-        'Why the previous process exited for a service-manager restart (D196: on Windows parcel never unsubscribes, so a watcher rebuild or a subscription recovery restarts the process); null when this process did not start after such an exit.',
+        'Why the previous process exited for a service-manager restart (D196: on Windows parcel never unsubscribes, so a watcher rebuild or a subscription recovery restarts the process; on any platform, a reload that changed the embedding or vectorStore section restarts it); null when this process did not start after such an exit.',
       ),
     /** When the previous process asked for that restart. */
     lastRestartAt: z

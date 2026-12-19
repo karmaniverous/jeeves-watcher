@@ -91,8 +91,9 @@ An ignored path never fails a batch. Each batch is split by one tracked check (`
 | `author.email` | `string` | `"watcher@localhost"` | Commit author email. |
 | `commitMessage` | `object` | See below | AI commit message generation settings. |
 | `commitMessage.enabled` | `boolean` | `true` | Enable AI-generated commit messages. Falls back to template on failure. |
-| `commitMessage.provider` | `string` | `"anthropic"` | LLM provider for commit messages. |
+| `commitMessage.provider` | `string` | `"anthropic"` | LLM provider for commit messages: `"anthropic"` or `"bedrock"` (v0.24.0+). |
 | `commitMessage.model` | `string` | `"claude-haiku-5-5"` | Model name. |
+| `commitMessage.region`, `commitMessage.inferenceProfileArn`, `commitMessage.maxTokens`, `commitMessage.requestFields` |  |  | Bedrock location, output-token budget (default 1024) and model-specific request fields (v0.24.0+); see [Configuration](./configuration.md#vcs-version-control). |
 | `commitMessage.apiKey` | `string` | `undefined` | API key. Supports `${ENV_VAR}` substitution. Falls back to the OpenClaw gateway config if omitted (see [Auth Resolution](#auth-resolution)). |
 | `retention` | `object` | See below | Squash retention settings. |
 | `retention.maxAgeDays` | `number` | `30` | Squash commits older than this (min: 1). |
@@ -497,7 +498,7 @@ There are no VCS CLI commands.
 
 ## AI Commit Messages
 
-When `commitMessage.enabled` is `true` (the default) and an API key resolves, the VCS subsystem generates one-line commit messages using an LLM.
+When `commitMessage.enabled` is `true` (the default) and the provider is reachable (an API key for `anthropic`; AWS credentials and a region for `bedrock`), the VCS subsystem generates one-line commit messages using an LLM. The settings are read at each commit (v0.24.0+), so a config reload applies at the next commit.
 
 ### Provider Configuration
 
@@ -513,22 +514,22 @@ When `commitMessage.enabled` is `true` (the default) and an API key resolves, th
 }
 ```
 
-Currently only the `"anthropic"` provider is supported (Anthropic Messages API). An unsupported provider logs a warning on each commit and falls back to the template.
+Two providers are supported: `"anthropic"` (Anthropic Messages API) and, since v0.24.0, `"bedrock"` (Amazon Bedrock Converse, through the AWS credential chain; see [Commit messages through Bedrock](./configuration.md#commit-messages-through-bedrock) for the model ids and the `requestFields` each model needs). Another provider logs one warning per config change and commits use the template.
 
 ### Auth Resolution
 
-The API key is resolved once at startup, per root, in order:
+For `anthropic`, the API key is resolved per root when the commit-message settings first apply (at the first commit, and again after a reload changes them), in order:
 
 1. **Config key:** `commitMessage.apiKey` (with `${ENV_VAR}` substitution).
 2. **OpenClaw gateway config:** `models.providers.<provider>.apiKey` in `~/.openclaw/openclaw.json` on the watcher host. The watcher reads the key and calls the provider directly; nothing is routed through the gateway.
 
-If neither yields a key, a warning is logged and every commit uses the template message.
+If neither yields a key, a warning is logged and every commit uses the template message. `bedrock` resolves no key: AWS credentials come from the SDK's chain (instance role, SSO or shared profile, environment), and a configured `apiKey` is ignored with a warning.
 
 ### Fallback Behavior
 
-AI generation is skipped for baseline commits and for retry attempts of a batch. If the LLM call fails (timeout, non-OK response, unsupported provider, empty reply), the commit uses the template message (`watcher: batch <ISO timestamp> (<n> files)`). The request sends the changed file paths and the staged diff (`--stat` plus patch) cut to 4000 characters, with a 15-second timeout; the reply is trimmed to 100 characters.
+AI generation is skipped for baseline commits and for retry attempts of a batch. If the LLM call fails (timeout, non-OK response, unsupported provider, empty reply), the commit uses the template message (`watcher: batch <ISO timestamp> (<n> files)`). The request sends the changed file paths and the staged diff (`--stat` plus patch) cut to 4000 characters, with a 15-second timeout and `commitMessage.maxTokens` output tokens (default 1024); the reply is trimmed to 100 characters.
 
-A non-OK response is logged as a warning on each commit, except HTTP `404`: a model the provider has retired (or never had) is reported once per process, as a warning naming the model and the `vcs.commitMessage.model` key to change, and later 404s log at debug. Set the key to a current model (the default is `"claude-haiku-5-5"`).
+A non-OK response is logged as a warning on each commit, except HTTP `404`: a model the provider has retired (or never had) is reported once per process, as a warning naming the model and the key to change (`vcs.commitMessage.model`, or `vcs.commitMessage.inferenceProfileArn` when one is set), and later 404s log at debug. Set the key to a current model (the default is `"claude-haiku-5-5"`).
 
 ### Reversion Messages
 

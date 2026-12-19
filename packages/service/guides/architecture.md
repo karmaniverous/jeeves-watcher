@@ -301,11 +301,12 @@ When `configWatch.enabled` is `true` (the default) and the service was started w
 
 1. Debounce for `configWatch.debounceMs` (default: 1000 ms)
 2. Reload and validate the config; reserved-field warnings are logged as warnings
-3. Recompile inference rules and rebuild the template engine
-4. Rebuild the filesystem watcher if the `watch` config changed
-5. Run a reindex with scope `configWatch.reindex` (default: `issues`)
+3. If `embedding` (but `alertUrl`) or `vectorStore` changed (v0.24.0+, `src/app/embeddingReload.ts`): run the new embedding's start checks (provider build, `init` probe) and read the collection the new config names with a client of its own (`src/vectorStore/readCollectionEmbedding.ts`). A failed check, a mismatched collection (the same rule as the start check) or unreadable Qdrant is refused: an error log, and the reload goes on with the running `embedding` and `vectorStore`. Otherwise the `ProcessRestarter` exits with cause `embedding-config-changed` before anything below runs, deferring `full` (new collection), nothing (same collection) or `configWatch.reindex` (another existing collection) to the restarted process
+4. Recompile inference rules and rebuild the template engine
+5. Rebuild the filesystem watcher if the `watch` config changed
+6. Run a reindex with scope `configWatch.reindex` (default: `issues`)
 
-A reload that fails is logged (`Failed to reload config`) and the previous config stays in effect. `api.apiKey`, `sources` and `vectorStore.payloadIndexes` are read at startup only.
+A reload that fails is logged (`Failed to reload config`) and the previous config stays in effect. `api.apiKey` and `sources` are read at startup only; `vcs.commitMessage` is read at each commit.
 
 ---
 
@@ -590,7 +591,7 @@ The VCS subsystem runs alongside the embedding pipeline as an independent data f
 - **D3:** VCS and watcher indexing are independent — git can track files the watcher cannot embed and vice versa
 - **D4:** Child repos tracked uniformly; child `.git/` directories excluded
 - **D5:** Debounced batch commits prevent per-file commit noise
-- **D6:** AI commit messages via the Anthropic API (key from `vcs.commitMessage.apiKey`, else from the local OpenClaw config); template message fallback
+- **D6:** AI commit messages via the Anthropic API (key from `vcs.commitMessage.apiKey`, else from the local OpenClaw config) or, since v0.24.0, Bedrock Converse; template message fallback. `CommitMessageGenerator` holds the prompt, truncation and cap and calls a `CommitMessageClient` (`src/vcs/commitMessage/`); each root's `CommitMessageSource` resolves its settings from the live config at each commit and rebuilds the generator only when they change
 - **D7:** Squash retention with `maxAgeDays` / `maxVersions` (tighter wins)
 - **D8:** Forward-only reversion — `git show` + write, HEAD never moves backward
 - **D9:** Optional remote push per root with access token auth

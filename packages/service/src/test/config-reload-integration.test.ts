@@ -1,6 +1,6 @@
 /**
  * @module test/config-reload-integration.test
- * Service integration (requires Qdrant): a live config reload of a running JeevesWatcher applies new rules but leaves `api.apiKey`, `sources` and payload indexes as they were at startup (Decision 16.10: restart to change).
+ * Service integration (requires Qdrant): a live config reload of a running JeevesWatcher applies new rules but leaves `api.apiKey` and `sources` as they were at startup (Decision 16.10: restart to change). A `vectorStore` change, payload indexes included, restarts the service since 0.24.0 (Design 10), so the reload here leaves that section alone.
  */
 
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -16,7 +16,6 @@ import { watcherDescriptor } from '../descriptor';
 import {
   assertTestVectorStore,
   dropCollection,
-  getPayloadSchema,
   qdrantAvailable,
   qdrantUrl,
   uniqueCollectionName,
@@ -133,15 +132,13 @@ describe.skipIf(!qdrantAvailable())(
       server = (watcher as unknown as { server: FastifyInstance }).server;
 
       // Edit every startup-only key, plus a rule so the reload is observable.
+      // The vectorStore section stays: changing it restarts the process.
       const editedConfig = JSON.stringify(
         configFile({
           apiKey: KEY_V2,
           sourceUrl: edited.url,
           extraSource: edited.url,
-          indexes: [
-            { field: 'user_id', type: 'keyword', isTenant: true },
-            { field: 'team_id', type: 'keyword' },
-          ],
+          indexes: [{ field: 'user_id', type: 'keyword', isTenant: true }],
           ruleName: 'thread-v2',
         }),
       );
@@ -192,12 +189,6 @@ describe.skipIf(!qdrantAvailable())(
       });
       expect(startup.requests.map((r) => r.path)).toEqual([PATH]);
       expect(edited.requests).toEqual([]);
-    });
-
-    it('keeps the startup payload indexes', async () => {
-      const schema = await getPayloadSchema(collectionName);
-      expect(schema['user_id']).toMatchObject({ data_type: 'keyword' });
-      expect(schema['team_id']).toBeUndefined();
     });
   },
 );

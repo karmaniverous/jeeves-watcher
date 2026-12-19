@@ -73,6 +73,8 @@ export const VCS_DEFAULTS = {
     provider: 'anthropic',
     /** The one source of the default model: schema default and service fallback. */
     model: 'claude-haiku-5-5',
+    /** Output-token budget of one commit-message request (D219). */
+    maxTokens: 1024,
   },
   retention: {
     maxAgeDays: 30,

@@ -222,6 +222,11 @@ describe('embeddingErrorCode', () => {
       Object.assign(new Error('g'), { code: 'ERR_HTTP2_SESSION_ERROR' }),
       'network',
     ],
+    // A request on a session already destroyed (dropped connection).
+    [
+      Object.assign(new Error('i'), { code: 'ERR_HTTP2_INVALID_SESSION' }),
+      'network',
+    ],
     [
       Object.assign(new Error('d'), {
         name: 'AccessDeniedException',

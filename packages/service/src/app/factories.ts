@@ -18,6 +18,7 @@ import {
 import { EventQueue } from '../queue';
 import { compileRules } from '../rules';
 import { VectorStoreClient } from '../vectorStore';
+import { readCollectionEmbedding } from '../vectorStore/readCollectionEmbedding';
 import { FileSystemWatcher, type FileSystemWatcherOptions } from '../watcher';
 import {
   importParcelWatcher,
@@ -54,6 +55,11 @@ export interface JeevesWatcherFactories {
     dimensions: number,
     logger: pino.Logger,
   ) => VectorStoreClient;
+  /**
+   * Read what the collection a vector-store config names holds, changing
+   * nothing (the reload's embedding check, 0.24.0 Design 10).
+   */
+  readCollectionEmbedding: typeof readCollectionEmbedding;
   /** Compile inference rules from config. */
   compileRules: typeof compileRules;
   /** Create a document processor for file ingestion. */
@@ -90,6 +96,7 @@ export const defaultFactories: JeevesWatcherFactories = {
   createEmbeddingProvider,
   createVectorStoreClient: (config, dimensions, logger) =>
     new VectorStoreClient(config, dimensions, logger),
+  readCollectionEmbedding,
   compileRules,
   createDocumentProcessor: (deps) => new DocumentProcessor(deps),
   createEventQueue: (options) => new EventQueue(options),

@@ -1,141 +1,135 @@
 /**
  * @module vcs/CommitMessageGenerator.test
- * Tests for CommitMessageGenerator with mocked Anthropic API.
+ * CommitMessageGenerator over a fake provider client: the prompt and diff truncation, the length cap, null on every failure (provider error, thrown error, no text), and the once-per-process missing-model warning naming the model and its config key. No network.
  */
 
 import pino from 'pino';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import {
+  CommitMessageCallError,
+  type CommitMessageClient,
+} from './commitMessage/client';
 import { CommitMessageGenerator } from './CommitMessageGenerator';
 
-const silentLogger = pino({ level: 'silent' });
+const files = ['src/index.ts', 'src/util.ts'];
+const diff = 'diff --git a/src/index.ts\n+console.log("hello")';
+const MODEL = { id: 'claude-haiku-5-5', configKey: 'vcs.commitMessage.model' };
 
-/** Helper to create a JSON Response. */
-function mockResponse(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), { status });
+/** A client whose `complete` is a mock. */
+function fakeClient(
+  complete: CommitMessageClient['complete'],
+): CommitMessageClient & { complete: ReturnType<typeof vi.fn> } {
+  return { complete: vi.fn(complete) };
+}
+
+/** A silent logger with spied `warn` and `debug`. */
+function spiedLogger() {
+  const logger = pino({ level: 'silent' });
+  return {
+    logger,
+    warn: vi.spyOn(logger, 'warn'),
+    debug: vi.spyOn(logger, 'debug'),
+  };
 }
 
 describe('CommitMessageGenerator', () => {
-  const files = ['src/index.ts', 'src/util.ts'];
-  const diff = 'diff --git a/src/index.ts\n+console.log("hello")';
+  it('sends the system prompt and the files and diff, and returns the trimmed text', async () => {
+    const client = fakeClient(() => Promise.resolve('  Add logging \n'));
+    const { logger } = spiedLogger();
+    const generator = new CommitMessageGenerator(client, MODEL, logger);
 
-  beforeEach(() => {
-    vi.stubGlobal('fetch', vi.fn<typeof fetch>());
+    expect(await generator.generate(files, diff)).toBe('Add logging');
+    const [system, user] = client.complete.mock.calls[0] as [string, string];
+    expect(system).toContain('commit message generator');
+    expect(user).toBe(`Files changed:\n${files.join('\n')}\n\nDiff:\n${diff}`);
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('generates a commit message from the AI response', async () => {
+  it('truncates the diff to 4000 characters', async () => {
+    const client = fakeClient(() => Promise.resolve('Update'));
     const generator = new CommitMessageGenerator(
-      'anthropic',
-      'claude-haiku-5-5',
-      'test-api-key',
-      silentLogger,
+      client,
+      MODEL,
+      spiedLogger().logger,
     );
 
-    vi.mocked(fetch).mockResolvedValueOnce(
-      mockResponse(200, {
-        content: [
-          { type: 'text', text: 'Add logging to index and util modules' },
-        ],
-      }),
-    );
-
-    const message = await generator.generate(files, diff);
-
-    expect(message).toBe('Add logging to index and util modules');
-    expect(fetch).toHaveBeenCalledOnce();
-
-    const [url, options] = vi.mocked(fetch).mock.calls[0];
-    expect(url).toBe('https://api.anthropic.com/v1/messages');
-    expect((options?.headers as Record<string, string>)['x-api-key']).toBe(
-      'test-api-key',
-    );
-    expect(
-      (options?.headers as Record<string, string>)['anthropic-version'],
-    ).toBe('2023-06-01');
-
-    const body = JSON.parse(options?.body as string) as Record<string, unknown>;
-    expect(body.model).toBe('claude-haiku-5-5');
-    expect(body.system).toContain('commit message generator');
+    await generator.generate(files, 'X'.repeat(8000));
+    const [, user] = client.complete.mock.calls[0] as [string, string];
+    expect(user.endsWith(`Diff:\n${'X'.repeat(4000)}`)).toBe(true);
   });
 
-  it('returns null when no API key is configured', async () => {
+  it('caps the message at 100 characters', async () => {
     const generator = new CommitMessageGenerator(
-      'anthropic',
-      'claude-haiku-5-5',
-      undefined,
-      silentLogger,
+      fakeClient(() => Promise.resolve('A'.repeat(150))),
+      MODEL,
+      spiedLogger().logger,
     );
-
-    const message = await generator.generate(files, diff);
-    expect(message).toBeNull();
-    expect(fetch).not.toHaveBeenCalled();
+    expect(await generator.generate(files, diff)).toHaveLength(100);
   });
 
-  it('returns null for unsupported provider', async () => {
+  it.each([undefined, '', '   '])(
+    'returns null and warns when the reply has no text (%j)',
+    async (text) => {
+      const { logger, warn } = spiedLogger();
+      const generator = new CommitMessageGenerator(
+        fakeClient(() => Promise.resolve(text)),
+        MODEL,
+        logger,
+      );
+      expect(await generator.generate(files, diff)).toBeNull();
+      expect(warn).toHaveBeenCalledWith(
+        { model: MODEL.id },
+        'Commit message provider returned no text content',
+      );
+    },
+  );
+
+  it('returns null and warns on every provider error that is not a 404', async () => {
+    const { logger, warn } = spiedLogger();
     const generator = new CommitMessageGenerator(
-      'openai',
-      'gpt-4',
-      'test-key',
-      silentLogger,
-    );
-
-    const message = await generator.generate(files, diff);
-    expect(message).toBeNull();
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it('returns null and warns on every other non-OK API response', async () => {
-    const logger = pino({ level: 'silent' });
-    const warn = vi.spyOn(logger, 'warn');
-    const generator = new CommitMessageGenerator(
-      'anthropic',
-      'claude-haiku-5-5',
-      'test-api-key',
-      logger,
-    );
-
-    vi.mocked(fetch).mockImplementation(() =>
-      Promise.resolve(
-        mockResponse(429, { error: { message: 'Rate limited' } }),
+      fakeClient(() =>
+        Promise.reject(new CommitMessageCallError(429, 'Rate limited')),
       ),
+      MODEL,
+      logger,
     );
 
     expect(await generator.generate(files, diff)).toBeNull();
     expect(await generator.generate(files, diff)).toBeNull();
     expect(warn).toHaveBeenCalledTimes(2);
     expect(warn).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 429 }),
-      'Anthropic API returned non-OK status',
+      { status: 429, body: 'Rate limited' },
+      'Commit message provider returned an error',
+    );
+  });
+
+  it('returns null and warns on any other thrown error', async () => {
+    const { logger, warn } = spiedLogger();
+    const generator = new CommitMessageGenerator(
+      fakeClient(() => Promise.reject(new Error('signal timed out'))),
+      MODEL,
+      logger,
+    );
+
+    expect(await generator.generate(files, diff)).toBeNull();
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ err: expect.anything() as unknown }),
+      'Failed to generate AI commit message',
     );
   });
 
   it('warns once per process, naming model and config key, when the model answers 404', async () => {
-    const logger = pino({ level: 'silent' });
-    const warn = vi.spyOn(logger, 'warn');
-    const debug = vi.spyOn(logger, 'debug');
-    const retired = 'claude-retired-404';
-    const first = new CommitMessageGenerator(
-      'anthropic',
-      retired,
-      'test-api-key',
-      logger,
+    const { logger, warn, debug } = spiedLogger();
+    const model = {
+      id: 'arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/gone',
+      configKey: 'vcs.commitMessage.inferenceProfileArn',
+    };
+    const client = fakeClient(() =>
+      Promise.reject(new CommitMessageCallError(404, 'not found')),
     );
+    const first = new CommitMessageGenerator(client, model, logger);
     // A second root's generator shares the per-process report.
-    const second = new CommitMessageGenerator(
-      'anthropic',
-      retired,
-      'test-api-key',
-      logger,
-    );
-    vi.mocked(fetch).mockImplementation(() =>
-      Promise.resolve(
-        mockResponse(404, { error: { type: 'not_found_error' } }),
-      ),
-    );
+    const second = new CommitMessageGenerator(client, model, logger);
 
     expect(await first.generate(files, diff)).toBeNull();
     expect(await first.generate(files, diff)).toBeNull();
@@ -147,106 +141,29 @@ describe('CommitMessageGenerator', () => {
       string,
     ];
     expect(fields).toMatchObject({
-      model: retired,
-      configKey: 'vcs.commitMessage.model',
+      model: model.id,
+      configKey: model.configKey,
       status: 404,
+      body: 'not found',
     });
-    expect(message).toContain(retired);
-    expect(message).toContain('vcs.commitMessage.model');
+    expect(message).toContain(model.id);
+    expect(message).toContain(model.configKey);
     expect(debug).toHaveBeenCalledTimes(2);
   });
 
   it('reports a 404 separately for each model', async () => {
-    const logger = pino({ level: 'silent' });
-    const warn = vi.spyOn(logger, 'warn');
-    vi.mocked(fetch).mockImplementation(() =>
-      Promise.resolve(mockResponse(404, {})),
+    const { logger, warn } = spiedLogger();
+    const client = fakeClient(() =>
+      Promise.reject(new CommitMessageCallError(404, '')),
     );
-
-    for (const model of ['claude-gone-a', 'claude-gone-b']) {
+    for (const id of ['claude-gone-a', 'claude-gone-b']) {
       const generator = new CommitMessageGenerator(
-        'anthropic',
-        model,
-        'test-api-key',
+        client,
+        { id, configKey: MODEL.configKey },
         logger,
       );
       expect(await generator.generate(files, diff)).toBeNull();
     }
     expect(warn).toHaveBeenCalledTimes(2);
-  });
-
-  it('returns null when API returns no text content', async () => {
-    const generator = new CommitMessageGenerator(
-      'anthropic',
-      'claude-haiku-5-5',
-      'test-api-key',
-      silentLogger,
-    );
-
-    vi.mocked(fetch).mockResolvedValueOnce(mockResponse(200, { content: [] }));
-
-    const message = await generator.generate(files, diff);
-    expect(message).toBeNull();
-  });
-
-  it('returns null on fetch error (timeout/network)', async () => {
-    const generator = new CommitMessageGenerator(
-      'anthropic',
-      'claude-haiku-5-5',
-      'test-api-key',
-      silentLogger,
-    );
-
-    vi.mocked(fetch).mockRejectedValueOnce(
-      new Error('AbortError: signal timed out'),
-    );
-
-    const message = await generator.generate(files, diff);
-    expect(message).toBeNull();
-  });
-
-  it('truncates messages longer than 100 characters', async () => {
-    const generator = new CommitMessageGenerator(
-      'anthropic',
-      'claude-haiku-5-5',
-      'test-api-key',
-      silentLogger,
-    );
-
-    const longMessage = 'A'.repeat(150);
-    vi.mocked(fetch).mockResolvedValueOnce(
-      mockResponse(200, {
-        content: [{ type: 'text', text: longMessage }],
-      }),
-    );
-
-    const message = await generator.generate(files, diff);
-    expect(message).toHaveLength(100);
-  });
-
-  it('truncates diff to 4000 characters', async () => {
-    const generator = new CommitMessageGenerator(
-      'anthropic',
-      'claude-haiku-5-5',
-      'test-api-key',
-      silentLogger,
-    );
-
-    const largeDiff = 'X'.repeat(8000);
-
-    vi.mocked(fetch).mockResolvedValueOnce(
-      mockResponse(200, {
-        content: [{ type: 'text', text: 'Update large file' }],
-      }),
-    );
-
-    await generator.generate(files, largeDiff);
-
-    const body = JSON.parse(
-      vi.mocked(fetch).mock.calls[0][1]?.body as string,
-    ) as { messages: Array<{ content: string }> };
-    const userContent = body.messages[0].content;
-    // The diff portion should be truncated to 4000 chars
-    expect(userContent.length).toBeLessThan(8000);
   });
 });

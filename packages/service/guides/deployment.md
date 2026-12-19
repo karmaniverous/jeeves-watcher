@@ -32,6 +32,8 @@ node --version  # Should be v24.22.2 or higher
 
 **Windows:** the service manager must restart the service when it exits (see [Windows (NSSM)](#windows-nssm)): parcel cannot unsubscribe on Windows, so a watcher rebuild or a subscription recovery is a restart.
 
+**Every platform (v0.24.0+):** a config reload that changes `embedding` or `vectorStore` also exits with code 75 for the service manager to restart it ([Changing the embedding at runtime](./configuration.md#changing-the-embedding-at-runtime)), so run the service under one (`jeeves-watcher service install`: NSSM on Windows, a systemd unit with `Restart=on-failure` on Linux).
+
 ### Linux inotify limits
 
 inotify needs one watch per watched directory (not per file, as chokidar did), and parcel cannot detect an inotify queue overflow: events lost to a full queue are found only by the next periodic reconcile. Set both limits **before installing** (the service warns at start when the directories it walked exceed 90% of `max_user_watches`):
@@ -434,14 +436,14 @@ With `embedding.provider: "bedrock"`, define `AWS_REGION` (unless `embedding.reg
 
 ### Credentials and region
 
-- **On EC2:** the instance role, through IMDSv2. Nothing to set: the region also comes from instance metadata when no key or variable names one.
+- **On EC2:** the instance role, through IMDSv2 (for embeddings and, with `vcs.commitMessage.provider: "bedrock"`, commit messages). Nothing to set: the region also comes from instance metadata when no key or variable names one.
 - **On a workstation:** an SSO or shared profile: set `AWS_PROFILE` in the [service environment](#service-environment) and sign in (`aws sso login`) before starting.
-- **Region:** `embedding.region`, else the region in `embedding.inferenceProfileArn`, else `AWS_REGION`, else `AWS_DEFAULT_REGION`, else the profile's region, else (on EC2) the instance's own region from instance metadata. With none, the service refuses to start. Outside EC2 with neither key set, put `AWS_REGION` in the service environment.
+- **Region:** `embedding.region`, else the region in `embedding.inferenceProfileArn`, else `AWS_REGION`, else `AWS_DEFAULT_REGION`, else the profile's region, else (on EC2) the instance's own region from instance metadata. With none, the service refuses to start. Outside EC2 with neither key set, put `AWS_REGION` in the service environment. Commit messages resolve their region the same way from `vcs.commitMessage.region` and `vcs.commitMessage.inferenceProfileArn`; with none, they log one warning and use template messages.
 
 ### IAM and model access
 
-- The watcher's identity needs `bedrock:InvokeModel` on the inference profile ARN when one is set, and on the foundation-model ARNs it routes to (a cross-region profile routes to the model in each of its regions).
-- Third-party models (Cohere Embed v4) are AWS Marketplace products. The first call of each model in an account subscribes the account, and that call needs `aws-marketplace:ViewSubscriptions` and `aws-marketplace:Subscribe`; without them it fails with `AccessDeniedException` (403, "not authorized to perform the required AWS Marketplace actions"). This happens once per account and model, so prepare the account with an administrator's credentials (one call is enough) rather than granting these actions to the watcher.
+- The watcher's identity needs `bedrock:InvokeModel` on the inference profile ARN when one is set, and on the foundation-model ARNs it routes to (a cross-region profile routes to the model in each of its regions). Commit messages use `Converse`, which is authorised as `bedrock:InvokeModel` on the commit-message model or profile.
+- Third-party models (Cohere Embed v4, Anthropic and OpenAI models) are AWS Marketplace products. The first call of each model in an account subscribes the account, and that call needs `aws-marketplace:ViewSubscriptions` and `aws-marketplace:Subscribe`; without them it fails with `AccessDeniedException` (403, "not authorized to perform the required AWS Marketplace actions"). This happens once per account and model, so prepare the account with an administrator's credentials (one call is enough) rather than granting these actions to the watcher.
 - A 403 at startup stops the service, naming the model (the [startup check](./configuration.md#amazon-bedrock)); a 403 later is not retried and shows as `http_403` in `health.embedding`.
 
 ### Sizing rateLimitPerMinute for Bedrock

@@ -4,7 +4,16 @@
  */
 
 export { type CircuitBreakerSnapshot } from './CommitCircuitBreaker.js';
-export { CommitMessageGenerator } from './CommitMessageGenerator.js';
+export { type CommitMessageClient } from './commitMessage/client.js';
+export {
+  type CommitMessageInput,
+  type CommitMessageSource,
+} from './commitMessage/source.js';
+export {
+  CommitMessageGenerator,
+  type CommitMessageModel,
+  type CommitMessageWriter,
+} from './CommitMessageGenerator.js';
 export { killsLauncher } from './gitBinary.js';
 export { type ResolvedWatchRoot } from './resolveWatchRoot.js';
 export { RootGitLock } from './RootGitLock.js';

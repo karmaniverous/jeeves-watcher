@@ -24,6 +24,8 @@ import type { VirtualRuleStore } from '../rules/virtualRules';
 import { normalizeError } from '../util/normalizeError';
 import type { ValuesManager } from '../values';
 import type { FileSystemWatcher } from '../watcher';
+import { exitingRestarter } from '../watcher/changeSource/restart';
+import { checkEmbeddingReload } from './embeddingReload';
 import type { JeevesWatcherFactories } from './factories';
 import { getConfigDir } from './initialization';
 import { updateProcessorRules } from './updateProcessorRules';
@@ -97,11 +99,40 @@ export async function reloadConfig(
 
   try {
     const oldConfig = state.config;
-    const newConfig = await deps.factories.loadConfig(configPath, {
+    let newConfig = await deps.factories.loadConfig(configPath, {
       onWarning: (warning) => {
         logger.warn({ path: warning.path }, warning.message);
       },
     });
+
+    // A changed embedding or vectorStore section restarts the process or is
+    // refused, before anything is rebuilt (0.24.0 Design 10).
+    const embedding = await checkEmbeddingReload(
+      oldConfig,
+      newConfig,
+      deps.factories,
+      logger,
+    );
+    if (embedding.action === 'restart') {
+      (deps.wiring.restarter ?? exitingRestarter(logger)).restart({
+        cause: 'embedding-config-changed',
+        ...(embedding.reindex === undefined
+          ? {}
+          : { reindex: embedding.reindex }),
+      });
+      return;
+    }
+    if (embedding.action === 'refuse') {
+      logger.error(
+        { configPath },
+        `Config reload: the embedding or vectorStore change is refused and the service keeps its current embedding and collection; the rest of the reload applies. The next start would refuse the same config. ${embedding.reason}`,
+      );
+      newConfig = {
+        ...newConfig,
+        embedding: oldConfig.embedding,
+        vectorStore: oldConfig.vectorStore,
+      };
+    }
     state.config = newConfig;
     deps.onConfigLoaded?.(newConfig);
 
