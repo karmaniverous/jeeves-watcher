@@ -17,11 +17,12 @@ import {
 const search = { interactive: true };
 
 /** A limiter whose first provider call answers a 429 asking for `pauseMs`. */
-function pausedBy(pauseMs: number) {
+function pausedBy(pauseMs: number, rateLimitPerMinute?: number) {
   const { inner, embed } = makeInner();
   const logger = createMockLogger();
   embed.mockRejectedValueOnce(new EmbeddingRateLimitError('429', pauseMs));
   const limited = new RateLimitedEmbeddingProvider(inner, {
+    rateLimitPerMinute,
     maxBackoffMs: 60_000,
     logger: logger as never,
   });
@@ -137,6 +138,21 @@ describe('RateLimitedEmbeddingProvider search during a pause', () => {
     await vi.advanceTimersByTimeAsync(9_999);
     expect(second.done).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
+    expect(second.error).toBeInstanceOf(EmbeddingUnavailableError);
+    expect(second.error).toMatchObject({
+      message: expect.stringContaining('slot') as unknown,
+      retryAfterMs: 0,
+    });
+  });
+
+  it('fails a second search at once when the rate window, not the slot, passes its deadline', async () => {
+    const { limited } = pausedBy(30_000, 1);
+    void limited.embed(['doc']); // takes the minute's one item, then 429
+    await vi.advanceTimersByTimeAsync(0);
+    void limited.embed(['q1'], search); // holds the slot, waits for the window
+    await vi.advanceTimersByTimeAsync(0);
+    const second = track(limited.embed(['q2'], SEARCH_EMBED_BUDGET));
+    await vi.advanceTimersByTimeAsync(0);
     expect(second.error).toBeInstanceOf(EmbeddingUnavailableError);
   });
 

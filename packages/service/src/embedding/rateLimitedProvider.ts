@@ -272,13 +272,16 @@ export class RateLimitedEmbeddingProvider implements EmbeddingProvider {
 
       if (deadlineMs !== undefined && now + waitMs > deadlineMs) {
         // The slot can free before the pause ends: wait for it until the deadline.
-        if (pause.forSlot && now < deadlineMs && now + windowMs <= deadlineMs) {
+        const slotBinds = pause.forSlot && now + windowMs <= deadlineMs;
+        if (slotBinds && now < deadlineMs) {
           await this.pause.sleep(deadlineMs - now);
           continue;
         }
         throw new EmbeddingUnavailableError(
-          `Embedding rate limit wait of ${String(waitMs)} ms exceeds the request budget`,
-          { cause, retryAfterMs: waitMs },
+          slotBinds
+            ? 'Another search held the embedding slot past the request budget'
+            : `Embedding rate limit wait of ${String(waitMs)} ms exceeds the request budget`,
+          { cause, retryAfterMs: slotBinds ? windowMs : waitMs },
         );
       }
       await this.pause.sleep(waitMs);
