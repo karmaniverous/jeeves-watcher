@@ -40,6 +40,7 @@ export async function initEmbeddingAndStore(
     await provider.init?.();
     embeddingProvider = new RateLimitedEmbeddingProvider(provider, {
       rateLimitPerMinute: config.embedding.rateLimitPerMinute,
+      tokensPerMinute: config.embedding.tokensPerMinute,
       maxBackoffMs: embeddingPauseCeilingMs(
         config.maxBackoffMs ?? ROOT_DEFAULTS.maxBackoffMs,
       ),
@@ -68,5 +69,10 @@ export async function initEmbeddingAndStore(
     logger,
     onTransition,
   });
-  return { embeddingProvider: embeddingHealth, embeddingHealth, vectorStore };
+  return {
+    embeddingProvider: embeddingHealth,
+    embeddingHealth,
+    embeddingLimiter: embeddingProvider,
+    vectorStore,
+  };
 }

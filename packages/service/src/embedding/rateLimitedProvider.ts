@@ -1,24 +1,29 @@
 /**
  * @module embedding/rateLimitedProvider
- * Shared limiter wrapping an EmbeddingProvider: at most `rateLimitPerMinute` items (texts) in any 60 s, internal provider retries included; a 429 pauses all callers (fail fast beyond the ceiling); bounded retries. Sleeps via timers; no other I/O.
+ * Shared limiter wrapping an EmbeddingProvider: at most `rateLimitPerMinute` items (texts) and `tokensPerMinute` input tokens in any 60 s, internal provider retries included; a 429 pauses callers (search still makes one attempt at a time through a pause a background call set; fail fast beyond the ceiling); bounded retries; limits change live. Sleeps via timers; no other I/O.
  *
- * Rate: every request takes one unit per text it embeds, from a sliding
- * 60-second window ({@link ItemRateWindow}), because providers meter
- * embedding quota per item (Gemini `batchEmbedContents` counts each
- * content). A batch larger than a request may take is split into requests
- * that fit. Background requests leave a reserve of the window free for
- * interactive ones (EmbedOptions.interactive: search), so a reindex that
- * keeps the window full never starves search.
+ * Rate: every request takes one item per text and its estimated tokens
+ * from sliding 60-second windows ({@link LimiterWindows}), because
+ * providers meter quota per item (Gemini `batchEmbedContents` counts each
+ * content) or per token (Bedrock). A token grant is replaced by the count
+ * the provider reports (`EmbedOptions.onInputTokens`). A batch larger than
+ * a request may take is split into requests that fit both windows.
+ * Background requests leave a reserve of each window free for interactive
+ * ones (EmbedOptions.interactive: search), so a reindex that keeps a window
+ * full never starves search.
  *
- * 429 handling: the pause is the provider's requested delay (`Retry-After`,
- * or Google's `RetryInfo.retryDelay`) or the exponential backoff from
- * `baseBackoffMs` (capped at `maxBackoffMs`), whichever is longer, since
- * Gemini answers a per-minute quota with `retryDelay: "0s"`. The pause holds
- * every caller. A requested delay over `maxBackoffMs` fails the call at once
- * (`EmbeddingUnavailableError` with `retryAfterMs`), and every call until
- * that pause has fully passed. The service passes
- * {@link embeddingPauseCeilingMs} as `maxBackoffMs`, so a per-minute quota's
- * delay (up to 65 s) is always waited for.
+ * 429 handling ({@link PauseState}): the pause is the provider's requested
+ * delay (`Retry-After`, or Google's `RetryInfo.retryDelay`) or the
+ * exponential backoff from `baseBackoffMs` (capped at `maxBackoffMs`),
+ * whichever is longer, since Gemini answers a per-minute quota with
+ * `retryDelay: "0s"`. A pause a background call set holds background calls;
+ * an interactive call makes its attempt through it when no other
+ * interactive call is making one. A pause an interactive call set holds
+ * every caller. A requested delay over `maxBackoffMs` fails the call at
+ * once (`EmbeddingUnavailableError` with `retryAfterMs`), and every call
+ * until that pause has fully passed. The service passes
+ * {@link embeddingPauseCeilingMs} as `maxBackoffMs`, so a per-minute
+ * quota's delay (up to 65 s) is always waited for.
  *
  * A stored pause is capped at 5 minutes (B6, Design 8), then the next call
  * probes the provider, so a long `Retry-After` never needs a restart. A
@@ -28,15 +33,20 @@
 
 import type pino from 'pino';
 
-import { normalizeError } from '../util/normalizeError';
-import { computeDelayMs } from '../util/retry';
-import { sleep } from '../util/sleep';
-import { ItemRateWindow } from './itemRateWindow';
+import {
+  estimateTokens,
+  type LimiterLimits,
+  LimiterWindows,
+  type RequestGrant,
+} from './limiterWindows';
+import { PauseState, type SlotHold } from './pauseState';
 import {
   EmbeddingRateLimitError,
   EmbeddingUnavailableError,
 } from './rateLimitError';
 import type { EmbeddingProvider, EmbedOptions } from './types';
+
+export { MAX_STORED_BACKOFF_MS } from './pauseState';
 
 /**
  * Default provider attempts per call when the caller sets no budget: the
@@ -47,9 +57,6 @@ const DEFAULT_ATTEMPTS = 7;
 
 /** Base pause after a 429 (doubles per attempt). */
 const DEFAULT_BASE_BACKOFF_MS = 1000;
-
-/** Longest stored provider pause; the first call after it is the probe. */
-export const MAX_STORED_BACKOFF_MS = 5 * 60_000;
 
 /** Shortest 429 pause ceiling: a per-minute quota's delay is always waited for. */
 const MIN_PAUSE_CEILING_MS = 65_000;
@@ -67,7 +74,7 @@ export function embeddingPauseCeilingMs(maxBackoffMs: number): number {
 }
 
 /** Options for {@link RateLimitedEmbeddingProvider}. */
-export interface RateLimitedEmbeddingProviderOptions {
+export interface RateLimitedEmbeddingProviderOptions extends LimiterLimits {
   /**
    * Embeddings (items: texts) per minute; no 60 s span holds more, and a
    * batch larger than one request may take (less the interactive reserve,
@@ -75,6 +82,11 @@ export interface RateLimitedEmbeddingProviderOptions {
    * still apply).
    */
   rateLimitPerMinute?: number;
+  /**
+   * Input tokens per minute, estimated before a call and calibrated from
+   * the provider's count. Unset or 0: no token limit.
+   */
+  tokensPerMinute?: number;
   /**
    * Longest 429 pause waited for, in ms. A longer requested delay fails the
    * call fast with `EmbeddingUnavailableError`; computed backoff is capped.
@@ -90,23 +102,18 @@ export interface RateLimitedEmbeddingProviderOptions {
 
 /**
  * An {@link EmbeddingProvider} decorator that draws every request from one
- * shared item budget. Created once at startup and shared by the watch
- * queue, reindex and search, so all paths spend the same budget.
+ * shared budget. Created once at startup and shared by the watch queue,
+ * reindex and search, so all paths spend the same budget.
  */
 export class RateLimitedEmbeddingProvider implements EmbeddingProvider {
   /** Dimensions of the wrapped provider. */
   readonly dimensions: number;
 
   private readonly inner: EmbeddingProvider;
-  private readonly window: ItemRateWindow | undefined;
-  private readonly maxBackoffMs: number;
+  private readonly windows: LimiterWindows;
+  private readonly pause: PauseState;
   private readonly attempts: number;
-  private readonly baseBackoffMs: number;
   private readonly logger: pino.Logger | undefined;
-
-  private pausedUntilMs = 0;
-  /** End of the latest pause over `maxBackoffMs`: every caller fails fast until then. */
-  private failFastUntilMs = 0;
 
   /**
    * @param inner - The provider to rate-limit.
@@ -118,13 +125,13 @@ export class RateLimitedEmbeddingProvider implements EmbeddingProvider {
   ) {
     this.inner = inner;
     this.dimensions = inner.dimensions;
-    this.window =
-      options.rateLimitPerMinute !== undefined && options.rateLimitPerMinute > 0
-        ? new ItemRateWindow(options.rateLimitPerMinute)
-        : undefined;
-    this.maxBackoffMs = Math.max(0, options.maxBackoffMs);
+    this.windows = new LimiterWindows(options);
+    this.pause = new PauseState({
+      maxBackoffMs: Math.max(0, options.maxBackoffMs),
+      baseBackoffMs: options.baseBackoffMs ?? DEFAULT_BASE_BACKOFF_MS,
+      logger: options.logger,
+    });
     this.attempts = Math.max(1, options.attempts ?? DEFAULT_ATTEMPTS);
-    this.baseBackoffMs = options.baseBackoffMs ?? DEFAULT_BASE_BACKOFF_MS;
     this.logger = options.logger;
   }
 
@@ -133,8 +140,30 @@ export class RateLimitedEmbeddingProvider implements EmbeddingProvider {
    * none is in force (`GET /status` `health.embedding.backoffUntil`).
    */
   get backoffUntilMs(): number | undefined {
-    const until = Math.max(this.pausedUntilMs, this.failFastUntilMs);
-    return until > Date.now() ? until : undefined;
+    return this.pause.backoffUntilMs;
+  }
+
+  /**
+   * Apply new per-minute limits live (D223): each window keeps the grants
+   * of the last 60 s, so a lower limit holds new requests until usage falls
+   * under it and a higher one frees budget at once. Logged when changed.
+   *
+   * @param limits - The new limits.
+   */
+  updateLimits(limits: LimiterLimits): void {
+    const old = this.windows.limits;
+    if (
+      old.rateLimitPerMinute === limits.rateLimitPerMinute &&
+      old.tokensPerMinute === limits.tokensPerMinute
+    ) {
+      return;
+    }
+    this.windows.update(limits);
+    this.pause.wake();
+    this.logger?.info(
+      { old, new: this.windows.limits },
+      'Embedding limits updated',
+    );
   }
 
   /**
@@ -156,140 +185,101 @@ export class RateLimitedEmbeddingProvider implements EmbeddingProvider {
       options.maxWaitMs === undefined
         ? undefined
         : Date.now() + options.maxWaitMs;
-
     const interactive = options.interactive ?? false;
-    const request = (slice: string[]) =>
-      this.embedRequest(slice, attempts, deadlineMs, interactive, {
-        ...(options.inputType ? { inputType: options.inputType } : {}),
-      });
-    const size = this.window?.capacity(interactive) ?? texts.length;
-    if (texts.length <= size) return request(texts);
+    const passThrough = options.inputType
+      ? { inputType: options.inputType }
+      : {};
     const vectors: number[][] = [];
-    for (let start = 0; start < texts.length; start += size) {
-      vectors.push(...(await request(texts.slice(start, start + size))));
+    for (const slice of this.windows.split(texts, interactive)) {
+      vectors.push(
+        ...(await this.embedRequest(slice, {
+          attempts,
+          deadlineMs,
+          interactive,
+          passThrough,
+        })),
+      );
     }
     return vectors;
   }
 
-  /** One provider request (with its 429 retries) for texts that fit the window. */
+  /** One provider request (with its 429 retries) for texts that fit the windows. */
   private async embedRequest(
     texts: string[],
-    attempts: number,
-    deadlineMs: number | undefined,
-    interactive: boolean,
-    passThrough: Pick<EmbedOptions, 'inputType'>,
+    call: {
+      attempts: number;
+      deadlineMs: number | undefined;
+      interactive: boolean;
+      passThrough: Pick<EmbedOptions, 'inputType'>;
+    },
   ): Promise<number[][]> {
+    const { attempts, interactive } = call;
+    const units = { items: texts.length, tokens: estimateTokens(texts) };
+    const hold: SlotHold | undefined = interactive
+      ? { held: false }
+      : undefined;
     let lastError: EmbeddingRateLimitError | undefined;
-    // Each internal provider retry is a request too: it takes its items
-    // and waits out any pause, like the first.
-    const acquire = () =>
-      this.acquire(texts.length, deadlineMs, lastError, interactive);
-    for (let attempt = 1; ; attempt++) {
-      await acquire();
-      try {
-        return await this.inner.embed(texts, {
-          ...passThrough,
-          beforeRetry: acquire,
-        });
-      } catch (error) {
-        if (!(error instanceof EmbeddingRateLimitError)) throw error;
-        lastError = error;
-        this.pauseFor(error, attempt, attempts);
-        if (attempt >= attempts) {
-          throw new EmbeddingUnavailableError(
-            `Embedding provider still rate-limited after ${String(attempts)} attempts: ${error.message}`,
-            { cause: error, retryAfterMs: this.pauseRemainingMs(Date.now()) },
+    try {
+      for (let attempt = 1; ; attempt++) {
+        // Each internal provider retry is a request too: it takes its
+        // units and waits out any pause, like the first.
+        const grants: RequestGrant[] = [];
+        const acquire = async () => {
+          grants.push(
+            await this.acquire(units, call.deadlineMs, lastError, hold),
           );
+        };
+        await acquire();
+        let reported: number | undefined;
+        try {
+          const vectors = await this.inner.embed(texts, {
+            ...call.passThrough,
+            beforeRetry: acquire,
+            onInputTokens: (tokens) => {
+              reported = (reported ?? 0) + tokens;
+            },
+          });
+          if (reported !== undefined) this.windows.calibrate(grants, reported);
+          return vectors;
+        } catch (error) {
+          if (!(error instanceof EmbeddingRateLimitError)) throw error;
+          lastError = error;
+          this.pause.record(error, attempt, attempts, interactive);
+          if (attempt >= attempts) {
+            throw new EmbeddingUnavailableError(
+              `Embedding provider still rate-limited after ${String(attempts)} attempts: ${error.message}`,
+              {
+                cause: error,
+                retryAfterMs: this.pause.remainingMs(Date.now()),
+              },
+            );
+          }
         }
       }
+    } finally {
+      if (hold) this.pause.release(hold);
     }
   }
 
   /**
-   * Pause every caller after a 429: the requested delay or the exponential
-   * backoff (capped at `maxBackoffMs`), whichever is longer.
-   *
-   * @throws EmbeddingUnavailableError when the requested delay exceeds `maxBackoffMs`.
-   */
-  private pauseFor(
-    error: EmbeddingRateLimitError,
-    attempt: number,
-    attempts: number,
-  ): void {
-    const { retryAfterMs } = error;
-    const pauseMs = Math.max(
-      retryAfterMs ?? 0,
-      computeDelayMs(attempt, this.baseBackoffMs, this.maxBackoffMs),
-    );
-    const now = Date.now();
-    const storedMs = Math.min(pauseMs, MAX_STORED_BACKOFF_MS);
-    this.pausedUntilMs = Math.max(this.pausedUntilMs, now + storedMs);
-    if (pauseMs > this.maxBackoffMs) {
-      this.failFastUntilMs = Math.max(this.failFastUntilMs, now + storedMs);
-    }
-
-    this.logger?.warn(
-      {
-        attempt,
-        attempts,
-        pauseMs,
-        retryAfterMs,
-        err: normalizeError(error),
-      },
-      'Embedding provider rate-limited; pausing all embedding requests',
-    );
-    if (pauseMs > this.maxBackoffMs) {
-      throw this.pauseTooLong(pauseMs, error, storedMs);
-    }
-  }
-
-  /**
-   * The fail-fast error for a provider pause requested longer than
-   * `maxBackoffMs`; `retryAfterMs` is when the next call probes (the
-   * stored, capped pause), default `waitMs`.
-   */
-  private pauseTooLong(
-    waitMs: number,
-    cause: EmbeddingRateLimitError | undefined,
-    retryAfterMs = waitMs,
-  ): EmbeddingUnavailableError {
-    return new EmbeddingUnavailableError(
-      `Embedding provider asked to wait ${String(waitMs)} ms, more than maxBackoffMs (${String(this.maxBackoffMs)} ms)`,
-      { cause, retryAfterMs },
-    );
-  }
-
-  /** Milliseconds until the current 429 pause ends (0 when not paused). */
-  private pauseRemainingMs(nowMs: number): number {
-    return Math.max(0, this.pausedUntilMs - nowMs);
-  }
-
-  /**
-   * Wait until the limiter is not paused and `count` items fit the rate
-   * window (with the reserve when interactive), then take them. Fails fast
-   * when the wait would pass the deadline.
+   * Wait until the pause lets this caller through and the request fits the
+   * windows (with the reserve when interactive), then take its units.
+   * Fails fast when the wait would pass the deadline.
    */
   private async acquire(
-    count: number,
+    units: { items: number; tokens: number },
     deadlineMs: number | undefined,
     cause: EmbeddingRateLimitError | undefined,
-    interactive: boolean,
-  ): Promise<void> {
+    hold: SlotHold | undefined,
+  ): Promise<RequestGrant> {
+    const interactive = hold !== undefined;
     for (;;) {
       const now = Date.now();
-      const pauseMs = this.pauseRemainingMs(now);
-      if (pauseMs > this.maxBackoffMs || now < this.failFastUntilMs) {
-        throw this.pauseTooLong(pauseMs, cause);
-      }
       const waitMs = Math.max(
-        pauseMs,
-        this.window?.waitMs(count, now, interactive) ?? 0,
+        this.pause.waitMs(now, hold, cause),
+        this.windows.waitMs(units, now, interactive),
       );
-
-      if (waitMs === 0) {
-        this.window?.take(count, now);
-        return;
-      }
+      if (waitMs === 0) return this.windows.take(units, now);
 
       if (deadlineMs !== undefined && now + waitMs > deadlineMs) {
         throw new EmbeddingUnavailableError(
@@ -297,8 +287,7 @@ export class RateLimitedEmbeddingProvider implements EmbeddingProvider {
           { cause, retryAfterMs: waitMs },
         );
       }
-
-      await sleep(waitMs);
+      await this.pause.sleep(waitMs);
     }
   }
 }

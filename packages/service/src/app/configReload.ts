@@ -27,6 +27,11 @@ import { normalizeError } from '../util/normalizeError';
 import type { ValuesManager } from '../values';
 import type { FileSystemWatcher } from '../watcher';
 import { exitingRestarter } from '../watcher/changeSource/restart';
+import {
+  applyEmbeddingLimits,
+  type EmbeddingLimitTargets,
+  withLiveKeys,
+} from './embeddingLimits';
 import { checkEmbeddingReload } from './embeddingReload';
 import type { JeevesWatcherFactories } from './factories';
 import { getConfigDir } from './initialization';
@@ -70,6 +75,8 @@ interface ReloadDeps {
   facetStore?: FacetConfigCheckDeps['facetStore'];
   /** Registered virtual rules, kept across the reload (#229). */
   virtualRuleStore?: VirtualRuleStore;
+  /** Where the embedding's live limits go (D223). */
+  embeddingLimits?: EmbeddingLimitTargets;
 }
 
 /**
@@ -149,17 +156,22 @@ export async function reloadConfig(
         { configPath },
         `Config reload: the embedding or vectorStore change is refused and the service keeps its current embedding and collection; the rest of the reload applies. The next start would refuse the same config. ${embedding.reason}`,
       );
-      // alertUrl is read live (healthAlert), so the new value still applies.
+      // The live keys (alertUrl, the limits) still apply.
       newConfig = {
         ...newConfig,
-        embedding: {
-          ...oldConfig.embedding,
-          alertUrl: newConfig.embedding.alertUrl,
-        },
+        embedding: withLiveKeys(oldConfig.embedding, newConfig.embedding),
         vectorStore: oldConfig.vectorStore,
       };
     }
     state.config = newConfig;
+    if (deps.embeddingLimits) {
+      applyEmbeddingLimits(
+        oldConfig.embedding,
+        newConfig.embedding,
+        deps.embeddingLimits,
+        logger,
+      );
+    }
     deps.onConfigLoaded?.(newConfig);
 
     // Config rules plus the registered virtual rules (#229).

@@ -1,6 +1,6 @@
 /**
  * @module app/embeddingReload.test
- * The reload's embedding check (0.24.0 Design 10): no change (alertUrl is read live), a failed start check or probe, unreadable Qdrant and a mismatched collection refuse; a new collection restarts carrying the old collection's sources (none across Qdrants), the kept collection with nothing, another matching or unmarked collection with configWatch.reindex. Fake factories, no I/O.
+ * The reload's embedding check (0.24.0 Design 10): no change (alertUrl and the limiter keys apply live), a failed start check or probe, unreadable Qdrant and a mismatched collection refuse; a new collection restarts carrying the old collection's sources (none across Qdrants), the kept collection with nothing, another matching or unmarked collection with configWatch.reindex. Fake factories, no I/O.
  */
 
 import type { CollectionEmbedding } from '@karmaniverous/jeeves-watcher-core';
@@ -69,16 +69,19 @@ function deps(
 }
 
 describe('embeddingSettingsChanged', () => {
-  it('ignores alertUrl, which is read at each transition', () => {
-    expect(
-      embeddingSettingsChanged(OLD, changed({ alertUrl: 'http://hook' })),
-    ).toBe(false);
+  it.each([
+    ['alertUrl', { alertUrl: 'http://hook' }],
+    ['rateLimitPerMinute', { rateLimitPerMinute: 5 }],
+    ['tokensPerMinute', { tokensPerMinute: 250_000 }],
+    ['concurrency', { concurrency: 8 }],
+  ])('ignores %s, which applies without a restart', (_name, live) => {
+    expect(embeddingSettingsChanged(OLD, changed(live))).toBe(false);
   });
 
   it.each([
     ['embedding model', changed({ model: 'x' })],
     ['chunkSize', changed({ chunkSize: 10 })],
-    ['rateLimitPerMinute', changed({ rateLimitPerMinute: 5 })],
+    ['batchSize', changed({ batchSize: 10 })],
     ['collectionName', changed({}, { collectionName: 'new' })],
     ['payloadIndexes', changed({}, { payloadIndexes: [] })],
   ])('sees a change of %s', (_name, config) => {

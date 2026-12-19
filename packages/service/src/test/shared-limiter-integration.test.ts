@@ -1,6 +1,6 @@
 /**
  * @module test/shared-limiter-integration.test
- * Service integration (requires Qdrant): the real shared RateLimitedEmbeddingProvider over a fault-injecting provider; one forced 429 with Retry-After pauses notify, search and reindex alike; a source embedding failure appears in GET /issues as embedding_error.
+ * Service integration (requires Qdrant): the real shared RateLimitedEmbeddingProvider over a fault-injecting provider; one forced 429 with Retry-After on notify pauses notify and reindex while search makes its attempt (D222); a source embedding failure appears in GET /issues as embedding_error.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -118,12 +118,12 @@ describe.skipIf(!qdrantAvailable())(
         .reindex.active;
     };
 
-    it('a forced 429 pauses notify, search and reindex until Retry-After', async () => {
+    it('a forced 429 on notify pauses notify and reindex until Retry-After, while search makes its attempt (D222)', async () => {
       stub.route(PATH_A, thread('u1', 'alpha edited'));
       const mark = faulty.calls.length;
       faulty.rateLimitNext(PAUSE_MS);
 
-      // Notify takes the 429; the limiter now pauses every caller.
+      // Notify takes the 429; the limiter now pauses background callers.
       const notified = notify(B, true);
       await waitFor(() => faulty.calls.length > mark);
       const limited = faulty.calls[mark];
@@ -147,20 +147,18 @@ describe.skipIf(!qdrantAvailable())(
 
       const search = await searched;
       expect(search.statusCode).toBe(200);
-      expect(Date.now()).toBeGreaterThanOrEqual(resumeAt - SLACK_MS);
       expect((await notified).results).toEqual([
         expect.objectContaining({ status: 'indexed' }),
       ]);
       await waitFor(reindexIdle);
 
-      // Nothing reached the provider during the pause: every request after
-      // the 429 arrived once Retry-After had passed.
+      // Only the search reached the provider during the pause; every
+      // background request after the 429 arrived once Retry-After had passed.
       const after = faulty.calls.slice(mark + 1);
       expect(after.length).toBeGreaterThanOrEqual(3);
-      for (const call of after) {
-        expect(call.ok).toBe(true);
-        expect(call.at).toBeGreaterThanOrEqual(resumeAt - SLACK_MS);
-      }
+      const duringPause = after.filter((call) => call.at < resumeAt - SLACK_MS);
+      expect(duringPause).toHaveLength(1);
+      for (const call of after) expect(call.ok).toBe(true);
       expect(
         await harness.vectorStore.getPayload(sourcePointId(A, 0)),
       ).toMatchObject({

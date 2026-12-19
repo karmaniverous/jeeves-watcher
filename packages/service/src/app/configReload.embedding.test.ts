@@ -1,6 +1,6 @@
 /**
  * @module app/configReload.embedding.test
- * Config reload and the embedding check (0.24.0 Design 10): a restart decision exits through the restarter with cause embedding-config-changed and its deferred reindex, before rules or the reindex run here; a refusal logs an error and keeps the running embedding and vectorStore while the rest of the reload applies; a decision made while the file changed again is dropped for the newer reload; no change reloads as before. Mocks the check and the reindex.
+ * Config reload and the embedding check (0.24.0 Design 10): a restart decision exits through the restarter with cause embedding-config-changed and its deferred reindex, before rules or the reindex run here; a refusal logs an error and keeps the running embedding (but its live keys) and vectorStore while the rest of the reload applies; the live limits go to the limiter and queues unless the process restarts; a decision made while the file changed again is dropped for the newer reload; no change reloads as before. Mocks the check and the reindex.
  */
 
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -43,6 +43,8 @@ const NEW = {
     provider: 'bedrock',
     model: 'us.cohere.embed-v4:0',
     alertUrl: 'http://alert/new',
+    tokensPerMinute: 250_000,
+    concurrency: 7,
   },
   vectorStore: { url: 'http://localhost', collectionName: 'new' },
   configWatch: { reindex: 'rules' },
@@ -59,6 +61,8 @@ async function reload(
   const logger = pino({ level: 'silent' });
   const error = vi.spyOn(logger, 'error');
   const info = vi.spyOn(logger, 'info');
+  const updateLimits = vi.fn();
+  const setConcurrency = vi.fn();
   const state = { config: OLD };
   await reloadConfig(state, {
     configPath,
@@ -68,8 +72,21 @@ async function reload(
     logger,
     runtimeOptions: {},
     wiring: (restart ? { restarter: { restart } } : {}) as WatcherWiring,
+    embeddingLimits: {
+      limiter: { updateLimits },
+      queues: [{ setConcurrency }],
+    },
   });
-  return { state, updateRules, error, info, factories, logger };
+  return {
+    state,
+    updateRules,
+    error,
+    info,
+    factories,
+    logger,
+    updateLimits,
+    setConcurrency,
+  };
 }
 
 describe('reloadConfig and the embedding check', () => {
@@ -84,7 +101,8 @@ describe('reloadConfig and the embedding check', () => {
       deferred: { reindex: 'rules', sourcesFrom: 'old' },
     });
     const restart = vi.fn();
-    const { state, updateRules, factories, logger } = await reload(restart);
+    const { state, updateRules, factories, logger, updateLimits } =
+      await reload(restart);
 
     expect(checkEmbeddingReload).toHaveBeenCalledWith(
       OLD,
@@ -97,6 +115,7 @@ describe('reloadConfig and the embedding check', () => {
       reindex: 'rules',
       sourcesFrom: 'old',
     });
+    expect(updateLimits).not.toHaveBeenCalled();
     expect(updateRules).not.toHaveBeenCalled();
     expect(executeReindex).not.toHaveBeenCalled();
     expect(state.config).toBe(OLD);
@@ -131,7 +150,8 @@ describe('reloadConfig and the embedding check', () => {
       reason: 'Collection "new" holds vectors of 3 dimensions.',
     });
     const restart = vi.fn();
-    const { state, updateRules, error } = await reload(restart);
+    const { state, updateRules, error, updateLimits, setConcurrency } =
+      await reload(restart);
 
     expect(restart).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledOnce();
@@ -143,7 +163,14 @@ describe('reloadConfig and the embedding check', () => {
     expect(state.config.embedding).toEqual({
       ...OLD.embedding,
       alertUrl: 'http://alert/new',
+      tokensPerMinute: 250_000,
+      concurrency: 7,
     });
+    expect(updateLimits).toHaveBeenCalledExactlyOnceWith({
+      rateLimitPerMinute: undefined,
+      tokensPerMinute: 250_000,
+    });
+    expect(setConcurrency).toHaveBeenCalledExactlyOnceWith(7);
     expect(state.config.vectorStore).toBe(OLD.vectorStore);
     expect(state.config.configWatch).toEqual({ reindex: 'rules' });
     expect(updateRules).toHaveBeenCalled();
@@ -185,9 +212,16 @@ describe('reloadConfig and the embedding check', () => {
   it('reloads as before when nothing changed', async () => {
     vi.mocked(checkEmbeddingReload).mockResolvedValue({ action: 'none' });
     const restart = vi.fn();
-    const { state, error } = await reload(restart);
+    const { state, error, updateLimits, setConcurrency } =
+      await reload(restart);
     expect(restart).not.toHaveBeenCalled();
     expect(error).not.toHaveBeenCalled();
     expect(state.config).toBe(NEW);
+    // The live keys apply without a restart (D223).
+    expect(updateLimits).toHaveBeenCalledExactlyOnceWith({
+      rateLimitPerMinute: undefined,
+      tokensPerMinute: 250_000,
+    });
+    expect(setConcurrency).toHaveBeenCalledExactlyOnceWith(7);
   });
 });

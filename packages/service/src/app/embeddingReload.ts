@@ -14,6 +14,7 @@ import {
   embeddingMismatch,
 } from '../vectorStore/collectionEmbedding';
 import type { DeferredRestartWork } from '../watcher/changeSource/restart';
+import { withoutLiveKeys } from './embeddingLimits';
 import type { JeevesWatcherFactories } from './factories';
 
 /** What a reload does about its embedding and vectorStore sections. */
@@ -28,9 +29,9 @@ export type EmbeddingReloadDeps = Pick<
   'createEmbeddingProvider' | 'readCollectionEmbedding'
 >;
 
-/** The embedding settings a restart is needed for (`alertUrl` is read live). */
+/** The settings a restart is needed for (the embedding's live keys apply in place). */
 function startSettings(config: JeevesWatcherConfig): unknown[] {
-  return [{ ...config.embedding, alertUrl: undefined }, config.vectorStore];
+  return [withoutLiveKeys(config.embedding), config.vectorStore];
 }
 
 /**

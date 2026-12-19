@@ -266,7 +266,7 @@ Filesystem events go through one debounced, concurrent queue.
 
 **Debounce:** Events for one path (and priority) are collapsed: only the last event within `watch.debounceMs` (default: 300 ms) is processed.
 
-**Concurrency:** Up to `embedding.concurrency` (default: 5) documents are processed at once; normal-priority events run before low-priority ones. Embedding API requests from every path (watch, source-document notifications, reindex, search) draw from one shared rate limiter (`embedding.rateLimitPerMinute`, counted in embedded items per minute after v0.21.0; in requests in v0.20.0 and v0.21.0).
+**Concurrency:** Up to `embedding.concurrency` (default: 5) documents are processed at once; normal-priority events run before low-priority ones. Embedding API requests from every path (watch, source-document notifications, reindex, search) draw from one shared rate limiter (`embedding.rateLimitPerMinute`, counted in embedded items per minute after v0.21.0; in requests in v0.20.0 and v0.21.0; and from v0.24.0 `embedding.tokensPerMinute`, in input tokens). A reload applies new limits and a new `embedding.concurrency` without a restart (v0.24.0+).
 
 **Failures:** A failing document is logged and recorded in the issues file; it does not stop the queue.
 

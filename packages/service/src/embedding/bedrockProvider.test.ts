@@ -1,16 +1,19 @@
 /**
  * @module embedding/bedrockProvider.test
- * Bedrock embedding provider (Design 2, 3): config checks, request body and model id, batching in order, size and count checks, rate limits handed to the limiter, transient retries after beforeRetry, permanent errors not retried, and the start probe.
+ * Bedrock embedding provider (Design 2, 3): config checks, request body and model id, batching in order, size and count checks, rate limits handed to the limiter, the input-token count reported per request, transient retries after beforeRetry, permanent errors not retried (the start probe: bedrockProvider.probe.test).
  */
 
-import type { InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
-import pino from 'pino';
+import type {
+  InvokeModelCommand,
+  InvokeModelCommandOutput,
+} from '@aws-sdk/client-bedrock-runtime';
+import type pino from 'pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as BedrockClientModule from '../bedrock/client';
 import { BedrockCallError } from '../bedrock/errors';
-import type { EmbeddingConfig } from '../config/types';
 import { createBedrockProvider } from './bedrockProvider';
+import { config, reply, sdkError, silent } from './bedrockTestHelpers';
 import {
   EmbeddingRateLimitError,
   EmbeddingUnavailableError,
@@ -32,34 +35,6 @@ vi.mock('../bedrock/client', async (importOriginal) => {
     },
   };
 });
-
-const silent = pino({ level: 'silent' });
-
-const config = {
-  provider: 'bedrock',
-  model: 'us.cohere.embed-v4:0',
-  dimensions: 2,
-} as EmbeddingConfig;
-
-/** A response body holding `count` vectors of `size`. */
-function reply(count: number, size = 2) {
-  const float = Array.from({ length: count }, (_, i) =>
-    Array.from({ length: size }, () => i),
-  );
-  return {
-    body: new TextEncoder().encode(
-      JSON.stringify({ embeddings: { float }, texts: [] }),
-    ),
-  };
-}
-
-/** An AWS SDK-shaped error. */
-function sdkError(name: string, status?: number): Error {
-  return Object.assign(new Error(`${name} raised`), {
-    name,
-    $metadata: status === undefined ? {} : { httpStatusCode: status },
-  });
-}
 
 /** The parsed body of the n-th request. */
 function sentBody(n: number): Record<string, unknown> {
@@ -140,6 +115,32 @@ describe('createBedrockProvider', () => {
       output_dimension: 2,
       truncate: 'RIGHT',
     });
+  });
+
+  it("reports each request's input-token count from the response header", async () => {
+    const respond =
+      (count: number, tokens: string) =>
+      async (command: InvokeModelCommand) => {
+        const handler = command.middlewareStack.resolve(
+          () =>
+            Promise.resolve({
+              response: {
+                statusCode: 200,
+                headers: { 'x-amzn-bedrock-input-token-count': tokens },
+              },
+              output: reply(count) as InvokeModelCommandOutput,
+            }),
+          {},
+        );
+        return (await handler({ input: command.input })).output;
+      };
+    send
+      .mockImplementationOnce(respond(2, '17'))
+      .mockImplementationOnce(respond(1, '5'));
+    const onInputTokens = vi.fn();
+    const provider = createBedrockProvider({ ...config, batchSize: 2 }, silent);
+    await provider.embed(['a', 'b', 'c'], { onInputTokens });
+    expect(onInputTokens.mock.calls).toEqual([[17], [5]]);
   });
 
   it('sends a query as search_query, to the profile ARN when set', async () => {
@@ -227,55 +228,5 @@ describe('createBedrockProvider', () => {
     expect(error).toBeInstanceOf(BedrockCallError);
     expect((error as BedrockCallError).status).toBe(403);
     expect(send).toHaveBeenCalledTimes(1);
-  });
-
-  describe('init (the start probe)', () => {
-    it('embeds one text and checks its size', async () => {
-      send.mockResolvedValueOnce(reply(1));
-      const provider = createBedrockProvider(config, silent);
-      await expect(provider.init?.()).resolves.toBeUndefined();
-      expect(sentBody(0).texts).toHaveLength(1);
-    });
-
-    it('fails on a size the model ignores, naming the model and both sizes', async () => {
-      send.mockResolvedValueOnce(reply(1, 1024));
-      const provider = createBedrockProvider(config, silent);
-      await expect(provider.init?.()).rejects.toThrow(
-        'Bedrock embedding check failed for model "us.cohere.embed-v4:0": Bedrock embedding returned invalid dimensions: expected 2, got 1024',
-      );
-    });
-
-    it.each([
-      ['AccessDeniedException', 403],
-      ['ValidationException', 400],
-    ])('fails on %s', async (name, status) => {
-      send.mockRejectedValueOnce(sdkError(name, status));
-      const provider = createBedrockProvider(config, silent);
-      await expect(provider.init?.()).rejects.toThrow(
-        `Bedrock embedding check failed for model "us.cohere.embed-v4:0": Bedrock ${name}`,
-      );
-    });
-
-    it.each([
-      ['ThrottlingException', 429],
-      ['ServiceUnavailableException', 503],
-      ['TimeoutError', undefined],
-    ])('only warns on %s', async (name, status) => {
-      send.mockRejectedValueOnce(sdkError(name, status));
-      const warn = vi.fn();
-      const provider = createBedrockProvider(config, {
-        warn,
-      } as unknown as pino.Logger);
-      await expect(provider.init?.()).resolves.toBeUndefined();
-      expect(warn).toHaveBeenCalledTimes(1);
-      expect(warn.mock.calls[0][1]).toContain('transient');
-    });
-
-    it('fails with no AWS region', async () => {
-      region.mockRejectedValueOnce(new Error('Region is missing'));
-      const provider = createBedrockProvider(config, silent);
-      await expect(provider.init?.()).rejects.toThrow('has no AWS region');
-      expect(send).not.toHaveBeenCalled();
-    });
   });
 });
