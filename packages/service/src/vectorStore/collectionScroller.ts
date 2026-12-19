@@ -10,6 +10,23 @@ import { scrollPage } from './scroll';
 import type { VectorStore } from './types';
 
 /**
+ * A Qdrant client of its own for reads outside the app's vector store (no
+ * compatibility check, as the app's own clients).
+ *
+ * @param config - The vector-store section (URL and key).
+ * @returns The client.
+ */
+export function standaloneQdrantClient(
+  config: Pick<VectorStoreConfig, 'url' | 'apiKey'>,
+): QdrantClient {
+  return new QdrantClient({
+    url: config.url,
+    ...(config.apiKey === undefined ? {} : { apiKey: config.apiKey }),
+    checkCompatibility: false,
+  });
+}
+
+/**
  * A scroller over a named collection.
  *
  * @param config - The vector-store section (URL and key).
@@ -20,11 +37,7 @@ export function collectionScroller(
   config: Pick<VectorStoreConfig, 'url' | 'apiKey'>,
   collectionName: string,
 ): Pick<VectorStore, 'scrollPage'> {
-  const client = new QdrantClient({
-    url: config.url,
-    ...(config.apiKey === undefined ? {} : { apiKey: config.apiKey }),
-    checkCompatibility: false,
-  });
+  const client = standaloneQdrantClient(config);
   return {
     scrollPage: (filter, limit, offset, fields) =>
       scrollPage(client, collectionName, filter, limit, offset, fields),

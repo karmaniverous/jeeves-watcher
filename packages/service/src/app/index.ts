@@ -22,6 +22,7 @@ import type { FileSystemWatcher } from '../watcher';
 import type { ProcessRestarter } from '../watcher/changeSource/restart';
 import { ChangeSourceHealthTracker } from '../watcher/ChangeSourceHealthTracker';
 import { type ApiServerOptions, startApiServer } from './apiServer';
+import { completeRestart } from './completeRestart';
 import { reloadConfig } from './configReload';
 import type { ConfigWatcher } from './configWatcher';
 import { startConfigWatch } from './configWatchWiring';
@@ -33,7 +34,7 @@ import {
 import { IndexCheckAtStart } from './indexCheckAtStart';
 import { initInfrastructure, resolveVersion } from './initialization';
 import { buildPipeline } from './pipeline';
-import { completeRestart, resumeAfterRestart } from './processRestarter';
+import { resumeAfterRestart } from './processRestarter';
 import { shutdownComponents } from './shutdown';
 import type { StateStores } from './stateStores';
 import { createLoadedWatcher, type WatcherWiring } from './watcherFactory';

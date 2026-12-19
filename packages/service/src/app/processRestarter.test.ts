@@ -19,17 +19,11 @@ import { createMockLogger } from '../test/parcelStub';
 import { RESTART_EXIT_CODE } from '../watcher/changeSource/restart';
 import {
   clearRestartRecord,
-  completeRestart,
   createProcessRestarter,
   readRestartRecord,
   RESTART_RECORD_FILE,
   resumeAfterRestart,
 } from './processRestarter';
-import { runRestartFollowUp } from './restartFollowUp';
-
-vi.mock('./restartFollowUp', () => ({
-  runRestartFollowUp: vi.fn().mockResolvedValue(true),
-}));
 
 const AT = new Date('2026-11-05T16:00:00.000Z');
 
@@ -248,59 +242,6 @@ describe('process restarter (D196)', () => {
       clearRestartRecord(stateDir, old);
     }).not.toThrow();
     expect(readRestartRecord(stateDir, logger as never)).toBeUndefined();
-  });
-
-  it('completing a restart clears the record once its deferred work has run, and keeps it when the app stopped first', async () => {
-    const record = {
-      cause: 'embedding-config-changed' as const,
-      at: AT.toISOString(),
-      sourcesFrom: 'old',
-    };
-    const deps = { logger } as never;
-    let finish: (done: boolean) => void = () => undefined;
-    vi.mocked(runRestartFollowUp).mockImplementationOnce(
-      () =>
-        new Promise<boolean>((resolve) => {
-          finish = resolve;
-        }),
-    );
-    writeFileSync(recordPath(), JSON.stringify(record));
-    completeRestart(stateDir, record, deps);
-    expect(runRestartFollowUp).toHaveBeenCalledExactlyOnceWith(record, deps);
-    expect(existsSync(recordPath())).toBe(true);
-    finish(true);
-    await vi.waitFor(() => {
-      expect(existsSync(recordPath())).toBe(false);
-    });
-
-    vi.mocked(runRestartFollowUp).mockResolvedValueOnce(false);
-    writeFileSync(recordPath(), JSON.stringify(record));
-    completeRestart(stateDir, record, deps);
-    await vi.waitFor(() => {
-      expect(logger.info).toHaveBeenCalledWith(
-        expect.stringContaining('the next start resumes it'),
-      );
-    });
-    expect(existsSync(recordPath())).toBe(true);
-
-    vi.mocked(runRestartFollowUp).mockRejectedValueOnce(new Error('boom'));
-    completeRestart(stateDir, record, deps);
-    await vi.waitFor(() => {
-      expect(logger.error).toHaveBeenCalledWith(
-        expect.anything(),
-        'Deferred restart work failed; the next start resumes it',
-      );
-    });
-    expect(existsSync(recordPath())).toBe(true);
-  });
-
-  it('a record without deferred work is cleared at once, with no follow-up', () => {
-    const record = { cause: 'root-gone' as const, at: AT.toISOString() };
-    writeFileSync(recordPath(), JSON.stringify(record));
-    vi.mocked(runRestartFollowUp).mockClear();
-    completeRestart(stateDir, record, { logger } as never);
-    expect(existsSync(recordPath())).toBe(false);
-    expect(runRestartFollowUp).not.toHaveBeenCalled();
   });
 
   it('logs the deferred work of the record it resumes', () => {
