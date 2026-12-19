@@ -69,6 +69,25 @@ describe('CollectionInfoCache', () => {
     });
   });
 
+  it('keeps the recorded embedding and nothing else the read returns', async () => {
+    const { fetch, calls } = controlledFetch();
+    const cache = new CollectionInfoCache(fetch, { now: () => 0 });
+    const read = cache.read();
+    const embedding = { provider: 'gemini', model: 'g', dimensions: 3 };
+    calls[0]?.resolve({
+      pointCount: 7,
+      dimensions: 3,
+      embedding,
+      payloadFields: {},
+    } as CollectionFigures);
+    await expect(read).resolves.toEqual({
+      pointCount: 7,
+      dimensions: 3,
+      embedding,
+      ageMs: 0,
+    });
+  });
+
   it('throws a fixed message, with the cause, when there are no figures', async () => {
     const { fetch, calls } = controlledFetch();
     const cache = new CollectionInfoCache(fetch, { readWaitMs: 60_000 });

@@ -34,6 +34,10 @@ export {
   restartCauseSchema,
 } from './changeSource.js';
 export {
+  type CollectionEmbedding,
+  collectionEmbeddingSchema,
+} from './collectionEmbedding.js';
+export {
   type DocumentError,
   documentErrorSchema,
   type DocumentTarget,

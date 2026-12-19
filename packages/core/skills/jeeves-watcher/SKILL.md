@@ -16,7 +16,7 @@ The watcher is an HTTP API running as a background service (typically NSSM on Wi
 
 **Tool errors:** Tool error text is prefixed `Error: `. Every `watcher_*` tool is built from the watcher's endpoint catalog and reports a non-2xx response as `HTTP <status>: <body>`, with the server's JSON body verbatim: Fastify's standard error body `{ statusCode, code?, error, message }`, e.g. `HTTP 503: {"statusCode":503,"code":"WATCHER_SCAN_IN_PROGRESS","error":"Service Unavailable","message":"The initial filesystem scan is still running; retry when it finishes."}`. Branch on `code`, not the message: `WATCHER_*` (the watcher's own), `FST_ERR_VALIDATION` (a request its schema rejects), `JEEVES_CONFIG_*` (config routes). A `500` with no `code` is an unexpected server failure (`The server could not complete the request.`; the cause is in the service log). The message is written for you: it says what to fix or how long to wait. The tools reject parameters that don't match their schema before sending anything. Each call waits up to 120 s; a timeout does not cancel a state change on the service, so check the outcome (e.g. `watcher_check_vcs_exclusion` after `watcher_exclude_vcs_path`) before retrying. An unreachable service reads `Service not reachable at <url>.` with a hint to set `apiUrl`. (`watcher_service` comes from the shared Jeeves core toolset and words its own errors.)
 
-**Health check:** `GET /status` returns `name`, `version`, `uptime`, `status` (`healthy`/`degraded`/`unhealthy`), and a `health` object containing `collection` (`name`, `pointCount`, `dimensions`, `systemIndexes`, `ageMs`, and `error` when the cached figures may be stale), `reindex` progress, `initialScan` progress, `embedding` (provider health), and (when version tracking is on) `vcs` (`roots`, `pending`, `trippedRoots`, `oldestTrippedAt`). `status` is `degraded` (still HTTP 200) when embeddings are failing, a version-control root has tripped, or the collection figures could not be refreshed.
+**Health check:** `GET /status` returns `name`, `version`, `uptime`, `status` (`healthy`/`degraded`/`unhealthy`), and a `health` object containing `collection` (`name`, `pointCount`, `dimensions`, `embedding` (the provider, model and size the collection was built with), `systemIndexes`, `ageMs`, and `error` when the cached figures may be stale), `reindex` progress, `initialScan` progress, `embedding` (provider health), and (when version tracking is on) `vcs` (`roots`, `pending`, `trippedRoots`, `oldestTrippedAt`). `status` is `degraded` (still HTTP 200) when embeddings are failing, a version-control root has tripped, or the collection figures could not be refreshed.
 
 **Mental model:** The `watcher_*` tools are thin HTTP wrappers. Each tool call translates to an HTTP request to the watcher API. When tools are available, use them. When they're not (e.g., different session, plugin not loaded), you can hit the API directly. Replace `<PORT>` below with the configured port (default 1936; check `plugins.entries.jeeves-watcher-openclaw.config.apiUrl` in `openclaw.json` if overridden), and add `-H "Authorization: Bearer <key>"` when the service sets `api.apiKey`:
 
@@ -87,7 +87,7 @@ You have access to a **semantic archive** of your human's working world. Documen
 
 ## ⚠️ Embedding Cost — Hard Behavioral Gate
 
-**The watcher embeds every file it sees.** Embedding is the most expensive operation in the pipeline — each file triggers a Gemini API call. The index may contain hundreds of thousands of points. Any action that causes the watcher to process a large number of files has real, potentially significant cost.
+**The watcher embeds every file it sees.** Embedding is the most expensive operation in the pipeline — each file triggers an embedding API call (Gemini or Amazon Bedrock). The index may contain hundreds of thousands of points. Any action that causes the watcher to process a large number of files has real, potentially significant cost.
 
 **STOP and ask for a human decision before:**
 
@@ -98,7 +98,7 @@ You have access to a **semantic archive** of your human's working world. Documen
 
 **The right instinct when blocked:** If a filesystem operation fails because a service has a lock, the correct response is to stop the service, do the operation, and restart — NOT to find a creative workaround. Creative workarounds in the presence of a live watcher are how you accidentally trigger re-embedding of tens of thousands of files.
 
-**Cost context:** A single file embedding costs a Gemini API call. 1,000 unnecessary embeddings is a noticeable cost. 100,000 unnecessary embeddings (e.g., copying an entire domain directory to a new path) is a billing event worth flagging.
+**Cost context:** A single file embedding costs an embedding API call. 1,000 unnecessary embeddings is a noticeable cost. 100,000 unnecessary embeddings (e.g., copying an entire domain directory to a new path) is a billing event worth flagging.
 
 ## Plugin Installation
 
@@ -220,9 +220,12 @@ jeeves-watcher --version
 
 ### Step 4: Set Up Embedding Provider
 
-The watcher uses Google Gemini for embeddings by default (`gemini-embedding-001`, 3072 dimensions).
+Ask the user which embedding provider to use:
 
-Check for an existing API key:
+- **Google Gemini** (the default: `gemini-embedding-001`, 3072 dimensions), with an API key. Steps below.
+- **Amazon Bedrock** (`embedding.provider: "bedrock"`, Cohere Embed v4, 1536 dimensions), with AWS credentials from the credential chain (EC2 instance role, or an SSO profile via `AWS_PROFILE`) and a region (`AWS_REGION`, `embedding.region`, or the region of `embedding.inferenceProfileArn`). The identity needs `bedrock:InvokeModel`, and the AWS account must have subscribed once to the model (an administrator's first call does it; a missing subscription fails with a 403). Bedrock needs no API key; skip the Gemini steps and use the Bedrock config in Step 5. Size `rateLimitPerMinute` from the account's quota (about 1,800 for one instance on a default account through a `us.` profile; instances on one account share it).
+
+For Gemini, check for an existing API key:
 
 ```bash
 echo $GOOGLE_API_KEY    # Linux/Mac
@@ -290,6 +293,21 @@ Then generate a starter config file. Example minimal config:
 }
 ```
 
+For Bedrock, the `embedding` section is instead:
+
+```json
+{
+  "embedding": {
+    "provider": "bedrock",
+    "model": "us.cohere.embed-v4:0",
+    "dimensions": 1536,
+    "rateLimitPerMinute": 1800
+  }
+}
+```
+
+The service embeds one probe text at start: a wrong size, no region or an access error stops it with the reason in the log.
+
 Write the config to a sensible location (e.g., `~/.config/jeeves-watcher.config.json` on Linux, or alongside the user's workspace). Validate it against the config schema (offline; no running service needed) with:
 
 ```bash
@@ -343,10 +361,12 @@ curl -s http://127.0.0.1:1936/status
 Call `watcher_status` (or `curl http://127.0.0.1:1936/status`). Confirm:
 
 - Service is running
-- Qdrant collection exists with expected dimensions (3072)
+- Qdrant collection exists with expected dimensions (3072 for Gemini, 1536 for Bedrock) and `health.collection.embedding` names the configured provider and model
 - Point count is increasing (initial indexing in progress)
 
 If the point count is 0 after a minute, check `watcher_list_issues` for processing failures.
+
+If the service refuses to start because the collection was built with another embedding (a different vector size, provider or model; the log names both), do not delete the collection: set a new `vectorStore.collectionName` with the new `embedding` and restart, so the old index stays until the user deletes it; or restore the embedding settings the collection was built with. Run a `full` reindex afterwards to add source documents.
 
 ### Step 8: Orientation
 
@@ -392,7 +412,7 @@ Returns `{ ok: true, matched_rules }`. If the document is busy (being indexed) f
 
 ### `watcher_status`
 
-Service health check (`GET /status`, never needs the API key). Returns `name`, `version`, `uptime`, `status`, and a `health` object: `collection` (`name`, `pointCount`, `dimensions`, `ageMs` (figures are cached; a call that finds them older than 10 s waits up to 500 ms for a fresh read), `error` when they may be stale, and `systemIndexes`: the state of each index the service creates itself, e.g. `{ "chunk_index": "ready", "file_path": "ready", "matched_rules": "building" }`; `building`, `ready`, `conflict` or `failed`), `embedding` (`state` `ok` or `failing`, `lastSuccessAt`, `lastError` `{ at, code }`, `failingSince`, `backoffUntil`; codes only, never provider text), `reindex` (`active`; while active also `scope`, `startedAt`, `filesProcessed`, `totalFiles`), `initialScan`, and `vcs` when version tracking is on: `roots`, `pending` (changes not yet committed), `trippedRoots` (roots whose commits keep failing) and `oldestTrippedAt`.
+Service health check (`GET /status`, never needs the API key). Returns `name`, `version`, `uptime`, `status`, and a `health` object: `collection` (`name`, `pointCount`, `dimensions`, `embedding` (`provider`, `model`, `dimensions` the collection records), `ageMs` (figures are cached; a call that finds them older than 10 s waits up to 500 ms for a fresh read), `error` when they may be stale, and `systemIndexes`: the state of each index the service creates itself, e.g. `{ "chunk_index": "ready", "file_path": "ready", "matched_rules": "building" }`; `building`, `ready`, `conflict` or `failed`), `embedding` (`state` `ok` or `failing`, `lastSuccessAt`, `lastError` `{ at, code }`, `failingSince`, `backoffUntil`; codes only, never provider text), `reindex` (`active`; while active also `scope`, `startedAt`, `filesProcessed`, `totalFiles`), `initialScan`, and `vcs` when version tracking is on: `roots`, `pending` (changes not yet committed), `trippedRoots` (roots whose commits keep failing) and `oldestTrippedAt`.
 
 After a service restart, the `health.initialScan` field shows scan progress:
 

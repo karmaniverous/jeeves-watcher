@@ -11,7 +11,7 @@ Filesystem watcher that keeps a [Qdrant](https://qdrant.tech/) vector store in s
 - **Filesystem watching** — monitors directories for file changes via [@parcel/watcher](https://github.com/parcel-bundler/watcher) (one native subscription per watch root; [chokidar](https://github.com/paulmillr/chokidar) on request or when polling)
 - **Multi-format extraction** — PDF, HTML, DOCX, Markdown, JSON and plain text (other extensions are read as plain text)
 - **Configurable chunking** — character-based text splitting with overlap control
-- **Embedding providers** — Gemini (default) or mock (for testing); extensible via provider registry
+- **Embedding providers** — Gemini (default), Amazon Bedrock (Cohere Embed v4), or mock (for testing); extensible via provider registry
 - **Qdrant sync** — automatic upsert/delete keeps the vector store current
 - **Rules engine** — glob-based inference rules for metadata enrichment
 - **REST API** — Fastify server for search, status, config, and management, with optional bearer API key (`api.apiKey`)

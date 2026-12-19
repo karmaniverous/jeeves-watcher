@@ -413,6 +413,8 @@ journalctl --user -u jeeves-watcher -f
 
 The service does not inherit your shell's environment. Define every variable the config references (and `TZ=UTC`, see [Source Documents](#source-documents)) in the service definition:
 
+With `embedding.provider: "bedrock"`, define `AWS_REGION` (unless `embedding.region` or `embedding.inferenceProfileArn` sets it) and, off EC2, `AWS_PROFILE` instead of `GOOGLE_API_KEY` (see [Amazon Bedrock](#amazon-bedrock)).
+
 - **Windows (NSSM):** `nssm set jeeves-watcher AppEnvironmentExtra "GOOGLE_API_KEY=your-key-here" "TZ=UTC"`
 - **Linux (systemd):** `systemctl --user edit jeeves-watcher`, then:
 
@@ -423,6 +425,37 @@ The service does not inherit your shell's environment. Define every variable the
   ```
 
 - **macOS (launchd):** add an `EnvironmentVariables` dictionary to the plist, then `jeeves-watcher service restart`
+
+---
+
+## Amazon Bedrock
+
+**v0.24.0+.** With `embedding.provider: "bedrock"` ([configuration](./configuration.md#amazon-bedrock)) the watcher calls Bedrock through the AWS SDK, which signs each request with credentials from its default chain. The config never holds an AWS credential.
+
+### Credentials and region
+
+- **On EC2:** the instance role, through IMDSv2. Nothing to set: the region also comes from instance metadata when no key or variable names one.
+- **On a workstation:** an SSO or shared profile: set `AWS_PROFILE` in the [service environment](#service-environment) and sign in (`aws sso login`) before starting.
+- **Region:** `embedding.region`, else the region in `embedding.inferenceProfileArn`, else `AWS_REGION`, else `AWS_DEFAULT_REGION`, else the profile's region, else (on EC2) the instance's own region from instance metadata. With none, the service refuses to start. Outside EC2 with neither key set, put `AWS_REGION` in the service environment.
+
+### IAM and model access
+
+- The watcher's identity needs `bedrock:InvokeModel` on the inference profile ARN when one is set, and on the foundation-model ARNs it routes to (a cross-region profile routes to the model in each of its regions).
+- Third-party models (Cohere Embed v4) are AWS Marketplace products. The first call of each model in an account subscribes the account, and that call needs `aws-marketplace:ViewSubscriptions` and `aws-marketplace:Subscribe`; without them it fails with `AccessDeniedException` (403, "not authorized to perform the required AWS Marketplace actions"). This happens once per account and model, so prepare the account with an administrator's credentials (one call is enough) rather than granting these actions to the watcher.
+- A 403 at startup stops the service, naming the model (the [startup check](./configuration.md#amazon-bedrock)); a 403 later is not retried and shows as `http_403` in `health.embedding`.
+
+### Sizing rateLimitPerMinute for Bedrock
+
+Bedrock meters an embedding model per account and region, in tokens and requests a minute, and every instance on the account shares the quota. For Cohere Embed v4 in us-east-1 (measured 2026-12):
+
+| Quota | Value |
+| --- | --- |
+| Tokens a minute, through a cross-region (`us.`) or `global.` profile | 300,000 (adjustable) |
+| Tokens a minute, by the plain model id | 150,000 |
+| Requests a minute, cross-region or global | 2,000 |
+| Tokens a day | 432,000,000 through a cross-region profile |
+
+At the default chunk size (1,000 characters, about 160 tokens), one account embeds about 1,900 chunks a minute through a `us.` profile (about 950 by the plain model id). So `rateLimitPerMinute` (an item limit) of about **1,800** keeps one instance under the quota with room for search; divide it among the instances that share an account. A full index of 200,000 chunks takes about 1¾ hours at that rate. Check the account's current values under Service Quotas (Amazon Bedrock) and raise the token quota there if needed.
 
 ---
 

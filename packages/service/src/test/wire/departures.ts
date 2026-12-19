@@ -195,14 +195,11 @@ function stripNewConfigKeys(received: WireRecord): {
   return { record: { ...received, body }, stripped };
 }
 
-/** The `health` keys 0.21.0 adds to `/status`. */
+/** The `health` keys 0.21.0 adds to `/status`, and the `health.collection` keys of #317 (0.23.0) and 0.24.0 Design 4. */
 const NEW_HEALTH_KEYS = ['vcs', 'changeSource', 'indexCheck'];
+const NEW_COLLECTION_KEYS = ['ageMs', 'embedding'];
 
-/**
- * Strip `health.vcs`, `health.changeSource`, `health.indexCheck` and the
- * 0.23.0 `health.collection.ageMs` (#317) from a `/status` record; all must
- * be present, or one departure is stale.
- */
+/** Strip those keys from a `/status` record; all must be present, or one departure is stale. */
 function stripNewHealthKeys(received: WireRecord): {
   record: WireRecord;
   stripped: number;
@@ -213,17 +210,18 @@ function stripNewHealthKeys(received: WireRecord): {
   if (
     !health ||
     !NEW_HEALTH_KEYS.every((key) => key in health) ||
-    typeof collection?.ageMs !== 'number'
+    typeof collection?.ageMs !== 'number' ||
+    typeof collection.embedding !== 'object'
   ) {
     return { record: received, stripped: 0 };
   }
   const rest = {
     ...NEW_HEALTH_KEYS.reduce(withoutKey, health),
-    collection: withoutKey(collection, 'ageMs'),
+    collection: NEW_COLLECTION_KEYS.reduce(withoutKey, collection),
   };
   return {
     record: { ...received, body: { ...body, health: rest } },
-    stripped: NEW_HEALTH_KEYS.length + 1,
+    stripped: NEW_HEALTH_KEYS.length + NEW_COLLECTION_KEYS.length,
   };
 }
 
@@ -288,7 +286,7 @@ export const WIRE_DEPARTURES: Partial<Record<string, WireDeparture>> = {
   'status degraded': HEALTH_ERROR_TEXT,
   status: {
     reason:
-      'P5 B2: GET /status health gains vcs (D86); P11 B5b: health gains changeSource (D133, D157); P13a: health gains indexCheck (D197), Design 2; #317 (0.23.0): health.collection gains ageMs',
+      'P5 B2: GET /status health gains vcs (D86); P11 B5b: health gains changeSource (D133, D157); P13a: health gains indexCheck (D197), Design 2; #317 (0.23.0): health.collection gains ageMs; 0.24.0 Design 4: health.collection gains embedding',
     strip: stripNewHealthKeys,
   },
   configSchema: CONFIG_KEYS,

@@ -122,6 +122,8 @@ The payload write is one Qdrant write filtered on the document's `file_path` (or
 
 ![Search Flow](../assets/search-flow.png)
 
+**Query embedding (v0.24.0+):** the query is embedded with `inputType: 'query'`, indexed chunks with the default `document`. Providers whose models embed the two differently (Cohere Embed v4 on Bedrock: `search_query` and `search_document`) use it; Gemini and the mock ignore it.
+
 **Chunk deduplication:** Search returns individual chunks. Callers group by `file_path` (or `source`) to get unique documents.
 
 ### 5. Facet Counts
@@ -458,17 +460,16 @@ On startup, if the Qdrant collection doesn't exist, the watcher creates it, then
 ```javascript
 await qdrant.createCollection(collectionName, {
   vectors: {
-    size: dimensions, // embedding.dimensions (Gemini default: 3072)
+    size: dimensions, // embedding.dimensions (Gemini default 3072, Bedrock 1536)
     distance: 'Cosine',
   },
+  metadata: { embedding: { provider, model, dimensions } }, // v0.24.0+
 });
 ```
 
-**Existing collections:** If the collection already exists, it is used as-is — dimensions and distance metric are not validated against config on startup.
+**Provider check (v0.24.0+):** before the collection, startup runs the embedding provider's own check (`EmbeddingProvider.init`, optional): Bedrock embeds one probe text and stops the start on a wrong size, a missing region, or a `403`/`400`.
 
-**Dimension mismatch warning:** If you manually create the collection with different dimensions (e.g., 768 instead of 3072), the service will start but embedding upserts will fail with a dimension mismatch error.
-
-**Recovery:** Delete the collection manually (or rename `collectionName` in config), then restart. The watcher will recreate the collection with correct dimensions.
+**Existing collections (v0.24.0+):** the collection's vector size must equal `embedding.dimensions`, and its recorded `metadata.embedding` must name the configured provider and model (for Bedrock, without a cross-region prefix); otherwise the start is refused with a fatal log that names both values and the fix (a new `vectorStore.collectionName`). A collection with no record (built before 0.24.0) is adopted: the record is written with `updateCollection`. The check lives in `src/vectorStore/collectionEmbedding.ts`; `GET /status` reads the record back as `health.collection.embedding`. The watcher never deletes or re-creates a collection: a new name keeps the old index as a one-line rollback. See [Collection embedding check](./configuration.md#collection-embedding-check).
 
 ---
 
@@ -496,7 +497,7 @@ Structured JSON logging via [pino](https://github.com/pinojs/pino), at `logging.
 | Request validation | `zod` | Shared request/response schemas in the core package |
 | Text splitting | `@langchain/textsplitters` | Markdown-aware + recursive splitting |
 | JSON Schema validation | `ajv` | Fast, extensible (custom `glob` keyword) |
-| Embedding client | Direct HTTPS (`node:https`, Gemini REST API) | No SDK bloat |
+| Embedding client | Direct HTTPS (`node:https`, Gemini REST API); `@aws-sdk/client-bedrock-runtime` for Bedrock (v0.24.0+) | No SDK bloat for Gemini; Bedrock needs SigV4 signing and the AWS credential chain. One factory (`src/bedrock/client.ts`) builds every Bedrock client (`maxAttempts: 1`, so retries stay with the watcher) and `src/bedrock/errors.ts` maps SDK errors to rate-limited, transient or permanent |
 | Qdrant client | `@qdrant/js-client-rest` | Official client, typed |
 | Enrichment store | `node:sqlite` | Built into Node.js, no native build |
 | Logging | `pino`, `pino-roll` | Structured JSON, low overhead; size- and schedule-based file rotation |
@@ -532,11 +533,17 @@ const extractorRegistry = new Map<string, Extractor>([
 ```typescript
 const createMyProvider: ProviderFactory = (config, logger) => ({
   dimensions: config.dimensions ?? 1024,
-  async embed(texts: string[]): Promise<number[][]> {
-    // Call your provider's API (one request per call)
+  async embed(texts, options): Promise<number[][]> {
+    // Call your provider's API. options.inputType is 'query' for a search
+    // query, otherwise 'document' (absent); options.beforeRetry must be
+    // awaited before any retry the provider makes itself.
   },
+  // Optional: checked once at startup; a rejection stops the start.
+  async init() {},
 });
 ```
+
+A provider throws `EmbeddingRateLimitError` on a rate limit (the shared limiter backs off) and an error carrying a numeric `status` for an HTTP failure (reported as `http_<status>` in `health.embedding`).
 
 2. Register it in `embeddingProviderRegistry` in `src/embedding/index.ts`:
 
@@ -544,6 +551,7 @@ const createMyProvider: ProviderFactory = (config, logger) => ({
 const embeddingProviderRegistry = new Map<string, ProviderFactory>([
   ['mock', createMockFromConfig],
   ['gemini', createGeminiProvider],
+  ['bedrock', createBedrockProvider],
   ['my-provider', createMyProvider],
 ]);
 ```

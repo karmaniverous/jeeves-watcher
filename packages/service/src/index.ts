@@ -42,6 +42,7 @@ export type { ConfigWarning } from './config/warnings';
 export { watcherDescriptor } from './descriptor';
 export type {
   EmbeddingProvider,
+  EmbedInputType,
   EmbedOptions,
   ProviderFactory,
 } from './embedding';

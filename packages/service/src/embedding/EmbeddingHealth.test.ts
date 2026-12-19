@@ -6,6 +6,7 @@
 import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 
+import { BedrockCallError, classifyBedrockError } from '../bedrock/errors';
 import {
   embeddingErrorCode,
   EmbeddingHealth,
@@ -202,5 +203,66 @@ describe('embeddingErrorCode', () => {
     ['a string', 'error'],
   ])('%s -> %s', (error, code) => {
     expect(embeddingErrorCode(error)).toBe(code);
+  });
+
+  it.each([
+    [Object.assign(new Error('t'), { name: 'TimeoutError' }), 'timeout'],
+    [Object.assign(new Error('n'), { code: 'ECONNRESET' }), 'network'],
+    // The HTTP/2 client's shapes: an ERR_HTTP2_* code, the socket error one level further down.
+    [
+      Object.assign(
+        new Error('c', {
+          cause: Object.assign(new Error('r'), { code: 'ECONNREFUSED' }),
+        }),
+        { code: 'ERR_HTTP2_STREAM_CANCEL' },
+      ),
+      'network',
+    ],
+    [
+      Object.assign(new Error('g'), { code: 'ERR_HTTP2_SESSION_ERROR' }),
+      'network',
+    ],
+    [
+      Object.assign(new Error('d'), {
+        name: 'AccessDeniedException',
+        $metadata: { httpStatusCode: 403 },
+      }),
+      'http_403',
+    ],
+  ])('a Bedrock failure caused by %s -> %s', (cause, code) => {
+    const error = new BedrockCallError(classifyBedrockError(cause), cause);
+    expect(embeddingErrorCode(error)).toBe(code);
+  });
+
+  it('follows the cause chain past one level, and stops on a cycle', () => {
+    const deep = new Error('a', {
+      cause: new Error('b', {
+        cause: Object.assign(new Error('c'), { code: 'ECONNRESET' }),
+      }),
+    });
+    expect(embeddingErrorCode(deep)).toBe('network');
+    const cyclic: Error = new Error('loop');
+    cyclic.cause = cyclic;
+    expect(embeddingErrorCode(cyclic)).toBe('error');
+  });
+
+  it('keeps a client-side HTTP/2 fault as error', () => {
+    expect(
+      embeddingErrorCode(
+        Object.assign(new Error('h'), {
+          code: 'ERR_HTTP2_INVALID_HEADER_VALUE',
+        }),
+      ),
+    ).toBe('error');
+  });
+
+  it('reads the cause only when the error itself gives no code', () => {
+    const cause = Object.assign(new Error('t'), { name: 'TimeoutError' });
+    expect(
+      embeddingErrorCode(
+        Object.assign(new Error('s', { cause }), { status: 500 }),
+      ),
+    ).toBe('http_500');
+    expect(embeddingErrorCode(new Error('x', { cause: 'text' }))).toBe('error');
   });
 });

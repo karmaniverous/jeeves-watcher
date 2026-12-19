@@ -19,6 +19,7 @@ import type { EmbeddingConfig } from '../config/types';
 import { getLogger } from '../util/logger';
 import { normalizeError } from '../util/normalizeError';
 import { NETWORK_RETRY_POLICY, retry } from '../util/retry';
+import { checkVectors } from './checkVectors';
 import {
   EmbeddingRateLimitError,
   EmbeddingUnavailableError,
@@ -175,16 +176,7 @@ export function createGeminiProvider(
         },
       );
 
-      // Validate dimensions
-      for (const vector of vectors) {
-        if (vector.length !== dimensions) {
-          throw new Error(
-            `Gemini embedding returned invalid dimensions: expected ${String(dimensions)}, got ${String(vector.length)}`,
-          );
-        }
-      }
-
-      return vectors;
+      return checkVectors('Gemini', vectors, texts.length, dimensions);
     },
   };
 }

@@ -71,15 +71,17 @@ export interface EmbeddingHealthOptions {
   now?: () => number;
 }
 
-/**
- * The code of an embedding error (no provider text).
- *
- * @param error - What the call threw.
- * @returns `rate_limited`, `timeout`, `http_<status>`, `network` or `error`.
- */
-export function embeddingErrorCode(error: unknown): string {
-  if (error instanceof EmbeddingUnavailableError) return 'rate_limited';
-  if (!(error instanceof Error)) return 'error';
+/** Node HTTP/2 codes of a failed connection or stream (the Bedrock client's transport), not of a client-side fault. */
+const HTTP2_NETWORK_CODES = new Set([
+  'ERR_HTTP2_STREAM_CANCEL',
+  'ERR_HTTP2_STREAM_ERROR',
+  'ERR_HTTP2_SESSION_ERROR',
+  'ERR_HTTP2_GOAWAY_SESSION',
+  'ERR_HTTP2_ERROR',
+]);
+
+/** The code an error gives by itself, or `error` when it gives none. */
+function ownErrorCode(error: Error): string {
   if (error.name === 'TimeoutError' || error.name === 'AbortError') {
     return 'timeout';
   }
@@ -88,7 +90,36 @@ export function embeddingErrorCode(error: unknown): string {
   const fromMessage = /\bAPI error (\d{3})\b/u.exec(error.message);
   if (fromMessage) return `http_${fromMessage[1]}`;
   const code = (error as { code?: unknown }).code;
-  if (typeof code === 'string' && /^E[A-Z]+$/u.test(code)) return 'network';
+  if (
+    typeof code === 'string' &&
+    (/^E[A-Z]+$/u.test(code) || HTTP2_NETWORK_CODES.has(code))
+  ) {
+    return 'network';
+  }
+  return 'error';
+}
+
+/** How deep {@link embeddingErrorCode} follows an error's `cause` chain. */
+const CAUSE_DEPTH = 3;
+
+/**
+ * The code of an embedding error (no provider text). An error that gives
+ * none is read through its `cause` chain (a wrapped SDK timeout, or an
+ * HTTP/2 or socket error), and the first code found wins.
+ *
+ * @param error - What the call threw.
+ * @returns `rate_limited`, `timeout`, `http_<status>`, `network` or `error`.
+ */
+export function embeddingErrorCode(error: unknown): string {
+  if (error instanceof EmbeddingUnavailableError) return 'rate_limited';
+  if (!(error instanceof Error)) return 'error';
+  let current: unknown = error;
+  for (let depth = 0; depth <= CAUSE_DEPTH; depth++) {
+    if (!(current instanceof Error)) break;
+    const code = ownErrorCode(current);
+    if (code !== 'error') return code;
+    current = current.cause;
+  }
   return 'error';
 }
 

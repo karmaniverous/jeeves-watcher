@@ -5,6 +5,7 @@
 
 import type { QdrantClient } from '@qdrant/js-client-rest';
 
+import { recordedEmbedding, vectorSize } from './collectionEmbedding';
 import { inferPayloadType } from './helpers';
 import type { CollectionInfo, PayloadFieldSchema } from './types';
 
@@ -39,7 +40,8 @@ export async function discoverPayloadFields(
 }
 
 /**
- * Get collection info including point count, dimensions, and payload field schema.
+ * Get collection info including point count, dimensions, the recorded
+ * embedding, and payload field schema.
  *
  * When Qdrant has payload indexes, uses `payload_schema` directly. Otherwise
  * samples points to discover fields and infer types.
@@ -53,11 +55,8 @@ export async function getCollectionInfo(
 ): Promise<CollectionInfo> {
   const info = await client.getCollection(collectionName);
   const pointCount = info.points_count ?? 0;
-  const vectorsConfig = info.config.params.vectors;
-  const dimensions =
-    vectorsConfig !== undefined && 'size' in vectorsConfig
-      ? (vectorsConfig as { size: number }).size
-      : 0;
+  const dimensions = vectorSize(info.config.params.vectors);
+  const embedding = recordedEmbedding(info.config.metadata);
 
   const payloadFields: Record<string, PayloadFieldSchema> = {};
   const schemaEntries = Object.entries(info.payload_schema);
@@ -71,5 +70,10 @@ export async function getCollectionInfo(
     await discoverPayloadFields(client, collectionName, payloadFields);
   }
 
-  return { pointCount, dimensions, payloadFields };
+  return {
+    pointCount,
+    dimensions,
+    ...(embedding ? { embedding } : {}),
+    payloadFields,
+  };
 }

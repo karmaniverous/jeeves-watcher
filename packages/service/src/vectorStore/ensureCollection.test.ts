@@ -1,11 +1,12 @@
 /**
  * @module vectorStore/ensureCollection.test
- * Unit tests for ensureCollection: creates a missing collection, always ensures payload indexes, wraps failures with the collection name.
+ * Unit tests for ensureCollection: creates a missing collection (recording the embedding), checks an existing one, always ensures payload indexes, wraps failures with the collection name.
  */
 
 import type { QdrantClient } from '@qdrant/js-client-rest';
 import { describe, expect, it, vi } from 'vitest';
 
+import { CollectionEmbeddingMismatchError } from './collectionEmbedding';
 import { ensureCollection } from './ensureCollection';
 
 function makeClient(existing: string[]) {
@@ -79,4 +80,33 @@ describe('ensureCollection', () => {
       expect(root).toBe(cause);
     },
   );
+
+  it('records the embedding on a new collection', async () => {
+    const { client, mocks } = makeClient([]);
+    const embedding = { provider: 'bedrock', model: 'm', dimensions: 3 };
+    await ensureCollection(client, {
+      collectionName: 'c',
+      dimensions: 3,
+      embedding,
+    });
+    expect(mocks.createCollection).toHaveBeenCalledWith('c', {
+      vectors: { size: 3, distance: 'Cosine' },
+      metadata: { embedding },
+    });
+  });
+
+  it('checks an existing collection and passes a mismatch on unwrapped', async () => {
+    const { client, mocks } = makeClient(['c']);
+    mocks.getCollection.mockResolvedValueOnce({
+      config: { params: { vectors: { size: 4 } } },
+    });
+    const error: unknown = await ensureCollection(client, {
+      collectionName: 'c',
+      dimensions: 3,
+      embedding: { provider: 'gemini', model: 'g', dimensions: 3 },
+    }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(CollectionEmbeddingMismatchError);
+    expect((error as Error).message).toMatch(/^Collection "c" holds vectors/u);
+    expect(mocks.createPayloadIndex).not.toHaveBeenCalled();
+  });
 });

@@ -159,7 +159,9 @@ export class RateLimitedEmbeddingProvider implements EmbeddingProvider {
 
     const interactive = options.interactive ?? false;
     const request = (slice: string[]) =>
-      this.embedRequest(slice, attempts, deadlineMs, interactive);
+      this.embedRequest(slice, attempts, deadlineMs, interactive, {
+        ...(options.inputType ? { inputType: options.inputType } : {}),
+      });
     const size = this.window?.capacity(interactive) ?? texts.length;
     if (texts.length <= size) return request(texts);
     const vectors: number[][] = [];
@@ -175,6 +177,7 @@ export class RateLimitedEmbeddingProvider implements EmbeddingProvider {
     attempts: number,
     deadlineMs: number | undefined,
     interactive: boolean,
+    passThrough: Pick<EmbedOptions, 'inputType'>,
   ): Promise<number[][]> {
     let lastError: EmbeddingRateLimitError | undefined;
     // Each internal provider retry is a request too: it takes its items
@@ -184,7 +187,10 @@ export class RateLimitedEmbeddingProvider implements EmbeddingProvider {
     for (let attempt = 1; ; attempt++) {
       await acquire();
       try {
-        return await this.inner.embed(texts, { beforeRetry: acquire });
+        return await this.inner.embed(texts, {
+          ...passThrough,
+          beforeRetry: acquire,
+        });
       } catch (error) {
         if (!(error instanceof EmbeddingRateLimitError)) throw error;
         lastError = error;

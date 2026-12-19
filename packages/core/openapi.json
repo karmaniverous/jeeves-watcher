@@ -59,6 +59,34 @@
                             "dimensions": {
                               "type": "number"
                             },
+                            "embedding": {
+                              "type": "object",
+                              "properties": {
+                                "provider": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "Embedding provider."
+                                },
+                                "model": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "Embedding model. For \"bedrock\", a cross-region profile's leading segment is dropped (us.cohere.embed-v4:0 is recorded as cohere.embed-v4:0)."
+                                },
+                                "dimensions": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "Vector dimensions."
+                                }
+                              },
+                              "required": [
+                                "provider",
+                                "model",
+                                "dimensions"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The embedding the collection was built with, as recorded in its metadata."
+                            },
                             "systemIndexes": {
                               "type": "object",
                               "propertyNames": {
