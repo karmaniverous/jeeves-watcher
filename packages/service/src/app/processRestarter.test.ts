@@ -1,6 +1,6 @@
 /**
  * @module app/processRestarter.test
- * The app's exit for a restart (D196): logs the cause, writes the restart record, stops gracefully and then exits with the restart code (also after a failed stop, and at the deadline when the stop hangs), exits once, and lets a later request add deferred work (reindex, sources to carry) the record lacks; the next start reads the record, reports it, clears it only after the start succeeded (never a newer record) and hands its deferred work to the follow-up; an unreadable record is ignored. Temp state dirs.
+ * The app's exit for a restart (D196): logs the cause, writes the restart record, stops gracefully and then exits with the restart code (also after a failed stop, and at the deadline when the stop hangs), exits once, and lets a later request add deferred work (reindex, sources to carry) the record lacks; the next start reads the record, reports it, hands its deferred work to the follow-up and clears it only once that work has run (at once with none; never a newer record); an unreadable record is ignored. Temp state dirs.
  */
 
 import {
@@ -28,7 +28,7 @@ import {
 import { runRestartFollowUp } from './restartFollowUp';
 
 vi.mock('./restartFollowUp', () => ({
-  runRestartFollowUp: vi.fn().mockResolvedValue(undefined),
+  runRestartFollowUp: vi.fn().mockResolvedValue(true),
 }));
 
 const AT = new Date('2026-11-05T16:00:00.000Z');
@@ -250,17 +250,75 @@ describe('process restarter (D196)', () => {
     expect(readRestartRecord(stateDir, logger as never)).toBeUndefined();
   });
 
-  it('completing a restart clears the record and hands its deferred work to the follow-up', () => {
+  it('completing a restart clears the record once its deferred work has run, and keeps it when the app stopped first', async () => {
     const record = {
       cause: 'embedding-config-changed' as const,
       at: AT.toISOString(),
       sourcesFrom: 'old',
     };
+    const deps = { logger } as never;
+    let finish: (done: boolean) => void = () => undefined;
+    vi.mocked(runRestartFollowUp).mockImplementationOnce(
+      () =>
+        new Promise<boolean>((resolve) => {
+          finish = resolve;
+        }),
+    );
     writeFileSync(recordPath(), JSON.stringify(record));
-    const deps = { settled: () => Promise.resolve() } as never;
     completeRestart(stateDir, record, deps);
-    expect(existsSync(recordPath())).toBe(false);
     expect(runRestartFollowUp).toHaveBeenCalledExactlyOnceWith(record, deps);
+    expect(existsSync(recordPath())).toBe(true);
+    finish(true);
+    await vi.waitFor(() => {
+      expect(existsSync(recordPath())).toBe(false);
+    });
+
+    vi.mocked(runRestartFollowUp).mockResolvedValueOnce(false);
+    writeFileSync(recordPath(), JSON.stringify(record));
+    completeRestart(stateDir, record, deps);
+    await vi.waitFor(() => {
+      expect(logger.info).toHaveBeenCalledWith(
+        expect.stringContaining('the next start resumes it'),
+      );
+    });
+    expect(existsSync(recordPath())).toBe(true);
+
+    vi.mocked(runRestartFollowUp).mockRejectedValueOnce(new Error('boom'));
+    completeRestart(stateDir, record, deps);
+    await vi.waitFor(() => {
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.anything(),
+        'Deferred restart work failed; the next start resumes it',
+      );
+    });
+    expect(existsSync(recordPath())).toBe(true);
+  });
+
+  it('a record without deferred work is cleared at once, with no follow-up', () => {
+    const record = { cause: 'root-gone' as const, at: AT.toISOString() };
+    writeFileSync(recordPath(), JSON.stringify(record));
+    vi.mocked(runRestartFollowUp).mockClear();
+    completeRestart(stateDir, record, { logger } as never);
+    expect(existsSync(recordPath())).toBe(false);
+    expect(runRestartFollowUp).not.toHaveBeenCalled();
+  });
+
+  it('logs the deferred work of the record it resumes', () => {
+    writeFileSync(
+      recordPath(),
+      JSON.stringify({
+        cause: 'embedding-config-changed',
+        at: AT.toISOString(),
+        sourcesFrom: 'old',
+      }),
+    );
+    resumeAfterRestart(stateDir, logger as never, {
+      recordRestart: vi.fn(),
+    });
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ sourcesFrom: 'old' }),
+      'Started after an exit for a restart (D196)',
+    );
   });
 
   it('ignores and removes an unreadable record, including a scope a reload cannot defer', () => {

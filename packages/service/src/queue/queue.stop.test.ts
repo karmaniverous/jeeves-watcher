@@ -40,7 +40,9 @@ describe('EventQueue start/stop', () => {
     await vi.advanceTimersByTimeAsync(20); // queued, not started
     queue.enqueue(event('/debouncing'), fn);
 
+    expect(queue.isStopped()).toBe(false);
     await queue.stop();
+    expect(queue.isStopped()).toBe(true);
     queue.enqueue(event('/late'), fn);
     queue.start();
     await vi.advanceTimersByTimeAsync(50);

@@ -129,10 +129,8 @@ export class JeevesWatcher {
         completeRestart(this.stateDir, restart, {
           ...this.apiServerOptions(),
           getConfig: () => this.config,
-          settled: () =>
-            this.initialScanTracker
-              .whenComplete()
-              .then(() => this.queue!.drain()),
+          scanTracker: this.initialScanTracker,
+          fileQueue: this.queue!,
         });
       }
     } catch (error) {

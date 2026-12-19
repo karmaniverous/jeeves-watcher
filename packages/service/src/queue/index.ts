@@ -142,6 +142,11 @@ export class EventQueue {
     this.pump();
   }
 
+  /** Whether {@link stop} was called. */
+  public isStopped(): boolean {
+    return this.stopped;
+  }
+
   /**
    * Wait for the queue to become idle (no pending debounces, no queued items, no active work).
    *

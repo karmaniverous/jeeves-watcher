@@ -1,6 +1,6 @@
 /**
  * @module app/restartFollowUp.test
- * A restart's deferred work (0.24.0 Design 10): nothing runs before the start has settled; the deferred reindex runs, then the source documents of the collection left are re-retrieved into the new one (forced, through the notify queue), with logs for documents without a rule and for failures, which never stop the other item. Fake scroller and queue, mocked reindex.
+ * A restart's deferred work (0.24.0 Design 10): nothing runs before the start has settled, nor once the app is stopping (reported unfinished); the deferred reindex runs, then the source documents of the collection left are re-retrieved into the new one (forced, through the notify queue), with logs for documents without a rule and for failures, which never stop the other item. Fake scroller and queue, mocked reindex.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -58,6 +58,11 @@ function setup(points = POINTS) {
         settle = resolve;
       }),
   );
+  let stopped = false;
+  const fileQueue = {
+    drain: vi.fn(() => Promise.resolve()),
+    isStopped: vi.fn(() => stopped),
+  };
   const config = {
     vectorStore: { url: 'http://q:6333', collectionName: 'new' },
   };
@@ -66,7 +71,8 @@ function setup(points = POINTS) {
     processor: {},
     logger,
     sourceQueue: { processNow },
-    settled,
+    scanTracker: { whenComplete: settled },
+    fileQueue,
     openCollection,
   } as unknown as RestartFollowUpDeps;
   return {
@@ -75,8 +81,12 @@ function setup(points = POINTS) {
     openCollection,
     processNow,
     settled,
+    fileQueue,
     settle: () => {
       settle();
+    },
+    stop: () => {
+      stopped = true;
     },
   };
 }
@@ -90,8 +100,38 @@ describe('runRestartFollowUp', () => {
 
   it('does nothing, not even waiting, without deferred work', async () => {
     const { deps, settled } = setup();
-    await runRestartFollowUp({}, deps);
+    expect(await runRestartFollowUp({}, deps)).toBe(true);
     expect(settled).not.toHaveBeenCalled();
+  });
+
+  it('runs nothing when the app stopped before the start settled, reporting it unfinished', async () => {
+    const { deps, fileQueue, openCollection, settle, stop } = setup();
+    const run = runRestartFollowUp(
+      { reindex: 'rules', sourcesFrom: 'old' },
+      deps,
+    );
+    stop();
+    settle();
+    expect(await run).toBe(false);
+    expect(fileQueue.drain).toHaveBeenCalledOnce();
+    expect(executeReindex).not.toHaveBeenCalled();
+    expect(openCollection).not.toHaveBeenCalled();
+  });
+
+  it('carries no sources once the app stopped during the reindex', async () => {
+    const { deps, openCollection, settle, stop } = setup();
+    vi.mocked(executeReindex).mockImplementationOnce(() => {
+      stop();
+      return Promise.resolve(undefined as never);
+    });
+    const run = runRestartFollowUp(
+      { reindex: 'rules', sourcesFrom: 'old' },
+      deps,
+    );
+    settle();
+    expect(await run).toBe(false);
+    expect(executeReindex).toHaveBeenCalledOnce();
+    expect(openCollection).not.toHaveBeenCalled();
   });
 
   it('waits for the start to settle, then reindexes and carries the sources of the collection left', async () => {
@@ -104,7 +144,7 @@ describe('runRestartFollowUp', () => {
     expect(executeReindex).not.toHaveBeenCalled();
     expect(openCollection).not.toHaveBeenCalled();
     settle();
-    await run;
+    expect(await run).toBe(true);
     expect(executeReindex).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
       scope: 'rules',
     });
@@ -161,19 +201,26 @@ describe('runRestartFollowUp', () => {
     expect(processNow).not.toHaveBeenCalled();
   });
 
-  it('carries nothing without a notify queue, and nothing from an empty collection', async () => {
+  it('carries nothing without a notify queue, and nothing from an empty collection, saying so', async () => {
     const empty = setup([]);
     const run = runRestartFollowUp({ sourcesFrom: 'old' }, empty.deps);
     empty.settle();
-    await run;
-    expect(empty.logger.info).not.toHaveBeenCalled();
+    expect(await run).toBe(true);
+    expect(empty.logger.info).toHaveBeenCalledExactlyOnceWith(
+      { from: 'old' },
+      'No source documents to carry over',
+    );
 
-    const { deps, openCollection, settle } = setup();
+    const { deps, logger, openCollection, settle } = setup();
     const noQueue = { ...deps, sourceQueue: undefined };
     const run2 = runRestartFollowUp({ sourcesFrom: 'old' }, noQueue);
     settle();
     await run2;
     expect(openCollection).not.toHaveBeenCalled();
+    expect(logger.info).toHaveBeenCalledExactlyOnceWith(
+      { from: 'old' },
+      'No source queue: no source documents to carry over',
+    );
   });
 
   it('reads the collection left on the configured Qdrant by default', async () => {

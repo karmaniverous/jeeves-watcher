@@ -1,6 +1,6 @@
 /**
  * @module app/startup.restart.test
- * The app and D196: it builds its restarter from the factory over its state dir and hands it to the watcher; a start after an exit for a restart reads the record, reports its cause in `health.changeSource`, clears the record and runs the reindex the reload deferred once the initial scan is done and the queue has drained, which a refused start keeps. Stubbed factories; temp state dir.
+ * The app and D196: it builds its restarter from the factory over its state dir and hands it to the watcher; a start after an exit for a restart reads the record, reports its cause in `health.changeSource`, runs the reindex the reload deferred once the initial scan is done and the queue has drained, then clears the record, which a refused start keeps. Stubbed factories; temp state dir.
  */
 
 import { existsSync, writeFileSync } from 'node:fs';
@@ -120,9 +120,10 @@ describe('JeevesWatcher startup: exit for a restart (D196)', () => {
       lastRestartCause: 'watch-config-changed',
       lastRestartAt: '2026-11-05T16:00:00.000Z',
     });
-    expect(existsSync(record)).toBe(false);
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(executeReindex).not.toHaveBeenCalled();
+    // Kept until the deferred work has run.
+    expect(existsSync(record)).toBe(true);
     const [, , , , wiring] = createFileSystemWatcher.mock.calls[0] as [
       unknown,
       unknown,
@@ -137,6 +138,7 @@ describe('JeevesWatcher startup: exit for a restart (D196)', () => {
         expect.anything(),
         { scope: 'rules' },
       );
+      expect(existsSync(record)).toBe(false);
     });
   });
 

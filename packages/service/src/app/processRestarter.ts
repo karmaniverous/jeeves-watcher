@@ -1,6 +1,6 @@
 /**
  * @module app/processRestarter
- * The app's exit for a service-manager restart (D196): log the cause, leave a restart record in the state directory, stop gracefully (with a hard deadline), then exit with `RESTART_EXIT_CODE`; at the next start, read the record, report it in `health.changeSource` (the app runs its deferred work) and clear it once the start succeeded. I/O: the record file, a timer, `process.exit`.
+ * The app's exit for a service-manager restart (D196): log the cause, leave a restart record in the state directory, stop gracefully (with a hard deadline), then exit with `RESTART_EXIT_CODE`; at the next start, read the record, report it in `health.changeSource` (the app runs its deferred work) and clear it once its deferred work has run (at once when it has none). I/O: the record file, a timer, `process.exit`.
  */
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -209,7 +209,7 @@ export function readRestartRecord(
 }
 
 /**
- * Remove the record once the start it was read by succeeded, so a refused
+ * Remove the record once its deferred work has run, so a refused
  * start keeps it for the next one. A newer record (this process already
  * asked for another restart) is kept.
  *
@@ -249,7 +249,12 @@ export function resumeAfterRestart(
   if (restart) {
     health.recordRestart(restart);
     logger.info(
-      { cause: restart.cause, at: restart.at, reindex: restart.reindex },
+      {
+        cause: restart.cause,
+        at: restart.at,
+        reindex: restart.reindex,
+        sourcesFrom: restart.sourcesFrom,
+      },
       'Started after an exit for a restart (D196)',
     );
   }
@@ -257,20 +262,40 @@ export function resumeAfterRestart(
 }
 
 /**
- * After a start that read a restart record succeeded: clear the record and
- * run its deferred work (a config reindex, source documents carried from
- * the collection left) in the background, once the start has settled.
+ * After a start that read a restart record succeeded: run its deferred
+ * work (a config reindex, source documents carried from the collection
+ * left) in the background once the start has settled, and clear the
+ * record when that work has run to the end, so a crash, a stop or another
+ * restart before then leaves it for the next start. A record with no
+ * deferred work is cleared at once.
  *
  * @param stateDir - The state directory.
  * @param restart - The record the start read.
- * @param deps - Live config, processor, queues, logger, stores, and when
- *   the start has settled.
+ * @param deps - Live config, processor, queues, logger, stores and the
+ *   initial scan.
  */
 export function completeRestart(
   stateDir: string,
   restart: RestartRecord,
   deps: RestartFollowUpDeps,
 ): void {
-  clearRestartRecord(stateDir, restart);
-  void runRestartFollowUp(restart, deps);
+  if (restart.reindex === undefined && restart.sourcesFrom === undefined) {
+    clearRestartRecord(stateDir, restart);
+    return;
+  }
+  void runRestartFollowUp(restart, deps).then(
+    (done) => {
+      if (done) clearRestartRecord(stateDir, restart);
+      else
+        deps.logger.info(
+          'Stopped before the deferred restart work finished; the next start resumes it',
+        );
+    },
+    (error: unknown) => {
+      deps.logger.error(
+        { err: normalizeError(error) },
+        'Deferred restart work failed; the next start resumes it',
+      );
+    },
+  );
 }

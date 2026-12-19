@@ -1,12 +1,14 @@
 /**
  * @module app/restartFollowUp
- * The work a config reload hands to the restarted process (D196, 0.24.0 Design 10), run in the background once the start's initial scan is done and its file queue has drained: the deferred `configWatch.reindex`, then the source documents of the collection it left, re-retrieved into the new one. Qdrant and callback I/O; failures are logged.
+ * The work a config reload hands to the restarted process (D196, 0.24.0 Design 10), run in the background once the start's initial scan is done and its file queue has drained, never once the app is stopping: the deferred `configWatch.reindex`, then the source documents of the collection it left, re-retrieved into the new one. Reports whether it ran to the end, so the restart record is kept for the next start otherwise. Qdrant and callback I/O; failures are logged.
  */
 
 import type { ReindexDepsSource } from '../api/executeReindex';
+import type { InitialScanTracker } from '../api/InitialScanTracker';
 import { runSourceScope } from '../api/reindexSourceScopes';
 import { reindexConcurrency } from '../api/reindexWork';
 import { discoverIndexedSources } from '../api/sourceDiscovery';
+import type { EventQueue } from '../queue';
 import { normalizeError } from '../util/normalizeError';
 import { collectionScroller } from '../vectorStore/collectionScroller';
 import type { VectorStore } from '../vectorStore/types';
@@ -15,8 +17,10 @@ import { runConfigReindex } from './configReload';
 
 /** What the follow-up needs from the app. */
 export interface RestartFollowUpDeps extends ReindexDepsSource {
-  /** Resolves once the initial scan is done and the file queue has drained. */
-  settled: () => Promise<void>;
+  /** The initial scan the work waits for. */
+  scanTracker: Pick<InitialScanTracker, 'whenComplete'>;
+  /** The file queue the work waits to drain; stopped once the app stops. */
+  fileQueue: Pick<EventQueue, 'drain' | 'isStopped'>;
   /** Reads another collection on the configured Qdrant (tests). */
   openCollection?: (name: string) => Pick<VectorStore, 'scrollPage'>;
 }
@@ -35,7 +39,10 @@ async function carrySources(
   deps: RestartFollowUpDeps,
 ): Promise<void> {
   const { logger, sourceQueue } = deps;
-  if (!sourceQueue) return;
+  if (!sourceQueue) {
+    logger.info({ from }, 'No source queue: no source documents to carry over');
+    return;
+  }
   const config = deps.getConfig();
   const open =
     deps.openCollection ??
@@ -48,7 +55,10 @@ async function carrySources(
       'Source documents without a stored rule cannot be carried over; notify them again',
     );
   }
-  if (found.targets.length === 0) return;
+  if (found.targets.length === 0) {
+    logger.info({ from }, 'No source documents to carry over');
+    return;
+  }
   logger.info(
     { from, documents: found.targets.length },
     'Carrying source documents into the new collection',
@@ -68,19 +78,35 @@ async function carrySources(
 }
 
 /**
+ * Wait for the start to settle: the initial scan done and the file queue
+ * drained. A stop also drains the queue, so a stopped queue means no.
+ *
+ * @param deps - Scan tracker and file queue.
+ * @returns Whether the app is still running.
+ */
+async function startSettled(deps: RestartFollowUpDeps): Promise<boolean> {
+  await deps.scanTracker.whenComplete();
+  await deps.fileQueue.drain();
+  return !deps.fileQueue.isStopped();
+}
+
+/**
  * Run a restart's deferred work once the start has settled. Each item's
- * failure is logged; neither stops the other.
+ * failure is logged and does not stop the other; nothing more starts once
+ * the app is stopping.
  *
  * @param work - The record's deferred work.
  * @param deps - App dependencies.
+ * @returns True when the work ran to the end (failures included), false
+ *   when the app stopped first.
  */
 export async function runRestartFollowUp(
   work: DeferredRestartWork,
   deps: RestartFollowUpDeps,
-): Promise<void> {
+): Promise<boolean> {
   const { reindex, sourcesFrom } = work;
-  if (reindex === undefined && sourcesFrom === undefined) return;
-  await deps.settled();
+  if (reindex === undefined && sourcesFrom === undefined) return true;
+  if (!(await startSettled(deps))) return false;
   if (reindex !== undefined) {
     await runConfigReindex(deps, reindex).catch((error: unknown) => {
       deps.logger.error(
@@ -89,7 +115,7 @@ export async function runRestartFollowUp(
       );
     });
   }
-  if (sourcesFrom !== undefined) {
+  if (sourcesFrom !== undefined && !deps.fileQueue.isStopped()) {
     await carrySources(sourcesFrom, deps).catch((error: unknown) => {
       deps.logger.error(
         { err: normalizeError(error), from: sourcesFrom },
@@ -97,4 +123,5 @@ export async function runRestartFollowUp(
       );
     });
   }
+  return !deps.fileQueue.isStopped();
 }

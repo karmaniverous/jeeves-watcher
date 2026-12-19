@@ -722,7 +722,7 @@ Contents:
 - `issues.json`: open processing issues, as returned by `GET /issues`
 - `values.v8`: the values index behind `GET /search/facets` and the rule `values` in `GET /config`
 - `parcel-sentinel/`: an empty directory the parcel source subscribes briefly when it rebuilds its Linux subscriptions
-- `restart.json`: the cause of the last exit for a restart (on Windows under parcel, and from v0.24.0 for an embedding change), with the work deferred to the next start (a `configWatch.reindex`, the collection whose source documents to carry over), read and removed by the next start
+- `restart.json`: the cause of the last exit for a restart (on Windows under parcel, and from v0.24.0 for an embedding change), with the work deferred to the next start (a `configWatch.reindex`, the collection whose source documents to carry over), read by the next start and removed once that work has run, so a crash or stop before then leaves it for the start after
 
 The enrichment store is the only file that cannot be regenerated: back it up (see [Deployment](./deployment.md)). With VCS enabled, `stateDir` must not be equal to, inside, or a parent of any watch root; startup fails otherwise. Keep it out of the watched paths in any case (or add it to `watch.ignored`) so its files are not indexed.
 
