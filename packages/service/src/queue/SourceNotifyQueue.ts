@@ -71,7 +71,7 @@ const UNEXPECTED_OPERATION = 'Source notify run failed unexpectedly';
  * a reindex of one reference never run in parallel and the latest state wins.
  */
 export class SourceNotifyQueue implements PausableQueue {
-  private readonly concurrency: number;
+  private concurrency: number;
   private started = false;
   private paused = false;
   private stopped = false;
@@ -96,6 +96,18 @@ export class SourceNotifyQueue implements PausableQueue {
   ) {
     this.concurrency =
       sourceNotifyQueueOptionsSchema.parse(options).concurrency;
+  }
+
+  /**
+   * Change how many runs are in flight at once (`embedding.concurrency`,
+   * live on reload): a higher value starts more at once, a lower one lets
+   * in-flight runs finish and starts no more until under it.
+   *
+   * @param concurrency - Runs in flight at once (at least 1).
+   */
+  setConcurrency(concurrency: number): void {
+    this.concurrency = Math.max(1, Math.floor(concurrency));
+    this.pump();
   }
 
   /**

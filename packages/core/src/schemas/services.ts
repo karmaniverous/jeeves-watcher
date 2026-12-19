@@ -89,13 +89,24 @@ export const embeddingConfigSchema = z.object({
     .number()
     .optional()
     .describe(
-      `Maximum embeddings (items: texts embedded, not HTTP requests) per minute, shared by every caller; no 60 s span holds more, and a larger batch is split. Set a little under the provider's per-minute embedding quota. 0 disables the limit. Default: ${String(EMBEDDING_DEFAULTS.rateLimitPerMinute)}.`,
+      `Maximum embeddings (items: texts embedded, not HTTP requests) per minute, shared by every caller; no 60 s span holds more, and a larger batch is split. Set a little under the provider's per-minute embedding quota. 0 disables the limit. Changes apply on reload without a restart. Default: ${String(EMBEDDING_DEFAULTS.rateLimitPerMinute)}.`,
+    ),
+  /** Maximum input tokens embedded per minute (estimated, then calibrated). */
+  tokensPerMinute: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe(
+      "Maximum input tokens embedded per minute, shared by every caller; no 60 s span holds more, and a larger batch is split. A request's tokens are estimated at 4 characters a token, then replaced by the count the provider reports (Bedrock). Set a little under this instance's share of the provider's tokens-per-minute quota. Changes apply on reload without a restart. Default: unset (no token limit).",
     ),
   /** Maximum concurrent embedding requests. */
   concurrency: z
     .number()
     .optional()
-    .describe('Maximum concurrent embedding requests.'),
+    .describe(
+      'Maximum concurrent embedding requests (files and source documents in flight at once). Changes apply on reload without a restart.',
+    ),
   /** URL POSTed when embedding health changes state (unsigned body). */
   alertUrl: z
     .url()

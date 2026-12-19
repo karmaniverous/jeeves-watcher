@@ -207,7 +207,7 @@ When the config file changes:
 3. The filesystem watcher is rebuilt if the `watch` settings changed
 4. A reindex is triggered with the configured scope
 
-Before step 2, a reload that changed the `embedding` or `vectorStore` section (v0.24.0+; `embedding.alertUrl` excepted, it is read at each transition) is checked, and then either restarts the service or is refused; see [Changing the embedding at runtime](#changing-the-embedding-at-runtime). `vcs.commitMessage` changes need nothing: they apply at the next commit.
+Before step 2, a reload that changed the `embedding` or `vectorStore` section (v0.24.0+; the embedding's live keys `alertUrl`, `rateLimitPerMinute`, `tokensPerMinute` and `concurrency` excepted, which apply in place) is checked, and then either restarts the service or is refused; see [Changing the embedding at runtime](#changing-the-embedding-at-runtime). `vcs.commitMessage` changes need nothing: they apply at the next commit.
 
 A reload that fails (invalid config, unreadable rule file) is logged as `Failed to reload config` and the previous config stays in effect. `POST /config/apply` triggers the same `configWatch.reindex` scope after it writes the file.
 
@@ -244,8 +244,9 @@ The config-triggered reindex covers files only; source documents are re-processe
 | `chunkSize` | `number` | `1000` | Maximum characters per chunk for text splitting. |
 | `chunkOverlap` | `number` | `200` | Overlap between consecutive chunks (helps preserve context at boundaries). |
 | `dimensions` | `number` | `3072` (`1536` for Bedrock) | Vector dimensions: the size of a new collection, and the vector size requested from the provider (Gemini `outputDimensionality`, Cohere `output_dimension`). Must match an existing collection, or the service refuses to start. |
-| `rateLimitPerMinute` | `number` | `4000` | Max embeddings (**items**: texts embedded) per minute, shared by every caller. `0` disables the rate limit. See [Rate Limiting](#embedding-rate-limiting). |
-| `concurrency` | `number` | `5` | Max documents processed concurrently by the file event queue, and by the source-document notify queue. |
+| `rateLimitPerMinute` | `number` | `4000` | Max embeddings (**items**: texts embedded) per minute, shared by every caller. `0` disables the rate limit. A reload applies it without a restart. See [Rate Limiting](#embedding-rate-limiting). |
+| `tokensPerMinute` | `integer` (≥ 1) | `undefined` | v0.24.0+. Max input **tokens** embedded per minute, shared by every caller: estimated at 4 characters a token, then replaced by the count the provider reports (Bedrock). Unset: no token limit. The Bedrock governor; a reload applies it without a restart. See [Rate Limiting](#embedding-rate-limiting). |
+| `concurrency` | `number` | `5` | Max documents processed concurrently by the file event queue, and by the source-document notify queue. A reload applies it without a restart (v0.24.0+). |
 | `alertUrl` | `string` | `undefined` | URL that receives a POST when embedding health turns failing or recovers. Read at each transition (a reload applies). See [Embedding Health](#embedding-health). |
 
 ### Embedding Rate Limiting
@@ -264,10 +265,20 @@ One limiter wraps the embedding provider. It is created once at startup and shar
 - `0` disables the rate limit. When the key is omitted, the default of `4000` applies (a search reserve of 60, so indexing uses at most 3,940 a minute).
 - `embedding.concurrency` is unchanged in meaning: it caps how many queued documents are processed at once.
 
-On HTTP `429` the limiter pauses **every** caller, then retries. The pause is the provider's requested delay (the `Retry-After` header, or Google's `retryDelay` in the response body) or the backoff (1 second, doubling per attempt, capped at max(root `maxBackoffMs`, 65 seconds)), whichever is longer. Gemini answers a spent per-minute quota with `retryDelay: "0s"`; the backoff keeps those retries from all landing in the same quota minute.
+**Token budget (v0.24.0+).** With `tokensPerMinute` set, the limiter keeps a second sliding window, of input tokens. A request waits until it fits both windows and takes from both, and a batch is split so each request fits both.
+
+- Before the call, a request's tokens are estimated from its texts' characters at 4 characters a token (conservative), rounded up, at least 1 a text.
+- When the provider reports the request's actual input tokens, the estimate is replaced by that count, so an over-estimate frees budget at once. The Bedrock provider reads it from the `X-Amzn-Bedrock-Input-Token-Count` response header; Gemini reports none, so its estimate stands.
+- Indexing leaves a token reserve free for search too: 10% of `tokensPerMinute`, at most 10,000 tokens.
+- A single text over the token capacity is sent alone, once the window is empty.
+
+**Live limits (v0.24.0+).** A config reload that changes `rateLimitPerMinute`, `tokensPerMinute` or `concurrency` applies them without a restart. Each window takes its new limit and keeps the requests of the last 60 seconds, so lowering a limit holds new requests until usage falls under it, and raising one frees budget at once; a limit set or unset adds or drops its window. A new `concurrency` reaches both queues: a higher value starts more at once, a lower one lets work in flight finish. Each change is logged as `Embedding limits updated` with the old and new values (`concurrency` under its own key).
+
+On HTTP `429` the limiter pauses callers, then retries. The pause is the provider's requested delay (the `Retry-After` header, or Google's `retryDelay` in the response body) or the backoff (1 second, doubling per attempt, capped at max(root `maxBackoffMs`, 65 seconds)), whichever is longer. Gemini answers a spent per-minute quota with `retryDelay: "0s"`; the backoff keeps those retries from all landing in the same quota minute.
 
 - A requested delay of up to **max(`maxBackoffMs`, 65 seconds)** is waited **in full** (never shortened, so the retry is not throttled again). With the default `maxBackoffMs` (60 seconds) that ceiling is 65 seconds, enough for any per-minute quota.
-- A requested delay **longer** than that ceiling (a daily quota, say) fails the request at once, and every other caller fails fast until the pause has fully passed.
+- A requested delay **longer** than that ceiling (a daily quota, say) fails the request at once, and every other caller, search included, fails fast until the pause has fully passed.
+- **Who is paused (v0.24.0+).** A `429` on indexing (watch, notify, reindex) pauses indexing. Search is not shut out: during that pause one search at a time makes its attempt (with its own rate budget); a second search waits for that attempt or for the pause, whichever ends first, within its 10 seconds. A `429` on a search pauses every caller, searches included. The pause log line says which (`setBy`: `background` or `interactive`). Before 0.24.0 every `429` paused every caller.
 - **Indexing** (watch, notify, reindex): up to 7 attempts per request (63 seconds of backoff between them, past one quota minute), then the document gets an `embedding_error` issue.
 - **Search**: up to 3 attempts and at most 10 seconds of waiting (or at once on a delay over the ceiling), then `POST /search` answers `503` (with a `Retry-After` header when the back-off is known) instead of `500`; the provider's error is logged:
 
@@ -313,7 +324,7 @@ Each transition is logged (an error when failing, info on recovery) and, when `e
 
 `event` is `embedding_failed` or `embedding_recovered` (whose `failingSince` is when the outage began). Error codes are `rate_limited`, `timeout`, `http_<status>`, `network` or `error`; provider error text goes to the log only. The body is unsigned and sent without credentials, so point `alertUrl` at a private endpoint. Delivery makes up to 3 attempts (1 s, then 2 s apart) with a 10 s timeout each; a failed delivery is logged and never affects embedding.
 
-A provider back-off (a requested delay over the pause ceiling, max(`maxBackoffMs`, 65 s)) is stored for at most 5 minutes, then expires: the first call after it probes the provider. A success never shortens a pause, so a 429 always pauses every caller. `health.embedding.backoffUntil` shows when.
+A provider back-off (a requested delay over the pause ceiling, max(`maxBackoffMs`, 65 s)) is stored for at most 5 minutes, then expires: the first call after it probes the provider. A success never shortens a pause. `health.embedding.backoffUntil` shows when.
 
 ### Supported Providers
 
@@ -347,7 +358,8 @@ The provider calls the Gemini `batchEmbedContents` REST endpoint and requests ve
     "model": "us.cohere.embed-v4:0",
     "inferenceProfileArn": "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abc123",
     "dimensions": 1536,
-    "rateLimitPerMinute": 1800
+    "rateLimitPerMinute": 1800,
+    "tokensPerMinute": 250000
   }
 }
 ```
@@ -359,7 +371,7 @@ The provider calls Bedrock `InvokeModel` through the AWS SDK. Credentials come f
 - **Size.** Every request asks for `dimensions` values (`output_dimension`; Cohere Embed v4 offers 256, 512, 1024 and 1536). Over-long texts are cut on the right rather than failing (`truncate: RIGHT`).
 - **Check at startup.** The provider embeds one probe text. A size the model does not return, a missing region, or an access or validation error (`403`, `400`, including a model the account has not subscribed to) stops the service, naming the model. A transient failure (throttling, a `5xx`, a network error or timeout) only logs a warning.
 - **Errors.** Throttling (`ThrottlingException`, `ServiceQuotaExceededException`) goes to the shared limiter as a `429` (Bedrock sends no `Retry-After`, so the limiter's backoff applies). Server errors, timeouts, network errors and an expired request signature (a request that waited too long after signing) are retried (5 attempts, each taking its items from the limiter). Access, validation, missing-model and model errors are not retried: the document gets an `embedding_error` issue, and `health.embedding` reports `http_<status>`. The SDK makes no retries of its own; each request times out after 60 seconds. Requests go over HTTP/1.1 on a pool of keep-alive connections (at most 50), not over the SDK's default single HTTP/2 connection, on which a busy process's requests queued.
-- **Rate limit.** The default `rateLimitPerMinute` (4000) was sized for Gemini. Bedrock quotas are per account and region and shared by every instance there; size it from the account's quota ([Sizing for Bedrock](./deployment.md#sizing-ratelimitperminute-for-bedrock)).
+- **Rate limit.** Bedrock meters input tokens per minute, per account and region, shared by every instance there. Set `tokensPerMinute` a little under this instance's share of the account's quota and `rateLimitPerMinute` to this instance's share of about 1,800 (900 each for two instances): a file of one chunk is one request, so the item limit is what keeps requests under Bedrock's request quota (2,000 a minute on a default account); the provider reports each request's actual tokens, which replace the estimate ([Sizing for Bedrock](./deployment.md#sizing-the-limits-for-bedrock)).
 
 #### Mock (Testing)
 
@@ -424,16 +436,16 @@ To change the embedding model or size, set a new `vectorStore.collectionName` wi
 
 **v0.24.0+**
 
-The embedding provider, the rate limiter and the collection are built at start, so a reload that changes the `embedding` section (any key but `alertUrl`) or the `vectorStore` section goes through a restart. Before restarting, the running service checks the new settings:
+The embedding provider and the collection are built at start, so a reload that changes the `embedding` section or the `vectorStore` section goes through a restart, except for the embedding's live keys: `alertUrl` (read at each transition), `rateLimitPerMinute`, `tokensPerMinute` and `concurrency` (applied in place; see [Live limits](#embedding-rate-limiting)). A reload that changes only those never restarts. Before restarting, the running service checks the new settings:
 
 1. The start checks of the new `embedding`: the provider must be known and its keys valid; for `bedrock`, the region rules and the probe embedding (a transient probe failure only warns, as at start).
 2. The collection the new config names (the current one, or another when `collectionName` or `url` changed) is read from Qdrant.
 
 | Result | What happens |
 | --- | --- |
-| A start check fails, the collection holds another size or records another provider or model, or Qdrant cannot be read | **Refused.** An error is logged naming what differs and the fix; the service keeps running on its current `embedding` and `vectorStore`, and the rest of the reload (rules, watch paths, commit messages) applies. The next start would refuse the same config. |
+| A start check fails, the collection holds another size or records another provider or model, or Qdrant cannot be read | **Refused.** An error is logged naming what differs and the fix; the service keeps running on its current `embedding` and `vectorStore`, and the rest of the reload (rules, watch paths, commit messages, the embedding's live keys) applies. The next start would refuse the same config. |
 | The collection does not exist | **Restart** (cause `embedding-config-changed`), then the new process creates the collection and its initial scan indexes every watched file into it. Once the scan is done and the file queue has drained, it carries the source documents of the old collection over: each is retrieved again through its source's callback and embedded into the new collection. A new collection on another Qdrant `url` gets no source documents (one warning); notify them again. Search is partial until all this finishes; `GET /status` `health.collection.pointCount` shows progress. |
-| The same collection is kept (a new `inferenceProfileArn`, `region`, `rateLimitPerMinute`, `concurrency`, chunking or `payloadIndexes`) | **Restart**, no reindex. |
+| The same collection is kept (a new `inferenceProfileArn`, `region`, `batchSize`, chunking or `payloadIndexes`) | **Restart**, no reindex. |
 | Another existing collection that matches (going back to the old one) | **Restart**; the start's scan re-indexes files changed meanwhile, then, once the file queue has drained, the `configWatch.reindex` scope runs, as for any config change. |
 
 The restart is the process exiting with code 75 for the service manager to start it again (NSSM, systemd's `Restart=on-failure`; see the [deployment guide](./deployment.md)); `GET /status` reports `health.changeSource.lastRestartCause: "embedding-config-changed"`. A watcher run in the foreground exits, and the log says to start it again. The old process writes nothing with the new settings: nothing reaches a collection with the wrong model.

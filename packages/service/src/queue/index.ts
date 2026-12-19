@@ -46,7 +46,7 @@ export interface EventQueueOptions {
  */
 export class EventQueue {
   private readonly debounceMs: number;
-  private readonly concurrency: number;
+  private concurrency: number;
 
   private started = false;
   private paused = false;
@@ -149,6 +149,18 @@ export class EventQueue {
    */
   public beginShutdown(): void {
     this.shuttingDown = true;
+  }
+
+  /**
+   * Change how many events run at once (`embedding.concurrency`, live on
+   * reload): a higher value starts more at once, a lower one lets in-flight
+   * work finish and starts no more until under it.
+   *
+   * @param concurrency - Events in flight at once (at least 1).
+   */
+  public setConcurrency(concurrency: number): void {
+    this.concurrency = Math.max(1, Math.floor(concurrency));
+    this.pump();
   }
 
   /** Whether the app's shutdown has begun or {@link stop} was called. */

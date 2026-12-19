@@ -15,6 +15,7 @@ import {
   resolveBedrockRegion,
 } from '../bedrock/client';
 import { BedrockCallError, classifyBedrockError } from '../bedrock/errors';
+import { watchInputTokens } from '../bedrock/inputTokenCount';
 import {
   BEDROCK_EMBEDDING_DEFAULTS,
   EMBEDDING_DEFAULTS,
@@ -49,7 +50,8 @@ interface BedrockRequestContext {
 }
 
 /**
- * Send one `InvokeModel` request and return its vectors. A rate limit is an
+ * Send one `InvokeModel` request and return its vectors, reporting the
+ * response's input-token count to `onInputTokens`. A rate limit is an
  * `EmbeddingRateLimitError` (no `Retry-After`: the limiter's back-off
  * applies); every other failure is a `BedrockCallError`.
  */
@@ -57,19 +59,20 @@ async function invoke(
   context: BedrockRequestContext,
   texts: string[],
   inputType: EmbedInputType,
+  onInputTokens?: (tokens: number) => void,
 ): Promise<number[][]> {
+  const command = new InvokeModelCommand({
+    modelId: context.modelId,
+    contentType: 'application/json',
+    accept: 'application/json',
+    body: JSON.stringify(
+      context.format.request(texts, inputType, context.dimensions),
+    ),
+  });
+  if (onInputTokens) watchInputTokens(command, onInputTokens);
   let output;
   try {
-    output = await context.client.send(
-      new InvokeModelCommand({
-        modelId: context.modelId,
-        contentType: 'application/json',
-        accept: 'application/json',
-        body: JSON.stringify(
-          context.format.request(texts, inputType, context.dimensions),
-        ),
-      }),
-    );
+    output = await context.client.send(command);
   } catch (error) {
     const failure = classifyBedrockError(error);
     if (failure.kind === 'rate_limited') {
@@ -180,7 +183,7 @@ export function createBedrockProvider(
     retry(
       async (attempt) => {
         if (attempt > 1) await options.beforeRetry?.();
-        return invoke(context, texts, inputType);
+        return invoke(context, texts, inputType, options.onInputTokens);
       },
       {
         ...NETWORK_RETRY_POLICY,

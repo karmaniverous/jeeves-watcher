@@ -48,6 +48,13 @@ export interface EmbedOptions {
    */
   beforeRetry?: () => Promise<void>;
   /**
+   * Called by a provider that learns a request's actual input tokens
+   * (Bedrock's `X-Amzn-Bedrock-Input-Token-Count`), once per request it
+   * sends, so the rate-limited wrapper can replace its estimate. Supplied
+   * by the wrapper; providers that report nothing ignore it.
+   */
+  onInputTokens?: (tokens: number) => void;
+  /**
    * What the texts are: documents being indexed, or a search query. Models
    * that embed the two differently (Cohere Embed v4 on Bedrock) need it;
    * others ignore it. Default: `document`.

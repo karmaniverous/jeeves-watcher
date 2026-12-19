@@ -64,9 +64,8 @@ export class JeevesWatcher {
   private stores: StateStores | undefined;
   private helperIntrospection: AllHelpersIntrospection | undefined;
   private readonly virtualRuleStore = new VirtualRuleStore();
-  private vectorStore: ApiServerOptions['vectorStore'] | undefined;
-  private embeddingProvider: ApiServerOptions['embeddingProvider'] | undefined;
-  private embeddingHealth: ApiServerOptions['embeddingHealth'];
+  /** The embedding provider (health-wrapped), its limiter and the vector store. */
+  private infra: Awaited<ReturnType<typeof initInfrastructure>> | undefined;
   private gitignoreFilter: GitignoreFilter | undefined;
   private vcsCoordinator: VcsCoordinator | undefined;
   private readonly initialScanTracker = new InitialScanTracker();
@@ -116,14 +115,12 @@ export class JeevesWatcher {
       this.changeSourceHealth,
     );
     try {
-      ({
-        embeddingProvider: this.embeddingProvider,
-        embeddingHealth: this.embeddingHealth,
-        vectorStore: this.vectorStore,
-      } = await initInfrastructure(this.config, this.factories, this.logger, {
-        getConfig: () => this.config,
-        version: this.version,
-      }));
+      this.infra = await initInfrastructure(
+        this.config,
+        this.factories,
+        this.logger,
+        { getConfig: () => this.config, version: this.version },
+      );
       await this.initPipeline();
       await this.startServicesAndWatcher();
       if (restart) {
@@ -155,10 +152,10 @@ export class JeevesWatcher {
       configPath: this.configPath,
       factories: this.factories,
       logger: this.logger!,
-      embeddingProvider: this.embeddingProvider!,
-      vectorStore: this.vectorStore!,
+      embeddingProvider: this.infra!.embeddingProvider,
+      vectorStore: this.infra!.vectorStore,
       getConfig: () => this.config,
-      facetStore: this.vectorStore?.facets,
+      facetStore: this.infra?.vectorStore.facets,
     }));
   }
 
@@ -242,9 +239,9 @@ export class JeevesWatcher {
     return {
       descriptor: this.descriptor,
       processor: this.processor!,
-      vectorStore: this.vectorStore!,
-      embeddingProvider: this.embeddingProvider!,
-      embeddingHealth: this.embeddingHealth,
+      vectorStore: this.infra!.vectorStore,
+      embeddingProvider: this.infra!.embeddingProvider,
+      embeddingHealth: this.infra?.embeddingHealth,
       queue: combinePausableQueues(this.queue, this.sourceQueue),
       sourceQueue: this.sourceQueue,
       config: this.config,
@@ -283,9 +280,13 @@ export class JeevesWatcher {
       runtimeOptions: this.runtimeOptions,
       valuesManager: this.stores?.valuesManager,
       issuesManager: this.stores?.issuesManager,
-      facetStore: this.vectorStore?.facets,
+      facetStore: this.infra?.vectorStore.facets,
       virtualRuleStore: this.virtualRuleStore,
       wiring: this.watcherWiring(),
+      embeddingLimits: {
+        limiter: this.infra?.embeddingLimiter,
+        queues: [this.queue, this.sourceQueue],
+      },
       onConfigLoaded: (config) => {
         this.config = config;
       },

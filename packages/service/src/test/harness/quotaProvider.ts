@@ -3,8 +3,8 @@
  * Fake embedding provider metering a per-minute quota per item, like Gemini: a request whose texts would push the last 60 s past the quota is answered 429 (EmbeddingRateLimitError) with a chosen or exact retry delay. Can be armed to fail one request transiently and retry internally through `beforeRetry`. Records every request. No I/O.
  */
 
-import { RATE_WINDOW_MS } from '../../embedding/itemRateWindow';
 import { EmbeddingRateLimitError } from '../../embedding/rateLimitError';
+import { RATE_WINDOW_MS } from '../../embedding/rateWindow';
 import type { EmbeddingProvider } from '../../embedding/types';
 import { sleep } from '../../util/sleep';
 

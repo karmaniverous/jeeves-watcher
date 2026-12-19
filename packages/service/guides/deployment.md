@@ -32,7 +32,7 @@ node --version  # Should be v24.22.2 or higher
 
 **Windows:** the service manager must restart the service when it exits (see [Windows (NSSM)](#windows-nssm)): parcel cannot unsubscribe on Windows, so a watcher rebuild or a subscription recovery is a restart.
 
-**Every platform (v0.24.0+):** a config reload that changes `embedding` or `vectorStore` also exits with code 75 for the service manager to restart it ([Changing the embedding at runtime](./configuration.md#changing-the-embedding-at-runtime)), so run the service under one (`jeeves-watcher service install`: NSSM on Windows, a systemd unit with `Restart=on-failure` on Linux).
+**Every platform (v0.24.0+):** a config reload that changes `embedding` (but its live keys: `alertUrl`, `rateLimitPerMinute`, `tokensPerMinute`, `concurrency`) or `vectorStore` also exits with code 75 for the service manager to restart it ([Changing the embedding at runtime](./configuration.md#changing-the-embedding-at-runtime)), so run the service under one (`jeeves-watcher service install`: NSSM on Windows, a systemd unit with `Restart=on-failure` on Linux).
 
 ### Linux inotify limits
 
@@ -446,7 +446,7 @@ With `embedding.provider: "bedrock"`, define `AWS_REGION` (unless `embedding.reg
 - Third-party models (Cohere Embed v4, Anthropic and OpenAI models) are AWS Marketplace products. The first call of each model in an account subscribes the account, and that call needs `aws-marketplace:ViewSubscriptions` and `aws-marketplace:Subscribe`; without them it fails with `AccessDeniedException` (403, "not authorized to perform the required AWS Marketplace actions"). This happens once per account and model, so prepare the account with an administrator's credentials (one call is enough) rather than granting these actions to the watcher.
 - A 403 at startup stops the service, naming the model (the [startup check](./configuration.md#amazon-bedrock)); a 403 later is not retried and shows as `http_403` in `health.embedding`.
 
-### Sizing rateLimitPerMinute for Bedrock
+### Sizing the limits for Bedrock
 
 Bedrock meters an embedding model per account and region, in tokens and requests a minute, and every instance on the account shares the quota. For Cohere Embed v4 in us-east-1 (measured 2026-12):
 
@@ -457,9 +457,9 @@ Bedrock meters an embedding model per account and region, in tokens and requests
 | Requests a minute, cross-region or global | 2,000 |
 | Tokens a day | 432,000,000 through a cross-region profile |
 
-At the default chunk size (1,000 characters, about 160 tokens), one account embeds about 1,900 chunks a minute through a `us.` profile (about 950 by the plain model id). So `rateLimitPerMinute` (an item limit) of about **1,800** keeps one instance under the quota with room for search; divide it among the instances that share an account. A full index of 200,000 chunks takes about 1¾ hours at that rate. Check the account's current values under Service Quotas (Amazon Bedrock) and raise the token quota there if needed.
+The token quota binds, so govern by tokens (v0.24.0+): set `embedding.tokensPerMinute` a little under this instance's share of the account's tokens-a-minute quota, for example **250,000** of 300,000 for one instance, or 120,000 each for two. Set `rateLimitPerMinute` to about **1,800** for the account, split across its instances like the token quota (for example 900 each for two): `batchSize` groups only the chunks of one file, so a file of one chunk is one request, and the item limit is what keeps requests under the 2,000-a-minute request quota. At normal chunk sizes it does not bind before the token limit does. The limiter estimates a request at 4 characters a token, then replaces the estimate by the count Bedrock reports in each response, so a corpus whose chunks run longer or shorter than the estimate is metered as it really is. At 250,000 tokens and the default chunk size (1,000 characters, about 160 tokens) one instance embeds about 1,500 chunks a minute; a full index of 200,000 chunks takes a little over 2 hours. Check the account's current values under Service Quotas (Amazon Bedrock) and raise the token quota there if needed; then raise `tokensPerMinute`, which a reload applies without a restart.
 
-`embedding.concurrency` of 4 to 8 is enough to reach that rate; more only lines documents up behind the limiter. A reindex does not go through the file queue: its own `reindex.concurrency` (default 50) sets how many files it works on at once, and `rateLimitPerMinute` still bounds its provider calls.
+`embedding.concurrency` of 4 to 8 is enough to reach that rate; more only lines documents up behind the limiter. A reindex does not go through the file queue: its own `reindex.concurrency` (default 50) sets how many files it works on at once, and the limiter still bounds its provider calls.
 
 ---
 
@@ -769,7 +769,7 @@ Operational notes for a watcher that indexes [source documents](./source-documen
 - **Secrets.** Provide `api.apiKey` and source callback credentials through environment variables (`${VAR}`). If a referenced variable is unset, the service refuses to start and names the config path.
 - **Callback availability.** Every notification triggers a callback, so the source endpoint must be reachable from the watcher host and fast. Outages do not lose data (points stay untouched and an issue is recorded); watch `GET /issues` for `source_unavailable` and re-run `POST /reindex {"scope": "issues"}` after recovery.
 - **Shutdown.** Pending notifications are held in memory. On shutdown the config watcher stops and the API server closes (no new notifications); then the file event queue and after it the notify queue are each drained and stopped, every step bounded by `shutdownTimeoutMs`. Anything left is dropped, and the enrichment store is closed only if no run is still in flight. Re-notify or reindex (`issues` scope retries failed references, even ones never indexed) if that matters.
-- **Embedding rate limits.** Set `embedding.rateLimitPerMinute` a little under the provider's per-minute embedding quota (items, not requests). A provider pause (`Retry-After` / `retryDelay`) longer than max(root `maxBackoffMs`, 65 s) fails embedding requests fast (indexing records `embedding_error`, search answers `503`) instead of retrying early; raise `maxBackoffMs` if your provider asks for long pauses and you prefer to wait.
+- **Embedding rate limits.** Set `embedding.rateLimitPerMinute` a little under the provider's per-minute embedding quota (items, not requests), and for a provider that meters tokens (Bedrock) `embedding.tokensPerMinute` under its token quota; a reload applies both without a restart. A provider pause (`Retry-After` / `retryDelay`) longer than max(root `maxBackoffMs`, 65 s) fails embedding requests fast (indexing records `embedding_error`, search answers `503`) instead of retrying early; raise `maxBackoffMs` if your provider asks for long pauses and you prefer to wait.
 - **Callback size.** Callback responses over 10 MiB fail with `source_unavailable`; keep records small or split them into several references.
 - **Tenant filters.** If many users share one collection, index the tenant field with `isTenant: true` and add it to every search filter; the watcher does not enforce tenancy.
 
