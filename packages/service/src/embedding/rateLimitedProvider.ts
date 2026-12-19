@@ -46,7 +46,7 @@ import {
 } from './rateLimitError';
 import type { EmbeddingProvider, EmbedOptions } from './types';
 
-export { MAX_STORED_BACKOFF_MS } from './pauseState';
+export { embeddingPauseCeilingMs, MAX_STORED_BACKOFF_MS } from './pauseState';
 
 /**
  * Default provider attempts per call when the caller sets no budget: the
@@ -57,21 +57,6 @@ const DEFAULT_ATTEMPTS = 7;
 
 /** Base pause after a 429 (doubles per attempt). */
 const DEFAULT_BASE_BACKOFF_MS = 1000;
-
-/** Shortest 429 pause ceiling: a per-minute quota's delay is always waited for. */
-const MIN_PAUSE_CEILING_MS = 65_000;
-
-/**
- * The longest 429 pause the service waits for: the root `maxBackoffMs`,
- * but never under {@link MIN_PAUSE_CEILING_MS}. Longer delays (a daily
- * quota) fail fast.
- *
- * @param maxBackoffMs - The configured root `maxBackoffMs`.
- * @returns The ceiling in ms.
- */
-export function embeddingPauseCeilingMs(maxBackoffMs: number): number {
-  return Math.max(maxBackoffMs, MIN_PAUSE_CEILING_MS);
-}
 
 /** Options for {@link RateLimitedEmbeddingProvider}. */
 export interface RateLimitedEmbeddingProviderOptions extends LimiterLimits {
@@ -239,7 +224,12 @@ export class RateLimitedEmbeddingProvider implements EmbeddingProvider {
               reported = (reported ?? 0) + tokens;
             },
           });
-          if (reported !== undefined) this.windows.calibrate(grants, reported);
+          // An over-estimate frees budget now: wake waiting callers to see it.
+          if (
+            reported !== undefined &&
+            this.windows.calibrate(grants, reported)
+          )
+            this.pause.wake();
           return vectors;
         } catch (error) {
           if (!(error instanceof EmbeddingRateLimitError)) throw error;
@@ -275,13 +265,17 @@ export class RateLimitedEmbeddingProvider implements EmbeddingProvider {
     const interactive = hold !== undefined;
     for (;;) {
       const now = Date.now();
-      const waitMs = Math.max(
-        this.pause.waitMs(now, hold, cause),
-        this.windows.waitMs(units, now, interactive),
-      );
+      const pause = this.pause.waitMs(now, hold, cause);
+      const windowMs = this.windows.waitMs(units, now, interactive);
+      const waitMs = Math.max(pause.ms, windowMs);
       if (waitMs === 0) return this.windows.take(units, now);
 
       if (deadlineMs !== undefined && now + waitMs > deadlineMs) {
+        // The slot can free before the pause ends: wait for it until the deadline.
+        if (pause.forSlot && now < deadlineMs && now + windowMs <= deadlineMs) {
+          await this.pause.sleep(deadlineMs - now);
+          continue;
+        }
         throw new EmbeddingUnavailableError(
           `Embedding rate limit wait of ${String(waitMs)} ms exceeds the request budget`,
           { cause, retryAfterMs: waitMs },

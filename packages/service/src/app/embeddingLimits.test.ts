@@ -79,8 +79,8 @@ describe('applyEmbeddingLimits', () => {
       expect(queue.setConcurrency).toHaveBeenCalledExactlyOnceWith(8);
     }
     expect(t.info).toHaveBeenCalledExactlyOnceWith(
-      { old: 2, new: 8 },
-      'Embedding concurrency updated',
+      { concurrency: { old: 2, new: 8 } },
+      'Embedding limits updated',
     );
   });
 
@@ -103,8 +103,8 @@ describe('applyEmbeddingLimits', () => {
       EMBEDDING_DEFAULTS.concurrency,
     );
     expect(t.info).toHaveBeenCalledWith(
-      { old: 2, new: EMBEDDING_DEFAULTS.concurrency },
-      'Embedding concurrency updated',
+      { concurrency: { old: 2, new: EMBEDDING_DEFAULTS.concurrency } },
+      'Embedding limits updated',
     );
   });
 

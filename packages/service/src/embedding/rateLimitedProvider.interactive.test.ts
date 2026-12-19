@@ -1,10 +1,11 @@
 /**
  * @module embedding/rateLimitedProvider.interactive.test
- * RateLimitedEmbeddingProvider search during a pause (0.24.0 Design 11, D222): a background 429 holds background callers while a search makes its attempt; one interactive attempt at a time (a second search waits for the slot, not the pause); a search's own 429 pauses every caller; a fail-fast pause fails searches too; the slot frees after a failed search and stays held when a search that never had it gives up; the holder's provider retries go through; the pause log names who set it.
+ * RateLimitedEmbeddingProvider search during a pause (0.24.0 Design 11, D222): a background 429 holds background callers while a search makes its attempt; one interactive attempt at a time (a second search waits for the slot, not the pause, within its budget); a search's own 429 pauses every caller; a fail-fast pause fails searches too; the slot frees after a failed search and stays held when a search that never had it gives up; the holder's provider retries go through; the pause log names who set it.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SEARCH_EMBED_BUDGET } from '../api/catalog/searchHandler';
 import { createMockLogger } from '../test/parcelStub';
 import { RateLimitedEmbeddingProvider } from './rateLimitedProvider';
 import { makeInner, track } from './rateLimitedTestHelpers';
@@ -104,6 +105,41 @@ describe('RateLimitedEmbeddingProvider search during a pause', () => {
     expect(query.done && query.error === undefined).toBe(true);
   });
 
+  it('lets a second search wait for the slot within its 10 s, however long the pause', async () => {
+    const { limited, embed } = pausedBy(30_000);
+    void limited.embed(['doc']);
+    await vi.advanceTimersByTimeAsync(0);
+
+    const slow = deferred();
+    embed.mockImplementationOnce(async (texts) => {
+      await slow.promise;
+      return texts.map(() => [0.1, 0.2]);
+    });
+    void limited.embed(['q1'], SEARCH_EMBED_BUDGET);
+    const second = track(limited.embed(['q2'], SEARCH_EMBED_BUDGET));
+    await vi.advanceTimersByTimeAsync(50);
+    expect(second.done).toBe(false);
+    slow.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(second.done && second.error === undefined).toBe(true);
+  });
+
+  it('fails a second search at its deadline when the slot stays held', async () => {
+    const { limited, embed } = pausedBy(30_000);
+    void limited.embed(['doc']);
+    await vi.advanceTimersByTimeAsync(0);
+
+    embed.mockImplementationOnce(
+      () => new Promise<number[][]>(() => undefined),
+    );
+    void limited.embed(['q1'], SEARCH_EMBED_BUDGET);
+    const second = track(limited.embed(['q2'], SEARCH_EMBED_BUDGET));
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(second.done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(second.error).toBeInstanceOf(EmbeddingUnavailableError);
+  });
+
   it('keeps the slot held when a search that never had it gives up', async () => {
     const { limited, embed } = pausedBy(30_000);
     void limited.embed(['doc']);
@@ -116,9 +152,9 @@ describe('RateLimitedEmbeddingProvider search during a pause', () => {
     });
     void limited.embed(['q1'], search);
     await vi.advanceTimersByTimeAsync(0);
-    await expect(
-      limited.embed(['q2'], { ...search, maxWaitMs: 100 }),
-    ).rejects.toBeInstanceOf(EmbeddingUnavailableError);
+    const gaveUp = track(limited.embed(['q2'], { ...search, maxWaitMs: 100 }));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(gaveUp.error).toBeInstanceOf(EmbeddingUnavailableError);
     const third = track(limited.embed(['q3'], search));
     await vi.advanceTimersByTimeAsync(1_000);
     expect(embed).toHaveBeenCalledTimes(2);

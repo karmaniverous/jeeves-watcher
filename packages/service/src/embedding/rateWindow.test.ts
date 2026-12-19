@@ -83,7 +83,7 @@ describe('RateWindow', () => {
     const window = items(100);
     const grant = window.take(90, 0);
     expect(window.waitMs(50, 1_000, true)).toBe(RATE_WINDOW_MS - 1_000);
-    window.adjust(grant, 40);
+    expect(window.adjust(grant, 40)).toBe(50);
     expect(grant.units).toBe(40);
     expect(window.waitMs(60, 1_000, true)).toBe(0);
     expect(window.waitMs(61, 1_000, true)).toBe(RATE_WINDOW_MS - 1_000);
@@ -94,7 +94,7 @@ describe('RateWindow', () => {
     const grant = window.take(90, 0);
     expect(window.waitMs(100, RATE_WINDOW_MS, true)).toBe(0);
     window.take(10, RATE_WINDOW_MS);
-    window.adjust(grant, 0);
+    expect(window.adjust(grant, 0)).toBe(0);
     expect(grant.units).toBe(90);
     expect(window.waitMs(95, RATE_WINDOW_MS, true)).toBe(RATE_WINDOW_MS);
   });

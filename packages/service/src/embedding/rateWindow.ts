@@ -119,11 +119,14 @@ export class RateWindow {
    *
    * @param grant - A grant {@link take} returned.
    * @param units - The actual count.
+   * @returns The units freed (negative when the count is higher; 0 when the grant has left the window).
    */
-  adjust(grant: RateGrant, units: number): void {
-    if (!this.grants.includes(grant)) return;
-    this.used += units - grant.units;
+  adjust(grant: RateGrant, units: number): number {
+    if (!this.grants.includes(grant)) return 0;
+    const freed = grant.units - units;
+    this.used -= freed;
     grant.units = units;
+    return freed;
   }
 
   /** Drop grants older than the window. */

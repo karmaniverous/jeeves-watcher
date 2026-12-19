@@ -32,6 +32,29 @@ export interface PauseStateOptions {
   logger?: pino.Logger;
 }
 
+/** Shortest 429 pause ceiling: a per-minute quota's delay is always waited for. */
+const MIN_PAUSE_CEILING_MS = 65_000;
+
+/**
+ * The longest 429 pause the service waits for: the root `maxBackoffMs`,
+ * but never under {@link MIN_PAUSE_CEILING_MS}. Longer delays (a daily
+ * quota) fail fast.
+ *
+ * @param maxBackoffMs - The configured root `maxBackoffMs`.
+ * @returns The ceiling in ms.
+ */
+export function embeddingPauseCeilingMs(maxBackoffMs: number): number {
+  return Math.max(maxBackoffMs, MIN_PAUSE_CEILING_MS);
+}
+
+/** How long a caller waits for the pause, and whether it waits for the slot. */
+export interface PauseWait {
+  /** The wait in ms (0: go now). */
+  ms: number;
+  /** The caller waits for another search's slot: the wait may end early. */
+  forSlot: boolean;
+}
+
 /**
  * The pause after a 429. A pause a background call set holds background
  * calls; an interactive call goes through it when it can take the single
@@ -136,25 +159,28 @@ export class PauseState {
    * @param nowMs - Current time.
    * @param hold - The caller's slot hold, or undefined for a background call.
    * @param cause - The caller's last 429, for the fail-fast error.
-   * @returns The wait in ms (0: go now).
+   * @returns The wait (0 ms: go now); `forSlot` when another search holds
+   * the slot, which can free (and {@link wake} the caller) before `ms`.
    * @throws EmbeddingUnavailableError during a pause over `maxBackoffMs`.
    */
   waitMs(
     nowMs: number,
     hold: SlotHold | undefined,
     cause: EmbeddingRateLimitError | undefined,
-  ): number {
+  ): PauseWait {
     const remaining = this.remainingMs(nowMs);
     if (remaining > this.options.maxBackoffMs || nowMs < this.failFastUntilMs) {
       throw this.tooLong(remaining, cause);
     }
-    if (!hold) return remaining;
+    if (!hold) return { ms: remaining, forSlot: false };
     const interactiveMs = Math.max(0, this.interactiveUntilMs - nowMs);
-    if (interactiveMs > 0 || remaining === 0 || hold.held) return interactiveMs;
-    if (this.slotHeld) return remaining;
+    if (interactiveMs > 0 || remaining === 0 || hold.held) {
+      return { ms: interactiveMs, forSlot: false };
+    }
+    if (this.slotHeld) return { ms: remaining, forSlot: true };
     this.slotHeld = true;
     hold.held = true;
-    return 0;
+    return { ms: 0, forSlot: false };
   }
 
   /**

@@ -272,7 +272,7 @@ One limiter wraps the embedding provider. It is created once at startup and shar
 - Indexing leaves a token reserve free for search too: 10% of `tokensPerMinute`, at most 10,000 tokens.
 - A single text over the token capacity is sent alone, once the window is empty.
 
-**Live limits (v0.24.0+).** A config reload that changes `rateLimitPerMinute`, `tokensPerMinute` or `concurrency` applies them without a restart. Each window takes its new limit and keeps the requests of the last 60 seconds, so lowering a limit holds new requests until usage falls under it, and raising one frees budget at once; a limit set or unset adds or drops its window. A new `concurrency` reaches both queues: a higher value starts more at once, a lower one lets work in flight finish. The limiter logs `Embedding limits updated`, the queues `Embedding concurrency updated`, each with the old and new values.
+**Live limits (v0.24.0+).** A config reload that changes `rateLimitPerMinute`, `tokensPerMinute` or `concurrency` applies them without a restart. Each window takes its new limit and keeps the requests of the last 60 seconds, so lowering a limit holds new requests until usage falls under it, and raising one frees budget at once; a limit set or unset adds or drops its window. A new `concurrency` reaches both queues: a higher value starts more at once, a lower one lets work in flight finish. Each change is logged as `Embedding limits updated` with the old and new values (`concurrency` under its own key).
 
 On HTTP `429` the limiter pauses callers, then retries. The pause is the provider's requested delay (the `Retry-After` header, or Google's `retryDelay` in the response body) or the backoff (1 second, doubling per attempt, capped at max(root `maxBackoffMs`, 65 seconds)), whichever is longer. Gemini answers a spent per-minute quota with `retryDelay: "0s"`; the backoff keeps those retries from all landing in the same quota minute.
 
@@ -358,6 +358,7 @@ The provider calls the Gemini `batchEmbedContents` REST endpoint and requests ve
     "model": "us.cohere.embed-v4:0",
     "inferenceProfileArn": "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abc123",
     "dimensions": 1536,
+    "rateLimitPerMinute": 1800,
     "tokensPerMinute": 250000
   }
 }
@@ -370,7 +371,7 @@ The provider calls Bedrock `InvokeModel` through the AWS SDK. Credentials come f
 - **Size.** Every request asks for `dimensions` values (`output_dimension`; Cohere Embed v4 offers 256, 512, 1024 and 1536). Over-long texts are cut on the right rather than failing (`truncate: RIGHT`).
 - **Check at startup.** The provider embeds one probe text. A size the model does not return, a missing region, or an access or validation error (`403`, `400`, including a model the account has not subscribed to) stops the service, naming the model. A transient failure (throttling, a `5xx`, a network error or timeout) only logs a warning.
 - **Errors.** Throttling (`ThrottlingException`, `ServiceQuotaExceededException`) goes to the shared limiter as a `429` (Bedrock sends no `Retry-After`, so the limiter's backoff applies). Server errors, timeouts, network errors and an expired request signature (a request that waited too long after signing) are retried (5 attempts, each taking its items from the limiter). Access, validation, missing-model and model errors are not retried: the document gets an `embedding_error` issue, and `health.embedding` reports `http_<status>`. The SDK makes no retries of its own; each request times out after 60 seconds. Requests go over HTTP/1.1 on a pool of keep-alive connections (at most 50), not over the SDK's default single HTTP/2 connection, on which a busy process's requests queued.
-- **Rate limit.** Bedrock meters input tokens per minute, per account and region, shared by every instance there. Set `tokensPerMinute` a little under this instance's share of the account's quota and leave `rateLimitPerMinute` high (it still caps texts); the provider reports each request's actual tokens, which replace the estimate ([Sizing for Bedrock](./deployment.md#sizing-the-limits-for-bedrock)).
+- **Rate limit.** Bedrock meters input tokens per minute, per account and region, shared by every instance there. Set `tokensPerMinute` a little under this instance's share of the account's quota and set `rateLimitPerMinute` to about 1,800 per instance: a file of one chunk is one request, so the item limit is what keeps requests under Bedrock's request quota (2,000 a minute on a default account); the provider reports each request's actual tokens, which replace the estimate ([Sizing for Bedrock](./deployment.md#sizing-the-limits-for-bedrock)).
 
 #### Mock (Testing)
 

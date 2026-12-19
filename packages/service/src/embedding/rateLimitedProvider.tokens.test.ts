@@ -88,6 +88,33 @@ describe('RateLimitedEmbeddingProvider token budget', () => {
     expect(next.done).toBe(false);
   });
 
+  it('wakes a waiting request when a reported count frees budget', async () => {
+    const { inner, embed } = makeInner();
+    let report: (tokens: number) => void = () => undefined;
+    const reply = new Promise<void>((resolve) => {
+      embed.mockImplementationOnce(async (texts, options) => {
+        report = (tokens) => {
+          options?.onInputTokens?.(tokens);
+          resolve();
+        };
+        await reply;
+        return texts.map(() => [0.1, 0.2]);
+      });
+    });
+    const limited = new RateLimitedEmbeddingProvider(inner, {
+      tokensPerMinute: 1_000, // background capacity 900
+      maxBackoffMs: 60_000,
+    });
+    void limited.embed([text(900)]);
+    await vi.advanceTimersByTimeAsync(0);
+    const next = track(limited.embed([text(100)]));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(next.done).toBe(false);
+    report(10);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(next.done).toBe(true);
+  });
+
   it('counts a retried request once: the reported tokens replace both grants', async () => {
     const { inner, embed } = makeInner();
     embed.mockImplementationOnce(async (texts, options) => {

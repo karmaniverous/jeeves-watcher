@@ -87,5 +87,8 @@ export function applyEmbeddingLimits(
   const concurrency = reloaded.concurrency ?? EMBEDDING_DEFAULTS.concurrency;
   if (old === concurrency) return;
   for (const queue of targets.queues) queue?.setConcurrency(concurrency);
-  logger.info({ old, new: concurrency }, 'Embedding concurrency updated');
+  logger.info(
+    { concurrency: { old, new: concurrency } },
+    'Embedding limits updated',
+  );
 }

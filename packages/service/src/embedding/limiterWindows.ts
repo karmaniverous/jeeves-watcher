@@ -174,21 +174,26 @@ export class LimiterWindows {
 
   /**
    * Replace the token grants of one provider call by the tokens the
-   * provider reported: the first token grant takes the count, retries'
-   * grants (requests a transient failure resent) none. A grant taken
-   * before the token window was added has no token grant and is skipped.
+   * provider reported. The last token grant (the request that succeeded)
+   * takes the count and earlier ones (attempts a transient failure ended)
+   * none: a failed attempt's tokens, if the provider metered them, are not
+   * counted. A grant taken before the token window was added has no token
+   * grant and is skipped.
    *
    * @param grants - The grants the call took, in order.
    * @param actualTokens - The input tokens the provider reported.
+   * @returns Whether budget was freed (the estimate was over the count).
    */
-  calibrate(grants: RequestGrant[], actualTokens: number): void {
+  calibrate(grants: RequestGrant[], actualTokens: number): boolean {
     const tokens = this.tokens;
-    if (!tokens) return;
+    if (!tokens) return false;
     let actual = actualTokens;
-    for (const grant of grants) {
+    let freed = 0;
+    for (const grant of [...grants].reverse()) {
       if (!grant.tokens) continue;
-      tokens.adjust(grant.tokens, actual);
+      freed += tokens.adjust(grant.tokens, actual);
       actual = 0;
     }
+    return freed > 0;
   }
 }

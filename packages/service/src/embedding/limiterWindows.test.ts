@@ -1,6 +1,6 @@
 /**
  * @module embedding/limiterWindows.test
- * LimiterWindows: the token estimate (4 characters a token, at least 1 a text), batches split to fit both windows (an oversized text alone), the wait of whichever window binds, limits added, changed and removed, and calibration replacing the first token grant and zeroing retries'.
+ * LimiterWindows: the token estimate (4 characters a token, at least 1 a text), batches split to fit both windows (an oversized text alone), the wait of whichever window binds, limits added, changed and removed, and calibration giving the count to the last token grant (the request that succeeded) and zeroing earlier attempts'.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -76,7 +76,7 @@ describe('LimiterWindows', () => {
     expect(tokens.waitMs({ items: 1, tokens: 10 }, 1_000, true)).toBe(0);
   });
 
-  it('replaces the first token grant by the reported count and zeroes the rest', () => {
+  it('gives the reported count to the last token grant and zeroes the earlier ones', () => {
     const windows = new LimiterWindows({ tokensPerMinute: 100 });
     const first = windows.take({ items: 1, tokens: 50 }, 0);
     const retry = windows.take({ items: 1, tokens: 40 }, 0);
@@ -84,8 +84,8 @@ describe('LimiterWindows', () => {
       RATE_WINDOW_MS,
     );
     windows.calibrate([first, retry], 30);
-    expect(first.tokens?.units).toBe(30);
-    expect(retry.tokens?.units).toBe(0);
+    expect(first.tokens?.units).toBe(0);
+    expect(retry.tokens?.units).toBe(30);
     expect(windows.waitMs({ items: 1, tokens: 70 }, 0, true)).toBe(0);
   });
 
@@ -97,12 +97,12 @@ describe('LimiterWindows', () => {
     expect(windows.waitMs({ items: 9, tokens: 1 }, 0, true)).toBe(0);
   });
 
-  it('gives the count to the first token grant, skipping one taken before the token window was added', () => {
+  it('skips a grant taken before the token window was added', () => {
     const windows = new LimiterWindows({ rateLimitPerMinute: 10 });
     const before = windows.take({ items: 1, tokens: 50 }, 0);
     windows.update({ rateLimitPerMinute: 10, tokensPerMinute: 100 });
     const after = windows.take({ items: 1, tokens: 50 }, 0);
-    windows.calibrate([before, after], 5);
+    windows.calibrate([after, before], 5);
     expect(after.tokens?.units).toBe(5);
     expect(windows.waitMs({ items: 1, tokens: 95 }, 0, true)).toBe(0);
   });
