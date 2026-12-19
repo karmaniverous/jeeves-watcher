@@ -28,7 +28,13 @@ function components(sourceStop: () => Promise<void>) {
     parts: {
       server: { close: log('server close') },
       producers: [{ stop: log('watcher stop') }, undefined],
-      queue: { drain: log('queue drain'), stop: log('queue stop') },
+      queue: {
+        beginShutdown: () => {
+          order.push('queue shutting down');
+        },
+        drain: log('queue drain'),
+        stop: log('queue stop'),
+      },
       sourceQueue: {
         drain: log('source drain'),
         stop: () => {
@@ -58,6 +64,7 @@ describe('shutdownComponents', () => {
     const { order, parts } = components(() => Promise.resolve());
     await shutdownComponents(parts, 1000, undefined);
     expect(order).toEqual([
+      'queue shutting down',
       'server close',
       'watcher stop',
       'queue drain',
@@ -119,7 +126,7 @@ describe('shutdownComponents', () => {
       { timeoutMs: 1000, step: 'API server close' },
       'API server close timeout hit, forcing shutdown',
     );
-    expect(order[0]).toBe('watcher stop');
+    expect(order[1]).toBe('watcher stop');
     expect(store.close).toHaveBeenCalledOnce();
   });
 

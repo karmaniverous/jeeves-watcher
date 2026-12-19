@@ -19,8 +19,8 @@ import { runConfigReindex } from './configReload';
 export interface RestartFollowUpDeps extends ReindexDepsSource {
   /** The initial scan the work waits for. */
   scanTracker: Pick<InitialScanTracker, 'whenComplete'>;
-  /** The file queue the work waits to drain; stopped once the app stops. */
-  fileQueue: Pick<EventQueue, 'drain' | 'isStopped'>;
+  /** The file queue the work waits to drain; shutting down once the app stops. */
+  fileQueue: Pick<EventQueue, 'drain' | 'isShuttingDown'>;
   /** Reads another collection on the configured Qdrant (tests). */
   openCollection?: (name: string) => Pick<VectorStore, 'scrollPage'>;
 }
@@ -44,6 +44,13 @@ async function carrySources(
     return;
   }
   const config = deps.getConfig();
+  if (from === config.vectorStore.collectionName) {
+    logger.info(
+      { from },
+      'The source documents are already in the collection in use; nothing to carry over',
+    );
+    return;
+  }
   const open =
     deps.openCollection ??
     ((name: string) => collectionScroller(config.vectorStore, name));
@@ -87,7 +94,7 @@ async function carrySources(
 async function startSettled(deps: RestartFollowUpDeps): Promise<boolean> {
   await deps.scanTracker.whenComplete();
   await deps.fileQueue.drain();
-  return !deps.fileQueue.isStopped();
+  return !deps.fileQueue.isShuttingDown();
 }
 
 /**
@@ -115,7 +122,7 @@ export async function runRestartFollowUp(
       );
     });
   }
-  if (sourcesFrom !== undefined && !deps.fileQueue.isStopped()) {
+  if (sourcesFrom !== undefined && !deps.fileQueue.isShuttingDown()) {
     await carrySources(sourcesFrom, deps).catch((error: unknown) => {
       deps.logger.error(
         { err: normalizeError(error), from: sourcesFrom },
@@ -123,5 +130,5 @@ export async function runRestartFollowUp(
       );
     });
   }
-  return !deps.fileQueue.isStopped();
+  return !deps.fileQueue.isShuttingDown();
 }

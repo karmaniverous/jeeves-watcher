@@ -1,13 +1,13 @@
 /**
  * @module app/configWatchWiring.test
- * startConfigWatch: no watcher without a config path (logged at debug) or when `configWatch.enabled` is false.
+ * oneAtATime runs reloads serially, coalescing calls made meanwhile into one later run and surviving a failed run. startConfigWatch: no watcher without a config path (logged at debug) or when `configWatch.enabled` is false.
  */
 
 import type pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { JeevesWatcherConfig } from '../config/types';
-import { startConfigWatch } from './configWatchWiring';
+import { oneAtATime, startConfigWatch } from './configWatchWiring';
 
 function logger() {
   return { debug: vi.fn() };
@@ -37,5 +37,52 @@ describe('startConfigWatch', () => {
       ),
     ).toBeUndefined();
     expect(log.debug).not.toHaveBeenCalled();
+  });
+});
+
+describe('oneAtATime', () => {
+  it('runs one call at a time and coalesces the calls made meanwhile into one run', async () => {
+    const releases: (() => void)[] = [];
+    let running = 0;
+    let most = 0;
+    const fn = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          running += 1;
+          most = Math.max(most, running);
+          releases.push(() => {
+            running -= 1;
+            resolve();
+          });
+        }),
+    );
+    const serial = oneAtATime(fn);
+    const first = serial();
+    void serial();
+    const third = serial();
+    expect(fn).toHaveBeenCalledOnce();
+    releases[0]();
+    await vi.waitFor(() => {
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
+    releases[1]();
+    await Promise.all([first, third]);
+    expect(fn).toHaveBeenCalledTimes(2);
+    expect(most).toBe(1);
+    const later = serial();
+    expect(fn).toHaveBeenCalledTimes(3);
+    releases[2]();
+    await later;
+  });
+
+  it('keeps going after a failed run', async () => {
+    const fn = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error('bad config'))
+      .mockResolvedValue(undefined);
+    const serial = oneAtATime(fn);
+    await expect(serial()).resolves.toBeUndefined();
+    await serial();
+    expect(fn).toHaveBeenCalledTimes(2);
   });
 });

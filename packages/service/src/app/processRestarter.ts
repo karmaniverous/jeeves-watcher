@@ -103,11 +103,18 @@ export function createProcessRestarter(
       const logger = deps.logger();
       if (logger) logRestart(logger, request);
       // A record still on disk was left by the exit this process started
-      // after and is not done yet: keep its deferred work.
+      // after and is not done yet: keep its deferred work. Its sources are
+      // not carried yet, so its origin wins over the request's (the
+      // collection this process filled holds none or only some of them).
+      const pending: DeferredRestartWork = pendingRecord(deps.stateDir) ?? {};
       record = {
         cause: request.cause,
         at: now().toISOString(),
-        ...mergeDeferred(request, pendingRecord(deps.stateDir) ?? {}),
+        ...mergeDeferred(request, pending),
+        ...mergeDeferred(
+          { sourcesFrom: pending.sourcesFrom },
+          { sourcesFrom: request.sourcesFrom },
+        ),
       };
       write();
       const deadline = setTimeout(() => {

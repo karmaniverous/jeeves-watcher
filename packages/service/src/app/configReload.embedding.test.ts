@@ -1,7 +1,11 @@
 /**
  * @module app/configReload.embedding.test
- * Config reload and the embedding check (0.24.0 Design 10): a restart decision exits through the restarter with cause embedding-config-changed and its deferred reindex, before rules or the reindex run here; a refusal logs an error and keeps the running embedding and vectorStore while the rest of the reload applies; no change reloads as before. Mocks the check and the reindex.
+ * Config reload and the embedding check (0.24.0 Design 10): a restart decision exits through the restarter with cause embedding-config-changed and its deferred reindex, before rules or the reindex run here; a refusal logs an error and keeps the running embedding and vectorStore while the rest of the reload applies; a decision made while the file changed again is dropped for the newer reload; no change reloads as before. Mocks the check and the reindex.
  */
+
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import pino from 'pino';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,21 +39,29 @@ vi.mock('../watcher/changeSource/restart', async (importActual) => ({
 const OLD = makeConfig();
 const NEW = {
   ...makeConfig(),
-  embedding: { provider: 'bedrock', model: 'us.cohere.embed-v4:0' },
+  embedding: {
+    provider: 'bedrock',
+    model: 'us.cohere.embed-v4:0',
+    alertUrl: 'http://alert/new',
+  },
   vectorStore: { url: 'http://localhost', collectionName: 'new' },
   configWatch: { reindex: 'rules' },
 } as unknown as JeevesWatcherConfig;
 
 /** Reload OLD into NEW with the given restarter. */
-async function reload(restart: ReturnType<typeof vi.fn> | undefined) {
+async function reload(
+  restart: ReturnType<typeof vi.fn> | undefined,
+  configPath = '/c.json',
+) {
   const { factories } = makeDeps(NEW);
   const updateRules = vi.fn();
   const processor = { updateRules } as unknown as WatcherProcessor;
   const logger = pino({ level: 'silent' });
   const error = vi.spyOn(logger, 'error');
+  const info = vi.spyOn(logger, 'info');
   const state = { config: OLD };
   await reloadConfig(state, {
-    configPath: '/c.json',
+    configPath,
     factories,
     queue: {} as never,
     processor,
@@ -57,7 +69,7 @@ async function reload(restart: ReturnType<typeof vi.fn> | undefined) {
     runtimeOptions: {},
     wiring: (restart ? { restarter: { restart } } : {}) as WatcherWiring,
   });
-  return { state, updateRules, error, factories, logger };
+  return { state, updateRules, error, info, factories, logger };
 }
 
 describe('reloadConfig and the embedding check', () => {
@@ -128,13 +140,46 @@ describe('reloadConfig and the embedding check', () => {
     expect(message).toContain(
       'Collection "new" holds vectors of 3 dimensions.',
     );
-    expect(state.config.embedding).toBe(OLD.embedding);
+    expect(state.config.embedding).toEqual({
+      ...OLD.embedding,
+      alertUrl: 'http://alert/new',
+    });
     expect(state.config.vectorStore).toBe(OLD.vectorStore);
     expect(state.config.configWatch).toEqual({ reindex: 'rules' });
     expect(updateRules).toHaveBeenCalled();
     expect(executeReindex).toHaveBeenCalledWith(expect.anything(), {
       scope: 'rules',
     });
+  });
+
+  it('leaves the decision to the newer change when the file changed during the check', async () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'reload-')), 'config.json');
+    writeFileSync(path, '{"v":1}');
+    vi.mocked(checkEmbeddingReload).mockImplementation(() => {
+      writeFileSync(path, '{"v":2}');
+      return Promise.resolve({ action: 'restart', deferred: {} });
+    });
+    const restart = vi.fn();
+    const { state, updateRules, info } = await reload(restart, path);
+    expect(restart).not.toHaveBeenCalled();
+    expect(updateRules).not.toHaveBeenCalled();
+    expect(state.config).toBe(OLD);
+    expect(info).toHaveBeenCalledWith(
+      { configPath: path },
+      expect.stringContaining('the newer change decides'),
+    );
+  });
+
+  it('acts on the decision when the file is unchanged after the check', async () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'reload-')), 'config.json');
+    writeFileSync(path, '{"v":1}');
+    vi.mocked(checkEmbeddingReload).mockResolvedValue({
+      action: 'restart',
+      deferred: {},
+    });
+    const restart = vi.fn();
+    await reload(restart, path);
+    expect(restart).toHaveBeenCalledOnce();
   });
 
   it('reloads as before when nothing changed', async () => {

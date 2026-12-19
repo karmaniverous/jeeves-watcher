@@ -3,6 +3,8 @@
  * Config-reload orchestration extracted from JeevesWatcher to follow SRP.
  */
 
+import { readFile } from 'node:fs/promises';
+
 import type { ReindexScope } from '@karmaniverous/jeeves-watcher-core';
 import type pino from 'pino';
 
@@ -85,6 +87,15 @@ export async function runConfigReindex(
   await executeReindex(reindexDepsFrom(deps), { scope });
 }
 
+/** The config file's text, or undefined when it cannot be read. */
+async function configText(path: string): Promise<string | undefined> {
+  try {
+    return await readFile(path, 'utf8');
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Reload config, update rules/templates, optionally rebuild watcher, and trigger reindex.
  * Mutates `state.config`, `state.watcher`, and `state.gitignoreFilter` in place.
@@ -99,6 +110,7 @@ export async function reloadConfig(
 
   try {
     const oldConfig = state.config;
+    const loadedText = await configText(configPath);
     let newConfig = await deps.factories.loadConfig(configPath, {
       onWarning: (warning) => {
         logger.warn({ path: warning.path }, warning.message);
@@ -113,6 +125,18 @@ export async function reloadConfig(
       deps.factories,
       logger,
     );
+    // The check can take seconds (a probe embedding, Qdrant reads): a file
+    // edited again meanwhile is decided by the reload that edit triggers.
+    if (
+      embedding.action !== 'none' &&
+      (await configText(configPath)) !== loadedText
+    ) {
+      logger.info(
+        { configPath },
+        'Config changed again during the embedding check; the newer change decides',
+      );
+      return;
+    }
     if (embedding.action === 'restart') {
       (deps.wiring.restarter ?? exitingRestarter(logger)).restart({
         cause: 'embedding-config-changed',
@@ -125,9 +149,13 @@ export async function reloadConfig(
         { configPath },
         `Config reload: the embedding or vectorStore change is refused and the service keeps its current embedding and collection; the rest of the reload applies. The next start would refuse the same config. ${embedding.reason}`,
       );
+      // alertUrl is read live (healthAlert), so the new value still applies.
       newConfig = {
         ...newConfig,
-        embedding: oldConfig.embedding,
+        embedding: {
+          ...oldConfig.embedding,
+          alertUrl: newConfig.embedding.alertUrl,
+        },
         vectorStore: oldConfig.vectorStore,
       };
     }

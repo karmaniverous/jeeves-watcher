@@ -120,7 +120,7 @@ describe('process restarter (D196)', () => {
     });
   });
 
-  it('carries the deferred work of a record not yet cleared into a restart during the start, the request first', () => {
+  it('carries the deferred work of a record not yet cleared into a restart during the start: the request reindex first, the record sources first', () => {
     writeFileSync(
       recordPath(),
       JSON.stringify({
@@ -131,12 +131,16 @@ describe('process restarter (D196)', () => {
       }),
     );
     const { restarter: r } = restarter(() => new Promise(() => undefined));
-    r.restart({ cause: 'embedding-config-changed', sourcesFrom: 'b' });
+    r.restart({
+      cause: 'embedding-config-changed',
+      reindex: 'issues',
+      sourcesFrom: 'b',
+    });
     expect(onDisk()).toEqual({
       cause: 'embedding-config-changed',
       at: AT.toISOString(),
-      reindex: 'rules',
-      sourcesFrom: 'b',
+      reindex: 'issues',
+      sourcesFrom: 'a',
     });
   });
 

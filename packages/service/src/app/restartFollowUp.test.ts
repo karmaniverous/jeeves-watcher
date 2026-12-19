@@ -61,7 +61,7 @@ function setup(points = POINTS) {
   let stopped = false;
   const fileQueue = {
     drain: vi.fn(() => Promise.resolve()),
-    isStopped: vi.fn(() => stopped),
+    isShuttingDown: vi.fn(() => stopped),
   };
   const config = {
     vectorStore: { url: 'http://q:6333', collectionName: 'new' },
@@ -116,6 +116,34 @@ describe('runRestartFollowUp', () => {
     expect(fileQueue.drain).toHaveBeenCalledOnce();
     expect(executeReindex).not.toHaveBeenCalled();
     expect(openCollection).not.toHaveBeenCalled();
+  });
+
+  it('runs nothing when the drain it waited on was the shutdown draining the queue', async () => {
+    const { deps, fileQueue, openCollection, settle, stop } = setup();
+    fileQueue.drain.mockImplementationOnce(() => {
+      stop();
+      return Promise.resolve();
+    });
+    const run = runRestartFollowUp(
+      { reindex: 'rules', sourcesFrom: 'old' },
+      deps,
+    );
+    settle();
+    expect(await run).toBe(false);
+    expect(executeReindex).not.toHaveBeenCalled();
+    expect(openCollection).not.toHaveBeenCalled();
+  });
+
+  it('carries nothing from the collection in use (a reload back to it)', async () => {
+    const { deps, logger, openCollection, settle } = setup();
+    const run = runRestartFollowUp({ sourcesFrom: 'new' }, deps);
+    settle();
+    expect(await run).toBe(true);
+    expect(openCollection).not.toHaveBeenCalled();
+    expect(logger.info).toHaveBeenCalledWith(
+      { from: 'new' },
+      expect.stringContaining('already in the collection in use'),
+    );
   });
 
   it('carries no sources once the app stopped during the reindex', async () => {
