@@ -51,6 +51,7 @@ export class EventQueue {
   private started = false;
   private paused = false;
   private stopped = false;
+  private shuttingDown = false;
   private active = 0;
 
   private readonly debounceTimers = new Map<string, NodeJS.Timeout>();
@@ -140,6 +141,19 @@ export class EventQueue {
   public resume(): void {
     this.paused = false;
     this.pump();
+  }
+
+  /**
+   * Mark the start of the app's shutdown, before the queue is drained: work
+   * waiting on the drain (a restart's deferred work) must not start then.
+   */
+  public beginShutdown(): void {
+    this.shuttingDown = true;
+  }
+
+  /** Whether the app's shutdown has begun or {@link stop} was called. */
+  public isShuttingDown(): boolean {
+    return this.shuttingDown || this.stopped;
   }
 
   /**

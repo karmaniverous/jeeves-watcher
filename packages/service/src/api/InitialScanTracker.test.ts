@@ -55,4 +55,30 @@ describe('InitialScanTracker', () => {
     tracker.complete();
     expect(tracker.getStatus()).toEqual({ active: false });
   });
+
+  it('whenComplete resolves at the next completion, or at once after one', async () => {
+    const tracker = new InitialScanTracker();
+    let done = false;
+    const first = tracker.whenComplete().then(() => {
+      done = true;
+    });
+    tracker.start();
+    await Promise.resolve();
+    expect(done).toBe(false);
+    tracker.complete();
+    await first;
+    expect(done).toBe(true);
+    await expect(tracker.whenComplete()).resolves.toBeUndefined();
+
+    tracker.start();
+    let again = false;
+    const second = tracker.whenComplete().then(() => {
+      again = true;
+    });
+    await Promise.resolve();
+    expect(again).toBe(false);
+    tracker.complete();
+    await second;
+    expect(again).toBe(true);
+  });
 });

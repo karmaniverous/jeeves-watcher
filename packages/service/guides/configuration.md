@@ -207,9 +207,11 @@ When the config file changes:
 3. The filesystem watcher is rebuilt if the `watch` settings changed
 4. A reindex is triggered with the configured scope
 
+Before step 2, a reload that changed the `embedding` or `vectorStore` section (v0.24.0+; `embedding.alertUrl` excepted, it is read at each transition) is checked, and then either restarts the service or is refused; see [Changing the embedding at runtime](#changing-the-embedding-at-runtime). `vcs.commitMessage` changes need nothing: they apply at the next commit.
+
 A reload that fails (invalid config, unreadable rule file) is logged as `Failed to reload config` and the previous config stays in effect. `POST /config/apply` triggers the same `configWatch.reindex` scope after it writes the file.
 
-The config-triggered reindex covers files only; source documents are re-processed by an explicit `POST /reindex`. Settings read only at startup (`api.apiKey`, `sources`, `vectorStore.payloadIndexes`) do not change on reload: restart the watcher.
+The config-triggered reindex covers files only; source documents are re-processed by an explicit `POST /reindex`. Settings read only at startup (`api.apiKey`, `sources`) do not change on reload: restart the watcher. A change to `vectorStore` (including `payloadIndexes`) or `embedding` restarts the service by itself (v0.24.0+).
 
 ---
 
@@ -356,7 +358,7 @@ The provider calls Bedrock `InvokeModel` through the AWS SDK. Credentials come f
 - **Documents and queries.** Cohere embeds a document and a search query differently: indexed chunks are sent as `search_document`, the query of `POST /search` as `search_query`.
 - **Size.** Every request asks for `dimensions` values (`output_dimension`; Cohere Embed v4 offers 256, 512, 1024 and 1536). Over-long texts are cut on the right rather than failing (`truncate: RIGHT`).
 - **Check at startup.** The provider embeds one probe text. A size the model does not return, a missing region, or an access or validation error (`403`, `400`, including a model the account has not subscribed to) stops the service, naming the model. A transient failure (throttling, a `5xx`, a network error or timeout) only logs a warning.
-- **Errors.** Throttling (`ThrottlingException`, `ServiceQuotaExceededException`) goes to the shared limiter as a `429` (Bedrock sends no `Retry-After`, so the limiter's backoff applies). Server errors, timeouts and network errors are retried (5 attempts, each taking its items from the limiter). Access, validation, missing-model and model errors are not retried: the document gets an `embedding_error` issue, and `health.embedding` reports `http_<status>`. The SDK makes no retries of its own; each request times out after 60 seconds.
+- **Errors.** Throttling (`ThrottlingException`, `ServiceQuotaExceededException`) goes to the shared limiter as a `429` (Bedrock sends no `Retry-After`, so the limiter's backoff applies). Server errors, timeouts, network errors and an expired request signature (a request that waited too long after signing) are retried (5 attempts, each taking its items from the limiter). Access, validation, missing-model and model errors are not retried: the document gets an `embedding_error` issue, and `health.embedding` reports `http_<status>`. The SDK makes no retries of its own; each request times out after 60 seconds. Requests go over HTTP/1.1 on a pool of keep-alive connections (at most 50), not over the SDK's default single HTTP/2 connection, on which a busy process's requests queued.
 - **Rate limit.** The default `rateLimitPerMinute` (4000) was sized for Gemini. Bedrock quotas are per account and region and shared by every instance there; size it from the account's quota ([Sizing for Bedrock](./deployment.md#sizing-ratelimitperminute-for-bedrock)).
 
 #### Mock (Testing)
@@ -416,7 +418,25 @@ At every start:
 | Records nothing (built before 0.24.0) | Adopted: the configured embedding is recorded (one collection update, no reindex). An install that changed model without changing size before upgrading cannot be detected. |
 | The Qdrant server keeps no collection metadata | One warning; the model check is skipped. |
 
-To change the embedding model or size, set a new `vectorStore.collectionName` with the new `embedding` and restart: the start creates the new collection and indexes every watched file into it, and the old collection stays until you delete it, so going back is restoring the old settings. Run a `full` reindex afterwards to add source documents (`POST /reindex`). The service never deletes or re-creates a collection itself.
+To change the embedding model or size, set a new `vectorStore.collectionName` with the new `embedding`: the start creates the new collection and indexes every watched file into it, and the old collection stays until you delete it, so going back is restoring the old settings. With `configWatch.enabled` (the default) you only edit the config: the service checks the change and restarts itself, and the restarted process carries the old collection's source documents over (see below). With it off, restart the watcher yourself; a reindex cannot add source documents to the new collection (it finds them in the collection it runs on), so notify them again. The service never deletes or re-creates a collection itself.
+
+### Changing the embedding at runtime
+
+**v0.24.0+**
+
+The embedding provider, the rate limiter and the collection are built at start, so a reload that changes the `embedding` section (any key but `alertUrl`) or the `vectorStore` section goes through a restart. Before restarting, the running service checks the new settings:
+
+1. The start checks of the new `embedding`: the provider must be known and its keys valid; for `bedrock`, the region rules and the probe embedding (a transient probe failure only warns, as at start).
+2. The collection the new config names (the current one, or another when `collectionName` or `url` changed) is read from Qdrant.
+
+| Result | What happens |
+| --- | --- |
+| A start check fails, the collection holds another size or records another provider or model, or Qdrant cannot be read | **Refused.** An error is logged naming what differs and the fix; the service keeps running on its current `embedding` and `vectorStore`, and the rest of the reload (rules, watch paths, commit messages) applies. The next start would refuse the same config. |
+| The collection does not exist | **Restart** (cause `embedding-config-changed`), then the new process creates the collection and its initial scan indexes every watched file into it. Once the scan is done and the file queue has drained, it carries the source documents of the old collection over: each is retrieved again through its source's callback and embedded into the new collection. A new collection on another Qdrant `url` gets no source documents (one warning); notify them again. Search is partial until all this finishes; `GET /status` `health.collection.pointCount` shows progress. |
+| The same collection is kept (a new `inferenceProfileArn`, `region`, `rateLimitPerMinute`, `concurrency`, chunking or `payloadIndexes`) | **Restart**, no reindex. |
+| Another existing collection that matches (going back to the old one) | **Restart**; the start's scan re-indexes files changed meanwhile, then, once the file queue has drained, the `configWatch.reindex` scope runs, as for any config change. |
+
+The restart is the process exiting with code 75 for the service manager to start it again (NSSM, systemd's `Restart=on-failure`; see the [deployment guide](./deployment.md)); `GET /status` reports `health.changeSource.lastRestartCause: "embedding-config-changed"`. A watcher run in the foreground exits, and the log says to start it again. The old process writes nothing with the new settings: nothing reaches a collection with the wrong model.
 
 ### Payload Indexes
 
@@ -702,7 +722,7 @@ Contents:
 - `issues.json`: open processing issues, as returned by `GET /issues`
 - `values.v8`: the values index behind `GET /search/facets` and the rule `values` in `GET /config`
 - `parcel-sentinel/`: an empty directory the parcel source subscribes briefly when it rebuilds its Linux subscriptions
-- `restart.json`: on Windows under parcel, the cause of the last exit for a restart (and a deferred `configWatch.reindex`), read and removed by the next start
+- `restart.json`: the cause of the last exit for a restart (on Windows under parcel, and from v0.24.0 for an embedding change), with the work deferred to the next start (a `configWatch.reindex`, the collection whose source documents to carry over), read by the next start and removed once that work has run, so a crash or stop before then leaves it for the start after
 
 The enrichment store is the only file that cannot be regenerated: back it up (see [Deployment](./deployment.md)). With VCS enabled, `stateDir` must not be equal to, inside, or a parent of any watch root; startup fails otherwise. Keep it out of the watched paths in any case (or add it to `watch.ignored`) so its files are not indexed.
 
@@ -722,7 +742,7 @@ The enrichment store is the only file that cannot be regenerated: back it up (se
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `callbackUrl` | `string` (URL) | `undefined` | URL to `POST` a JSON summary to when a reindex run completes. |
-| `concurrency` | `integer` (≥ 1) | `50` | Items a reindex works on at once: files, source documents submitted to the notify queue, and stored-rule lookups (issue-source discovery, `POST /reindex` with `source`). |
+| `concurrency` | `integer` (≥ 1) | `50` | Items a reindex works on at once: files, source documents submitted to the notify queue, and stored-rule lookups (issue-source discovery, `POST /reindex` with `source`). A reindex processes files itself, outside the file event queue, so `embedding.concurrency` does not bound it: provider calls during a reindex are bounded by this value and by `embedding.rateLimitPerMinute`. |
 
 The callback body is `{ scope, filesProcessed, durationMs, errors, sources? }`: `errors` lists the failed file paths, then the failed source references (or the run's error message when the run failed as a whole), and `sources` counts the source outcomes (`indexed`, `unchanged`, `deleted`, `failed`) when the run covered source documents. Delivery is attempted up to 3 times (exponential backoff from 1 s, capped at 4 s); a non-2xx answer counts as a failure. If every attempt fails, `Reindex callback delivery failed; giving up` is logged: the run's result is unaffected and the callback is not re-sent. Dry runs and `path` reindexes of source references send no callback. A failing file never stops a run: it is logged and listed in `errors`, and the remaining files are still processed.
 
@@ -812,6 +832,7 @@ On shutdown, the watcher (v0.20.0+ order):
       "enabled": true,
       "provider": "anthropic",
       "model": "claude-haiku-5-5",
+      "maxTokens": 1024,
       "apiKey": "${ANTHROPIC_API_KEY}"
     },
     "retention": {
@@ -837,9 +858,13 @@ On shutdown, the watcher (v0.20.0+ order):
 | `author.name` | `string` | `"jeeves-watcher"` | Git commit author name, written to each repository's local git config at startup. |
 | `author.email` | `string` | `"watcher@localhost"` | Git commit author email. |
 | `commitMessage.enabled` | `boolean` | `true` | Enable AI-generated commit messages. |
-| `commitMessage.provider` | `string` | `"anthropic"` | LLM provider. |
-| `commitMessage.model` | `string` | `"claude-haiku-5-5"` | Model name. A model the provider answers with HTTP 404 (retired) is logged once per process, naming this key; commits then use the template message. |
-| `commitMessage.apiKey` | `string` | `undefined` | API key (`${ENV_VAR}` supported). Falls back to the provider key in the local OpenClaw config; without either, commits use a template message. |
+| `commitMessage.provider` | `string` | `"anthropic"` | `"anthropic"` (Anthropic Messages API) or `"bedrock"` (Amazon Bedrock Converse, v0.24.0+). Anything else: one warning, template messages. |
+| `commitMessage.model` | `string` | `"claude-haiku-5-5"` | Any model the provider serves. For `bedrock`, a Bedrock model id or system profile id (it contains a `.`, e.g. `us.anthropic.claude-haiku-5-5`) unless `inferenceProfileArn` is set; otherwise one warning and template messages. A model the provider answers with HTTP 404 (retired) is logged once per process, naming this key; commits then use the template message. |
+| `commitMessage.region` | `string` | see description | `bedrock` only (v0.24.0+): the AWS region. Default: the region in `inferenceProfileArn`, else `AWS_REGION`, else `AWS_DEFAULT_REGION`, else the AWS profile's, else (on EC2) the instance's. Must agree with the ARN (a config error otherwise). No region at all: one warning, template messages. |
+| `commitMessage.inferenceProfileArn` | `string` | `undefined` | `bedrock` only (v0.24.0+): an inference profile ARN, sent as the model id so spend is metered by the profile's tags. A 404 for it names this key. |
+| `commitMessage.maxTokens` | `number` | `1024` | Output-token budget of one request, reasoning included (v0.24.0+; 256 before). The message is still cut to 100 characters. |
+| `commitMessage.requestFields` | `object` | none | Model-specific request fields, sent as is (v0.24.0+): Converse `additionalModelRequestFields` for `bedrock`, merged into the request body for `anthropic`, where `model`, `max_tokens`, `system` and `messages` are a config error. See [Commit messages through Bedrock](#commit-messages-through-bedrock). |
+| `commitMessage.apiKey` | `string` | `undefined` | `anthropic` only: API key (`${ENV_VAR}` supported). Falls back to the provider key in the local OpenClaw config; without either, commits use a template message. Ignored for `bedrock` (one warning). |
 | `retention.maxAgeDays` | `number` | `30` | Squash commits older than this (min: 1). |
 | `retention.maxVersions` | `number` | `100` | Keep at most this many commits (min: 1). |
 | `retention.squashCron` | `string` | `"0 0 * * *"` | Cron schedule for squash (5-field format). |
@@ -847,6 +872,35 @@ On shutdown, the watcher (v0.20.0+ order):
 | `staleLockThresholdMs` | `number` | `60000` | Age in ms after which an `index.lock` is considered stale and force-removed (min: 5000). |
 | `maxConsecutiveFailures` | `number` | `5` | Circuit breaker: trip after this many consecutive commit failures (min: 1). Pending files are retained. |
 | `circuitBreakerCooldownMs` | `number` | `300000` | Cooldown in ms before a tripped breaker makes a single recovery attempt (min: 1000). |
+
+`commitMessage` is read at each commit (v0.24.0+): a config reload that changes it, or a root's override, applies at the next commit, with no restart. A setting that cannot work (no key for `anthropic`, no region or no Bedrock model id for `bedrock`) is warned about once per change, and commits use template messages until it is fixed. A failed request never stops the service: that commit uses the template message.
+
+### Commit messages through Bedrock
+
+**v0.24.0+**
+
+```json
+{
+  "vcs": {
+    "commitMessage": {
+      "provider": "bedrock",
+      "model": "us.anthropic.claude-haiku-5-5",
+      "inferenceProfileArn": "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abc123",
+      "requestFields": { "thinking": { "type": "disabled" } }
+    }
+  }
+}
+```
+
+The call is Bedrock `Converse` (system prompt, one user message, `inferenceConfig.maxTokens`), with the AWS credentials and IAM of the [Bedrock embedding provider](#amazon-bedrock) and a 15-second timeout. Claude Haiku 5.5 has no on-demand model id on Bedrock: use a system profile (`us.` or `global.`) or an application profile copied from one.
+
+`requestFields` is how a model's reasoning is set. The watcher does not interpret it; a field the model rejects is a `400`, logged as a warning, and that commit uses the template message. Tested on Bedrock (2026-12):
+
+| Model | `model` | `requestFields` |
+| --- | --- | --- |
+| Claude Haiku 5.5 | `us.anthropic.claude-haiku-5-5` | `{ "thinking": { "type": "disabled" } }`: Haiku reasons by default and can spend the budget before writing any text. |
+| Claude Opus 5.5 | `us.anthropic.claude-opus-5-5` | `{ "thinking": { "type": "adaptive" }, "output_config": { "effort": "low" } }`: Opus rejects `"disabled"` with a `400`. |
+| OpenAI GPT 6.2 Sol | `us.openai.gpt-6.2-sol` | `{ "reasoning": { "effort": "low" } }`. Slower than Claude; keep `maxTokens` at 1024 or more. |
 
 Retention defaults (30 days, 100 versions, daily midnight cron) apply automatically when `vcs.enabled` is `true`, even if the `retention` block is omitted.
 

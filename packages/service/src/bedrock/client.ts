@@ -1,9 +1,18 @@
 /**
  * @module bedrock/client
- * The one place a Bedrock runtime client is built (0.24.0 Design 1): region resolution, no SDK retries, a per-request timeout; clients cached by region and timeout for the process.
+ * The one place a Bedrock runtime client is built (0.24.0 Design 1): region resolution, no SDK retries, a per-request timeout, HTTP/1.1 keep-alive sockets; clients cached by region and timeout for the process.
  */
 
+import { Agent } from 'node:https';
+
 import { BedrockRuntimeClient } from '@aws-sdk/client-bedrock-runtime';
+import { NodeHttpHandler } from '@smithy/node-http-handler';
+
+/** Longest wait for a TCP and TLS connection to Bedrock. */
+const CONNECTION_TIMEOUT_MS = 10_000;
+
+/** Most sockets a client keeps open to Bedrock at once. */
+export const BEDROCK_MAX_SOCKETS = 50;
 
 /** The Bedrock keys of a config section. */
 export interface BedrockLocation {
@@ -61,7 +70,10 @@ const clients = new Map<string, BedrockRuntimeClient>();
 /**
  * A Bedrock runtime client for a region and timeout, built once per process.
  * Credentials come from the SDK's default chain; `maxAttempts: 1` leaves
- * retries and back-off to the watcher.
+ * retries and back-off to the watcher. Requests go over HTTP/1.1 on a
+ * keep-alive pool: the SDK's default handler for these options is HTTP/2,
+ * which puts every request of the process on one connection, so requests
+ * queue there after signing (slow fills, expired signatures).
  *
  * @param options - Region and request timeout.
  * @returns The cached client.
@@ -75,7 +87,14 @@ export function createBedrockClient(
     client = new BedrockRuntimeClient({
       ...(options.region ? { region: options.region } : {}),
       maxAttempts: 1,
-      requestHandler: { requestTimeout: options.requestTimeoutMs },
+      requestHandler: new NodeHttpHandler({
+        requestTimeout: options.requestTimeoutMs,
+        connectionTimeout: CONNECTION_TIMEOUT_MS,
+        httpsAgent: new Agent({
+          keepAlive: true,
+          maxSockets: BEDROCK_MAX_SOCKETS,
+        }),
+      }),
     });
     clients.set(key, client);
   }

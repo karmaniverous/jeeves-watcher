@@ -149,6 +149,11 @@ export {
 export { type ValuesIndex, ValuesManager } from './values';
 export type {
   CircuitBreakerSnapshot,
+  CommitMessageClient,
+  CommitMessageInput,
+  CommitMessageModel,
+  CommitMessageSource,
+  CommitMessageWriter,
   ResolvedWatchRoot,
   VcsBreakerState,
 } from './vcs';
@@ -166,6 +171,7 @@ export {
   type VcsManagerOptions,
 } from './vcs';
 export type {
+  CollectionEmbeddingState,
   CollectionInfo,
   PayloadFieldSchema,
   ScrolledPoint,

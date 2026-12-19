@@ -1,6 +1,6 @@
 /**
  * @module watcher/changeSource/restart.test
- * The D196 restart seam: parcel never unsubscribes on Windows only, the log line names the cause and exit code (root and error only when given), and the fallback restarter exits once with the restart code.
+ * The D196 restart seam: parcel never unsubscribes on Windows only, the log line names the cause, its reason and the exit code (root and error only when given), and the fallback restarter exits once with the restart code.
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -42,6 +42,19 @@ describe('restart seam (D196)', () => {
       root: '/r',
       err: { message: 'boom' },
     });
+  });
+
+  it('says why per cause, and to start again without a service manager', () => {
+    const logger = createMockLogger();
+    logRestart(logger as never, { cause: 'embedding-config-changed' });
+    const [, message] = logger.warn.mock.lastCall as [unknown, string];
+    expect(message).toMatch(
+      /^Exiting for a service-manager restart \(embedding-config-changed\): the embedding or vectorStore config changed/,
+    );
+    expect(message).toContain(
+      'without a service manager, start the watcher again',
+    );
+    expect(message).not.toContain('parcel');
   });
 
   it('the fallback restarter logs and exits once', () => {

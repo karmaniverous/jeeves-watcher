@@ -12,8 +12,8 @@ import type pino from 'pino';
 import { normalizeError } from '../util/normalizeError';
 import { BatchCommitter } from './BatchCommitter';
 import type { CircuitBreakerSnapshot } from './CommitCircuitBreaker';
+import type { CommitMessageInput } from './commitMessage/source';
 import { CommitMessageBuilder } from './CommitMessageBuilder';
-import type { CommitMessageGenerator } from './CommitMessageGenerator';
 import { CommitQueue } from './CommitQueue';
 import { listDeletedTrackedPaths } from './gitIndex';
 import { OverCapWarnings } from './OverCapWarnings';
@@ -63,7 +63,7 @@ export class VcsManager {
     rootPath: string,
     config: VcsConfig,
     logger: pino.Logger,
-    commitMessageGenerator?: CommitMessageGenerator,
+    commitMessageGenerator?: CommitMessageInput,
     remoteUrl?: string,
     accessToken?: string,
     options: VcsManagerOptions = {},

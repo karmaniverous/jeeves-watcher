@@ -5,49 +5,13 @@
 
 import { z } from 'zod';
 
-import { VCS_DEFAULTS } from '../defaults.js';
 import { byteSizeSchema } from './byteSize.js';
+import { vcsCommitMessageConfigSchema } from './vcsCommitMessage.js';
 
-const COMMIT_MESSAGE_DEFAULTS = VCS_DEFAULTS.commitMessage;
-
-/**
- * Commit message generation configuration.
- */
-export const vcsCommitMessageConfigSchema = z.object({
-  /** Whether AI-generated commit messages are enabled. */
-  enabled: z
-    .boolean()
-    .default(COMMIT_MESSAGE_DEFAULTS.enabled)
-    .describe(
-      `Enable AI-generated commit messages. Default: ${String(COMMIT_MESSAGE_DEFAULTS.enabled)}.`,
-    ),
-  /** AI provider for commit message generation. */
-  provider: z
-    .string()
-    .default(COMMIT_MESSAGE_DEFAULTS.provider)
-    .describe(
-      `AI provider for commit message generation. Default: "${COMMIT_MESSAGE_DEFAULTS.provider}".`,
-    ),
-  /** AI model for commit message generation. */
-  model: z
-    .string()
-    .default(COMMIT_MESSAGE_DEFAULTS.model)
-    .describe(
-      `AI model for commit message generation. Default: "${COMMIT_MESSAGE_DEFAULTS.model}". A model the provider has retired (HTTP 404) is logged once per process; commit messages then fall back to the template.`,
-    ),
-  /** API key for commit message provider. Supports env var substitution. */
-  apiKey: z
-    .string()
-    .optional()
-    .describe(
-      'API key for commit message provider. Supports env var substitution (e.g., "${ANTHROPIC_API_KEY}").',
-    ),
-});
-
-/** Commit message generation configuration. */
-export type VcsCommitMessageConfig = z.infer<
-  typeof vcsCommitMessageConfigSchema
->;
+export {
+  type VcsCommitMessageConfig,
+  vcsCommitMessageConfigSchema,
+} from './vcsCommitMessage.js';
 
 /**
  * VCS retention policy configuration.

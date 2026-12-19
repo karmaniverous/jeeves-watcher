@@ -14,6 +14,8 @@ interface ConfigWatcherOptions {
   debounceMs: number;
   logger: pino.Logger;
   onChange: () => void | Promise<void>;
+  /** Called first on stop: drop reloads still waiting. */
+  onStop?: () => void;
 }
 
 /**
@@ -59,6 +61,7 @@ export class ConfigWatcher {
   }
 
   async stop(): Promise<void> {
+    this.options.onStop?.();
     if (this.debounce) {
       clearTimeout(this.debounce);
       this.debounce = undefined;

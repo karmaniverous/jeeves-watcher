@@ -40,13 +40,22 @@ describe('EventQueue start/stop', () => {
     await vi.advanceTimersByTimeAsync(20); // queued, not started
     queue.enqueue(event('/debouncing'), fn);
 
+    expect(queue.isShuttingDown()).toBe(false);
     await queue.stop();
+    expect(queue.isShuttingDown()).toBe(true);
     queue.enqueue(event('/late'), fn);
     queue.start();
     await vi.advanceTimersByTimeAsync(50);
 
     expect(fn).not.toHaveBeenCalled();
     await expect(queue.drain()).resolves.toBeUndefined();
+  });
+
+  it('reports shutting down from beginShutdown, before any stop', () => {
+    const queue = new EventQueue({ debounceMs: 10, concurrency: 1 });
+    expect(queue.isShuttingDown()).toBe(false);
+    queue.beginShutdown();
+    expect(queue.isShuttingDown()).toBe(true);
   });
 
   it('stop resolves after in-flight work and releases drain waiters', async () => {

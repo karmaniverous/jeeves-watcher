@@ -6,6 +6,7 @@
  * no longer happens is noticed and removed.
  */
 
+import { stripCommitMessage024 } from './departures024';
 import type { WireRecord } from './scenarios';
 
 /** One approved departure. */
@@ -190,6 +191,7 @@ function stripNewConfigKeys(received: WireRecord): {
   }
   body = step((value) => stripTooLargeIssueType(value, counter), body);
   body = step((value) => restoreCommitMessageModel(value, counter), body);
+  body = step((value) => stripCommitMessage024(value, counter), body);
   // Every departure must still happen, or one of them is stale.
   const stripped = counts.every((n) => n > 0) ? counter.n : 0;
   return { record: { ...received, body }, stripped };
@@ -227,7 +229,7 @@ function stripNewHealthKeys(received: WireRecord): {
 
 const CONFIG_KEYS: WireDeparture = {
   reason:
-    'P5 B2: watch.paths[].vcs gains maxFileBytes (D80 via the D12 per-root override), approved departure D185; P9 B5a: issues[].type gains too_large (D44); P11 B5b: watch gains reconcileIntervalMs (D111); P13 C2: watch gains changeSource (D125); P13a: watch gains indexCheckOnStart (D197), Design 2; #308: vcs.commitMessage.model default claude-haiku-5-5 (claude-haiku-4-0 retired)',
+    'P5 B2: watch.paths[].vcs gains maxFileBytes (D80 via the D12 per-root override), approved departure D185; P9 B5a: issues[].type gains too_large (D44); P11 B5b: watch gains reconcileIntervalMs (D111); P13 C2: watch gains changeSource (D125); P13a: watch gains indexCheckOnStart (D197), Design 2; #308: vcs.commitMessage.model default claude-haiku-5-5 (claude-haiku-4-0 retired); 0.24.0 Design 5: vcs.commitMessage gains region, inferenceProfileArn, maxTokens, requestFields',
   strip: stripNewConfigKeys,
 };
 

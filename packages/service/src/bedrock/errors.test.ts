@@ -65,6 +65,27 @@ describe('classifyBedrockError', () => {
     });
   });
 
+  it('an expired signature is transient; another signature fault is not', () => {
+    const fault = (message: string) =>
+      Object.assign(new Error(message), {
+        name: 'InvalidSignatureException',
+        $fault: 'client',
+        $metadata: { httpStatusCode: 403 },
+      });
+    expect(
+      classifyBedrockError(
+        fault(
+          'Signature expired: 20261219T030000Z is now earlier than 20261219T030500Z',
+        ),
+      ),
+    ).toMatchObject({ kind: 'transient', status: 403 });
+    expect(
+      classifyBedrockError(
+        fault('The request signature we calculated does not match'),
+      ).kind,
+    ).toBe('permanent');
+  });
+
   it.each([
     ['AccessDeniedException', 403],
     ['ValidationException', 400],

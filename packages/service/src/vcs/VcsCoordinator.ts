@@ -8,7 +8,6 @@ import { resolve } from 'node:path';
 
 import {
   normalizeWatchPaths,
-  VCS_DEFAULTS,
   type VcsConfig,
   type VcsHealth,
   vcsRetentionConfigSchema,
@@ -17,10 +16,9 @@ import type pino from 'pino';
 
 import type { JeevesWatcherConfig } from '../config/types';
 import { normalizeSlashes } from '../util/normalizeSlashes';
-import { CommitMessageGenerator } from './CommitMessageGenerator';
+import { createCommitMessageSource } from './commitMessage/source';
 import { findRootForPath, normalizePathCase } from './gitExec';
 import { resolveMaxFileBytes, watchRootOf } from './maxFileBytes';
-import { resolveCommitMessageApiKey } from './resolveCommitMessageApiKey';
 import { VcsManager } from './VcsManager';
 import { createWatchScope, type WatchScope } from './watchScope';
 
@@ -37,7 +35,8 @@ export class VcsCoordinator {
    * @param config - Config at construction (roots, remotes, retention).
    * @param logger - Logger.
    * @param getConfig - Live config, for settings read at each staging
-   *   (`vcs.maxFileBytes`, D67). Default: the construction config.
+   *   (`vcs.maxFileBytes`, D67) and each commit (`vcs.commitMessage`,
+   *   0.24.0 Design 10). Default: the construction config.
    */
   constructor(
     config: JeevesWatcherConfig,
@@ -73,26 +72,12 @@ export class VcsCoordinator {
         retention: mergedRetention,
       };
 
-      // Create CommitMessageGenerator if AI commit messages are configured
-      const cmConfig = mergedConfig.commitMessage;
-      const rootLogger = logger.child({ vcsRoot: resolvedRoot });
-      const resolvedApiKey =
-        cmConfig?.enabled !== false
-          ? resolveCommitMessageApiKey(
-              cmConfig?.provider ?? VCS_DEFAULTS.commitMessage.provider,
-              cmConfig?.apiKey,
-              rootLogger,
-            )
-          : undefined;
-      const generator =
-        cmConfig?.enabled !== false && resolvedApiKey
-          ? new CommitMessageGenerator(
-              cmConfig?.provider ?? VCS_DEFAULTS.commitMessage.provider,
-              cmConfig?.model ?? VCS_DEFAULTS.commitMessage.model,
-              resolvedApiKey,
-              rootLogger,
-            )
-          : undefined;
+      // Commit-message settings are read at each commit (Design 10).
+      const generator = createCommitMessageSource(
+        getConfig,
+        resolvedRoot,
+        logger.child({ vcsRoot: resolvedRoot }),
+      );
 
       // Resolve remote config: per-root overrides fall back to root-level defaults
       const remoteUrl = entry.vcs?.remote;

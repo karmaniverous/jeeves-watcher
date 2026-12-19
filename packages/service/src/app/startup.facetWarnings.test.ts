@@ -95,11 +95,14 @@ describe('JeevesWatcher: facet warnings', () => {
     await rm(stateDir, { recursive: true, force: true, maxRetries: 5 });
   });
 
+  /** One harness config per file: a reload naming another collection restarts. */
+  const base = createTestConfig();
+
   /** The config of these tests, with the given rules. */
   const configWith = (
     inferenceRules: InferenceRule[],
   ): JeevesWatcherConfig => ({
-    ...createTestConfig(),
+    ...base,
     stateDir,
     configWatch: { enabled: true },
     inferenceRules,

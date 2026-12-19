@@ -45,7 +45,11 @@ describe('JeevesWatcher.stop', () => {
     w.configWatcher = { stop: steps.configWatcherStop };
     w.server = { close: steps.serverClose };
     w.watcher = { stop: steps.watcherStop };
-    w.queue = { drain: steps.queueDrain, stop: steps.queueStop };
+    w.queue = {
+      beginShutdown: vi.fn(),
+      drain: steps.queueDrain,
+      stop: steps.queueStop,
+    };
     w.sourceQueue = {
       drain: steps.sourceQueueDrain,
       stop: steps.sourceQueueStop,

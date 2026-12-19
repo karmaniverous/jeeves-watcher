@@ -1,11 +1,12 @@
 /**
  * @module app/shutdown.test
- * shutdownComponents order and safety: the API server closes before producers stop and queues drain and stop; a hung server close warns and shutdown continues; stores close only when every queue stop finished and no producer reported a run still going. drainQueues stops after a drain timeout and reports whether every stop finished (fake timers).
+ * shutdownComponents order and safety: the API server closes before producers stop and queues drain and stop; a hung server close warns and shutdown continues; a real file queue reads as shutting down to work waiting on its drain; stores close only when every queue stop finished and no producer reported a run still going. drainQueues stops after a drain timeout and reports whether every stop finished (fake timers).
  */
 
 import type pino from 'pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { EventQueue } from '../queue';
 import { drainQueues, settlesWithin, shutdownComponents } from './shutdown';
 
 const hang = () => new Promise<void>(() => undefined);
@@ -28,7 +29,13 @@ function components(sourceStop: () => Promise<void>) {
     parts: {
       server: { close: log('server close') },
       producers: [{ stop: log('watcher stop') }, undefined],
-      queue: { drain: log('queue drain'), stop: log('queue stop') },
+      queue: {
+        beginShutdown: () => {
+          order.push('queue shutting down');
+        },
+        drain: log('queue drain'),
+        stop: log('queue stop'),
+      },
       sourceQueue: {
         drain: log('source drain'),
         stop: () => {
@@ -58,6 +65,7 @@ describe('shutdownComponents', () => {
     const { order, parts } = components(() => Promise.resolve());
     await shutdownComponents(parts, 1000, undefined);
     expect(order).toEqual([
+      'queue shutting down',
       'server close',
       'watcher stop',
       'queue drain',
@@ -119,15 +127,40 @@ describe('shutdownComponents', () => {
       { timeoutMs: 1000, step: 'API server close' },
       'API server close timeout hit, forcing shutdown',
     );
-    expect(order[0]).toBe('watcher stop');
+    expect(order[1]).toBe('watcher stop');
     expect(store.close).toHaveBeenCalledOnce();
+  });
+
+  it('a real file queue reads as shutting down to work that waited on its drain', async () => {
+    vi.useRealTimers();
+    const queue = new EventQueue({ debounceMs: 0, concurrency: 1 });
+    queue.start();
+    let release: () => void = () => undefined;
+    queue.enqueue({ type: 'modify', path: '/a', priority: 'normal' }, () => {
+      return new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const seen = queue.drain().then(() => queue.isShuttingDown());
+    const done = shutdownComponents({ queue }, 1000, undefined);
+    release();
+    expect(await seen).toBe(true);
+    await done;
   });
 
   it('leaves stores open when the file queue stop times out', async () => {
     const { order, store, parts } = components(() => Promise.resolve());
     const { logger } = warnLogger();
     const done = shutdownComponents(
-      { ...parts, queue: { drain: () => Promise.resolve(), stop: hang } },
+      {
+        ...parts,
+        queue: {
+          beginShutdown: vi.fn(),
+          drain: () => Promise.resolve(),
+          stop: hang,
+        },
+      },
       1000,
       logger,
     );
@@ -151,7 +184,11 @@ describe('drainQueues', () => {
   it('stops the file queue after a drain timeout; idle when the stop finishes', async () => {
     const stop = vi.fn().mockResolvedValue(undefined);
     const { warn, logger } = warnLogger();
-    const done = drainQueues({ queue: { drain: hang, stop } }, 500, logger);
+    const done = drainQueues(
+      { queue: { beginShutdown: vi.fn(), drain: hang, stop } },
+      500,
+      logger,
+    );
     await vi.advanceTimersByTimeAsync(500);
     expect(await done).toBe(true);
     expect(stop).toHaveBeenCalledOnce();
@@ -180,7 +217,11 @@ describe('drainQueues', () => {
     const { warn, logger } = warnLogger();
     const done = drainQueues(
       {
-        queue: { drain: () => Promise.resolve(), stop: hang },
+        queue: {
+          beginShutdown: vi.fn(),
+          drain: () => Promise.resolve(),
+          stop: hang,
+        },
         sourceQueue: { drain: () => Promise.resolve(), stop: sourceStop },
       },
       500,

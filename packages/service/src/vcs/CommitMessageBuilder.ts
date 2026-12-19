@@ -6,7 +6,10 @@
 import type pino from 'pino';
 
 import { normalizeError } from '../util/normalizeError';
-import type { CommitMessageGenerator } from './CommitMessageGenerator';
+import type {
+  CommitMessageInput,
+  CommitMessageSource,
+} from './commitMessage/source';
 import { runGit } from './runGit';
 import type { PendingReversion } from './types';
 
@@ -17,16 +20,25 @@ import type { PendingReversion } from './types';
 export class CommitMessageBuilder {
   private readonly rootPath: string;
   private readonly logger: pino.Logger;
-  private readonly generator: CommitMessageGenerator | undefined;
+  private readonly generator: CommitMessageSource;
 
+  /**
+   * @param rootPath - The root directory.
+   * @param logger - Logger.
+   * @param generator - A fixed generator, or a source read at each commit
+   *   (0.24.0 Design 10); absent, every message is the template.
+   */
   constructor(
     rootPath: string,
     logger: pino.Logger,
-    generator?: CommitMessageGenerator,
+    generator?: CommitMessageInput,
   ) {
     this.rootPath = rootPath;
     this.logger = logger;
-    this.generator = generator;
+    this.generator =
+      typeof generator === 'function'
+        ? generator
+        : () => Promise.resolve(generator);
   }
 
   /**
@@ -77,13 +89,11 @@ export class CommitMessageBuilder {
       pendingReversions,
     );
 
-    if (!this.generator) {
-      return templateMessage;
-    }
-
     try {
+      const generator = await this.generator();
+      if (!generator) return templateMessage;
       const diffSummary = await this.getStagedDiff();
-      const aiMessage = await this.generator.generate(files, diffSummary);
+      const aiMessage = await generator.generate(files, diffSummary);
 
       if (!aiMessage) {
         this.logger.warn(

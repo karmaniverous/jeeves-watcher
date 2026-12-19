@@ -332,15 +332,16 @@
                                   "enum": [
                                     "watch-config-changed",
                                     "subscription-error",
-                                    "root-gone"
+                                    "root-gone",
+                                    "embedding-config-changed"
                                   ],
-                                  "description": "Why the previous process exited for a service-manager restart (D196)."
+                                  "description": "Why the previous process exited for a service-manager restart (D196); embedding-config-changed: a config reload changed the embedding or vectorStore section (0.24.0)."
                                 },
                                 {
                                   "type": "null"
                                 }
                               ],
-                              "description": "Why the previous process exited for a service-manager restart (D196: on Windows parcel never unsubscribes, so a watcher rebuild or a subscription recovery restarts the process); null when this process did not start after such an exit."
+                              "description": "Why the previous process exited for a service-manager restart (D196: on Windows parcel never unsubscribes, so a watcher rebuild or a subscription recovery restarts the process; on any platform, a reload that changed the embedding or vectorStore section restarts it); null when this process did not start after such an exit."
                             },
                             "lastRestartAt": {
                               "description": "When the previous process asked for that restart (ISO); null with lastRestartCause.",

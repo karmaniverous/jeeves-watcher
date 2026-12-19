@@ -32,6 +32,17 @@ const TRANSIENT = new Set([
   'AbortError',
 ]);
 
+/**
+ * A signature that expired before AWS read the request (it waited too long
+ * after signing): a retry signs again. Any other signature fault (wrong
+ * keys, clock skew) stays permanent.
+ */
+function signatureExpired(name: string, text: string): boolean {
+  return (
+    name === 'InvalidSignatureException' && /signature expired/i.test(text)
+  );
+}
+
 /** Errors without a response that no retry can fix. */
 const PERMANENT_WITHOUT_RESPONSE = new Set(['CredentialsProviderError']);
 
@@ -45,8 +56,8 @@ interface SdkErrorFields {
 
 /**
  * Classify a Bedrock call's error: throttling and quota errors are
- * rate-limited; server faults, timeouts and network errors (no response)
- * are transient; every other error (access, validation, a missing model, a
+ * rate-limited; server faults, timeouts, network errors (no response) and
+ * an expired signature are transient; every other error (access, validation, a missing model, a
  * model error, missing credentials) is permanent.
  *
  * @param error - What the SDK call threw.
@@ -66,7 +77,9 @@ export function classifyBedrockError(error: unknown): BedrockFailure {
   if (RATE_LIMITED.has(name)) {
     return { kind: 'rate_limited', ...withStatus, message };
   }
-  if (TRANSIENT.has(name)) return { kind: 'transient', ...withStatus, message };
+  if (TRANSIENT.has(name) || signatureExpired(name, text)) {
+    return { kind: 'transient', ...withStatus, message };
+  }
   if (status === 429) return { kind: 'rate_limited', status, message };
   if (fields.$fault === 'server' || (status !== undefined && status >= 500)) {
     return { kind: 'transient', ...withStatus, message };
