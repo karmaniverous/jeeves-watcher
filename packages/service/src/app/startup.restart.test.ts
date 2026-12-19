@@ -1,6 +1,6 @@
 /**
  * @module app/startup.restart.test
- * The app and D196: it builds its restarter from the factory over its state dir and hands it to the watcher; a start after an exit for a restart reads the record, reports its cause in `health.changeSource`, runs the reindex the reload deferred and clears the record, which a refused start keeps. Stubbed factories; temp state dir.
+ * The app and D196: it builds its restarter from the factory over its state dir and hands it to the watcher; a start after an exit for a restart reads the record, reports its cause in `health.changeSource`, clears the record and runs the reindex the reload deferred once the initial scan is done and the queue has drained, which a refused start keeps. Stubbed factories; temp state dir.
  */
 
 import { existsSync, writeFileSync } from 'node:fs';
@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { executeReindex } from '../api/executeReindex';
+import type { InitialScanTracker } from '../api/InitialScanTracker';
 import { createTestConfig } from '../test/helpers';
 import type { ChangeSourceHealthTracker } from '../watcher/ChangeSourceHealthTracker';
 import type { JeevesWatcherFactories } from './factories';
@@ -104,7 +105,7 @@ describe('JeevesWatcher startup: exit for a restart (D196)', () => {
     expect(executeReindex).not.toHaveBeenCalled();
   });
 
-  it('after an exit for a restart, reports its cause and runs the deferred reindex', async () => {
+  it('after an exit for a restart, reports its cause and runs the deferred reindex once the initial scan is done and the queue has drained', async () => {
     const record = join(stateDir, RESTART_RECORD_FILE);
     writeFileSync(
       record,
@@ -120,8 +121,22 @@ describe('JeevesWatcher startup: exit for a restart (D196)', () => {
       lastRestartAt: '2026-11-05T16:00:00.000Z',
     });
     expect(existsSync(record)).toBe(false);
-    expect(executeReindex).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
-      scope: 'rules',
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(executeReindex).not.toHaveBeenCalled();
+    const [, , , , wiring] = createFileSystemWatcher.mock.calls[0] as [
+      unknown,
+      unknown,
+      unknown,
+      unknown,
+      { initialScanTracker: InitialScanTracker },
+    ];
+    wiring.initialScanTracker.start();
+    wiring.initialScanTracker.complete();
+    await vi.waitFor(() => {
+      expect(executeReindex).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        { scope: 'rules' },
+      );
     });
   });
 

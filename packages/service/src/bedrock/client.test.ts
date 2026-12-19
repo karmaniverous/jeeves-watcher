@@ -3,9 +3,13 @@
  * Bedrock region resolution (key, profile ARN, SDK) and the cached client factory (no SDK retries, per-request timeout).
  */
 
+import { Agent } from 'node:https';
+
+import { NodeHttpHandler } from '@smithy/node-http-handler';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  BEDROCK_MAX_SOCKETS,
   clientRegion,
   createBedrockClient,
   resolveBedrockRegion,
@@ -91,13 +95,20 @@ describe('createBedrockClient', () => {
       createBedrockClient({ region: 'ap-south-1', requestTimeoutMs: 2000 }),
     ).not.toBe(a);
     expect(await a.config.maxAttempts()).toBe(1);
-    // The timeout reaches the SDK's HTTP handler.
-    const handler = a.config.requestHandler as unknown as {
-      configProvider: Promise<unknown>;
+    // HTTP/1.1 on a keep-alive pool (the SDK's default here is one HTTP/2
+    // connection for the whole process), with the timeout.
+    const handler = a.config.requestHandler;
+    expect(handler).toBeInstanceOf(NodeHttpHandler);
+    const { configProvider } = handler as unknown as {
+      configProvider: Promise<{ requestTimeout: number; httpsAgent: Agent }>;
     };
-    await expect(handler.configProvider).resolves.toMatchObject({
-      requestTimeout: 1000,
-    });
+    const resolved = await configProvider;
+    expect(resolved.requestTimeout).toBe(1000);
+    expect(resolved.httpsAgent).toBeInstanceOf(Agent);
+    expect(resolved.httpsAgent.maxSockets).toBe(BEDROCK_MAX_SOCKETS);
+    expect(
+      (resolved.httpsAgent as Agent & { keepAlive: boolean }).keepAlive,
+    ).toBe(true);
     expect(await clientRegion(a)).toBe('ap-south-1');
   });
 

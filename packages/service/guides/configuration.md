@@ -358,7 +358,7 @@ The provider calls Bedrock `InvokeModel` through the AWS SDK. Credentials come f
 - **Documents and queries.** Cohere embeds a document and a search query differently: indexed chunks are sent as `search_document`, the query of `POST /search` as `search_query`.
 - **Size.** Every request asks for `dimensions` values (`output_dimension`; Cohere Embed v4 offers 256, 512, 1024 and 1536). Over-long texts are cut on the right rather than failing (`truncate: RIGHT`).
 - **Check at startup.** The provider embeds one probe text. A size the model does not return, a missing region, or an access or validation error (`403`, `400`, including a model the account has not subscribed to) stops the service, naming the model. A transient failure (throttling, a `5xx`, a network error or timeout) only logs a warning.
-- **Errors.** Throttling (`ThrottlingException`, `ServiceQuotaExceededException`) goes to the shared limiter as a `429` (Bedrock sends no `Retry-After`, so the limiter's backoff applies). Server errors, timeouts and network errors are retried (5 attempts, each taking its items from the limiter). Access, validation, missing-model and model errors are not retried: the document gets an `embedding_error` issue, and `health.embedding` reports `http_<status>`. The SDK makes no retries of its own; each request times out after 60 seconds.
+- **Errors.** Throttling (`ThrottlingException`, `ServiceQuotaExceededException`) goes to the shared limiter as a `429` (Bedrock sends no `Retry-After`, so the limiter's backoff applies). Server errors, timeouts, network errors and an expired request signature (a request that waited too long after signing) are retried (5 attempts, each taking its items from the limiter). Access, validation, missing-model and model errors are not retried: the document gets an `embedding_error` issue, and `health.embedding` reports `http_<status>`. The SDK makes no retries of its own; each request times out after 60 seconds. Requests go over HTTP/1.1 on a pool of keep-alive connections (at most 50), not over the SDK's default single HTTP/2 connection, on which a busy process's requests queued.
 - **Rate limit.** The default `rateLimitPerMinute` (4000) was sized for Gemini. Bedrock quotas are per account and region and shared by every instance there; size it from the account's quota ([Sizing for Bedrock](./deployment.md#sizing-ratelimitperminute-for-bedrock)).
 
 #### Mock (Testing)
@@ -418,7 +418,7 @@ At every start:
 | Records nothing (built before 0.24.0) | Adopted: the configured embedding is recorded (one collection update, no reindex). An install that changed model without changing size before upgrading cannot be detected. |
 | The Qdrant server keeps no collection metadata | One warning; the model check is skipped. |
 
-To change the embedding model or size, set a new `vectorStore.collectionName` with the new `embedding`: the start creates the new collection and indexes every watched file into it, and the old collection stays until you delete it, so going back is restoring the old settings. With `configWatch.enabled` (the default) you only edit the config: the service checks the change and restarts itself, and the restarted process runs a `full` reindex to add source documents (see below). With it off, restart the watcher and run a `full` reindex (`POST /reindex`). The service never deletes or re-creates a collection itself.
+To change the embedding model or size, set a new `vectorStore.collectionName` with the new `embedding`: the start creates the new collection and indexes every watched file into it, and the old collection stays until you delete it, so going back is restoring the old settings. With `configWatch.enabled` (the default) you only edit the config: the service checks the change and restarts itself, and the restarted process carries the old collection's source documents over (see below). With it off, restart the watcher yourself; a reindex cannot add source documents to the new collection (it finds them in the collection it runs on), so notify them again. The service never deletes or re-creates a collection itself.
 
 ### Changing the embedding at runtime
 
@@ -432,9 +432,9 @@ The embedding provider, the rate limiter and the collection are built at start, 
 | Result | What happens |
 | --- | --- |
 | A start check fails, the collection holds another size or records another provider or model, or Qdrant cannot be read | **Refused.** An error is logged naming what differs and the fix; the service keeps running on its current `embedding` and `vectorStore`, and the rest of the reload (rules, watch paths, commit messages) applies. The next start would refuse the same config. |
-| The collection does not exist | **Restart** (cause `embedding-config-changed`), then the new process creates the collection, indexes every watched file into it, and runs a `full` reindex for source documents. Search is partial until it finishes; `GET /status` `health.collection.pointCount` shows progress. |
+| The collection does not exist | **Restart** (cause `embedding-config-changed`), then the new process creates the collection and its initial scan indexes every watched file into it. Once the scan is done and the file queue has drained, it carries the source documents of the old collection over: each is retrieved again through its source's callback and embedded into the new collection. A new collection on another Qdrant `url` gets no source documents (one warning); notify them again. Search is partial until all this finishes; `GET /status` `health.collection.pointCount` shows progress. |
 | The same collection is kept (a new `inferenceProfileArn`, `region`, `rateLimitPerMinute`, `concurrency`, chunking or `payloadIndexes`) | **Restart**, no reindex. |
-| Another existing collection that matches (going back to the old one) | **Restart**, then the `configWatch.reindex` scope runs, as for any config change; the start's pass re-indexes files changed meanwhile. |
+| Another existing collection that matches (going back to the old one) | **Restart**; the start's scan re-indexes files changed meanwhile, then, once the file queue has drained, the `configWatch.reindex` scope runs, as for any config change. |
 
 The restart is the process exiting with code 75 for the service manager to start it again (NSSM, systemd's `Restart=on-failure`; see the [deployment guide](./deployment.md)); `GET /status` reports `health.changeSource.lastRestartCause: "embedding-config-changed"`. A watcher run in the foreground exits, and the log says to start it again. The old process writes nothing with the new settings: nothing reaches a collection with the wrong model.
 
@@ -722,7 +722,7 @@ Contents:
 - `issues.json`: open processing issues, as returned by `GET /issues`
 - `values.v8`: the values index behind `GET /search/facets` and the rule `values` in `GET /config`
 - `parcel-sentinel/`: an empty directory the parcel source subscribes briefly when it rebuilds its Linux subscriptions
-- `restart.json`: on Windows under parcel, the cause of the last exit for a restart (and a deferred `configWatch.reindex`), read and removed by the next start
+- `restart.json`: the cause of the last exit for a restart (on Windows under parcel, and from v0.24.0 for an embedding change), with the work deferred to the next start (a `configWatch.reindex`, the collection whose source documents to carry over), read and removed by the next start
 
 The enrichment store is the only file that cannot be regenerated: back it up (see [Deployment](./deployment.md)). With VCS enabled, `stateDir` must not be equal to, inside, or a parent of any watch root; startup fails otherwise. Keep it out of the watched paths in any case (or add it to `watch.ignored`) so its files are not indexed.
 
@@ -742,7 +742,7 @@ The enrichment store is the only file that cannot be regenerated: back it up (se
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `callbackUrl` | `string` (URL) | `undefined` | URL to `POST` a JSON summary to when a reindex run completes. |
-| `concurrency` | `integer` (≥ 1) | `50` | Items a reindex works on at once: files, source documents submitted to the notify queue, and stored-rule lookups (issue-source discovery, `POST /reindex` with `source`). |
+| `concurrency` | `integer` (≥ 1) | `50` | Items a reindex works on at once: files, source documents submitted to the notify queue, and stored-rule lookups (issue-source discovery, `POST /reindex` with `source`). A reindex processes files itself, outside the file event queue, so `embedding.concurrency` does not bound it: provider calls during a reindex are bounded by this value and by `embedding.rateLimitPerMinute`. |
 
 The callback body is `{ scope, filesProcessed, durationMs, errors, sources? }`: `errors` lists the failed file paths, then the failed source references (or the run's error message when the run failed as a whole), and `sources` counts the source outcomes (`indexed`, `unchanged`, `deleted`, `failed`) when the run covered source documents. Delivery is attempted up to 3 times (exponential backoff from 1 s, capped at 4 s); a non-2xx answer counts as a failure. If every attempt fails, `Reindex callback delivery failed; giving up` is logged: the run's result is unaffected and the callback is not re-sent. Dry runs and `path` reindexes of source references send no callback. A failing file never stops a run: it is logged and listed in `errors`, and the remaining files are still processed.
 

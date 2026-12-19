@@ -1,6 +1,6 @@
 /**
  * @module app/processRestarter.test
- * The app's exit for a restart (D196): logs the cause, writes the restart record, stops gracefully and then exits with the restart code (also after a failed stop, and at the deadline when the stop hangs), exits once, and lets a later request add a deferred reindex; the next start reads the record, reports it, and clears it only after the start succeeded (never a newer record); an unreadable record is ignored. Temp state dirs.
+ * The app's exit for a restart (D196): logs the cause, writes the restart record, stops gracefully and then exits with the restart code (also after a failed stop, and at the deadline when the stop hangs), exits once, and lets a later request add deferred work (reindex, sources to carry) the record lacks; the next start reads the record, reports it, clears it only after the start succeeded (never a newer record) and hands its deferred work to the follow-up; an unreadable record is ignored. Temp state dirs.
  */
 
 import {
@@ -15,7 +15,6 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { executeReindex } from '../api/executeReindex';
 import { createMockLogger } from '../test/parcelStub';
 import { RESTART_EXIT_CODE } from '../watcher/changeSource/restart';
 import {
@@ -26,10 +25,10 @@ import {
   RESTART_RECORD_FILE,
   resumeAfterRestart,
 } from './processRestarter';
+import { runRestartFollowUp } from './restartFollowUp';
 
-vi.mock('../api/executeReindex', async (importActual) => ({
-  ...(await importActual<Record<string, unknown>>()),
-  executeReindex: vi.fn().mockResolvedValue(undefined),
+vi.mock('./restartFollowUp', () => ({
+  runRestartFollowUp: vi.fn().mockResolvedValue(undefined),
 }));
 
 const AT = new Date('2026-11-05T16:00:00.000Z');
@@ -117,23 +116,33 @@ describe('process restarter (D196)', () => {
       at: AT.toISOString(),
       reindex: 'full',
     });
+    r.restart({ cause: 'embedding-config-changed', sourcesFrom: 'a' });
+    r.restart({ cause: 'embedding-config-changed', sourcesFrom: 'b' });
+    expect(onDisk()).toEqual({
+      cause: 'subscription-error',
+      at: AT.toISOString(),
+      reindex: 'full',
+      sourcesFrom: 'a',
+    });
   });
 
-  it('carries the deferred reindex of a record not yet cleared into a restart during the start', () => {
+  it('carries the deferred work of a record not yet cleared into a restart during the start, the request first', () => {
     writeFileSync(
       recordPath(),
       JSON.stringify({
         cause: 'watch-config-changed',
         at: '2026-11-05T15:00:00.000Z',
         reindex: 'rules',
+        sourcesFrom: 'a',
       }),
     );
     const { restarter: r } = restarter(() => new Promise(() => undefined));
-    r.restart({ cause: 'root-gone' });
+    r.restart({ cause: 'embedding-config-changed', sourcesFrom: 'b' });
     expect(onDisk()).toEqual({
-      cause: 'root-gone',
+      cause: 'embedding-config-changed',
       at: AT.toISOString(),
       reindex: 'rules',
+      sourcesFrom: 'b',
     });
   });
 
@@ -241,32 +250,17 @@ describe('process restarter (D196)', () => {
     expect(readRestartRecord(stateDir, logger as never)).toBeUndefined();
   });
 
-  it('completing a restart clears the record and runs the deferred reindex, logging a failure', async () => {
+  it('completing a restart clears the record and hands its deferred work to the follow-up', () => {
     const record = {
-      cause: 'watch-config-changed' as const,
+      cause: 'embedding-config-changed' as const,
       at: AT.toISOString(),
+      sourcesFrom: 'old',
     };
     writeFileSync(recordPath(), JSON.stringify(record));
-    const deps = {
-      getConfig: () => ({}) as never,
-      processor: {} as never,
-      logger: logger as never,
-    };
-    vi.mocked(executeReindex).mockClear();
+    const deps = { settled: () => Promise.resolve() } as never;
     completeRestart(stateDir, record, deps);
     expect(existsSync(recordPath())).toBe(false);
-    expect(executeReindex).not.toHaveBeenCalled();
-    vi.mocked(executeReindex).mockRejectedValueOnce(new Error('qdrant down'));
-    completeRestart(stateDir, { ...record, reindex: 'rules' }, deps);
-    await vi.waitFor(() => {
-      expect(logger.error).toHaveBeenCalledWith(
-        expect.objectContaining({ scope: 'rules' }),
-        'Config reindex deferred to the restart failed',
-      );
-    });
-    expect(executeReindex).toHaveBeenCalledWith(expect.anything(), {
-      scope: 'rules',
-    });
+    expect(runRestartFollowUp).toHaveBeenCalledExactlyOnceWith(record, deps);
   });
 
   it('ignores and removes an unreadable record, including a scope a reload cannot defer', () => {

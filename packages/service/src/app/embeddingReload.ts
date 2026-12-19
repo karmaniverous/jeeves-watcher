@@ -1,11 +1,10 @@
 /**
  * @module app/embeddingReload
- * The config reload's embedding check (0.24.0 Design 10): when the embedding or vectorStore section changed, run the new embedding's start checks (the provider's own, with the probe) and read the collection the new config names, then refuse the change or restart for it, with the deferred reindex the target collection needs. Network I/O through the factories.
+ * The config reload's embedding check (0.24.0 Design 10): when the embedding or vectorStore section changed, run the new embedding's start checks (the provider's own, with the probe) and read the collection the new config names, then refuse the change or restart for it, with the work the restarted process owes the target collection (carry source documents, or a reindex). Network I/O through the factories.
  */
 
 import { isDeepStrictEqual } from 'node:util';
 
-import type { ConfigWatchReindexScope } from '@karmaniverous/jeeves-watcher-core';
 import type pino from 'pino';
 
 import type { JeevesWatcherConfig } from '../config/types';
@@ -14,13 +13,14 @@ import {
   configuredEmbedding,
   embeddingMismatch,
 } from '../vectorStore/collectionEmbedding';
+import type { DeferredRestartWork } from '../watcher/changeSource/restart';
 import type { JeevesWatcherFactories } from './factories';
 
 /** What a reload does about its embedding and vectorStore sections. */
 export type EmbeddingReloadDecision =
   | { action: 'none' }
   | { action: 'refuse'; reason: string }
-  | { action: 'restart'; reindex?: ConfigWatchReindexScope };
+  | { action: 'restart'; deferred: DeferredRestartWork };
 
 /** What the check needs. */
 export type EmbeddingReloadDeps = Pick<
@@ -52,9 +52,11 @@ export function embeddingSettingsChanged(
  * Decide what a reload does about a changed embedding or vectorStore
  * section: refuse it when the new embedding fails its start checks, when
  * the collection it names holds another size or embedding, or when Qdrant
- * cannot be read; otherwise restart, with a `full` reindex for a new
- * collection, none when the collection is kept, and `configWatch.reindex`
- * when switching to another existing collection.
+ * cannot be read; otherwise restart. The restarted process's own scan
+ * embeds every file into a new collection, so a new collection only gets
+ * the old collection's source documents carried over (same Qdrant; a new
+ * Qdrant URL carries none, with a warning); a kept collection gets
+ * nothing; another existing collection gets `configWatch.reindex`.
  *
  * @param oldConfig - The config the process runs on.
  * @param newConfig - The reloaded config.
@@ -93,7 +95,20 @@ export async function checkEmbeddingReload(
       reason: `Qdrant could not be read for collection "${target.collectionName}" at ${target.url}: ${normalizeError(error).message}`,
     };
   }
-  if (state === undefined) return { action: 'restart', reindex: 'full' };
+  const current = oldConfig.vectorStore;
+  if (state === undefined) {
+    if (current.url === target.url) {
+      return {
+        action: 'restart',
+        deferred: { sourcesFrom: current.collectionName },
+      };
+    }
+    logger.warn(
+      { from: current.url, to: target.url },
+      'The new collection is on another Qdrant: source documents are not carried over; notify them again',
+    );
+    return { action: 'restart', deferred: {} };
+  }
 
   const mismatch = embeddingMismatch(
     target.collectionName,
@@ -102,15 +117,14 @@ export async function checkEmbeddingReload(
   );
   if (mismatch !== undefined) return { action: 'refuse', reason: mismatch };
 
-  const current = oldConfig.vectorStore;
   if (
     current.url === target.url &&
     current.collectionName === target.collectionName
   ) {
-    return { action: 'restart' };
+    return { action: 'restart', deferred: {} };
   }
   return {
     action: 'restart',
-    reindex: newConfig.configWatch?.reindex ?? 'issues',
+    deferred: { reindex: newConfig.configWatch?.reindex ?? 'issues' },
   };
 }

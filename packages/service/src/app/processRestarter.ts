@@ -1,10 +1,11 @@
 /**
  * @module app/processRestarter
- * The app's exit for a service-manager restart (D196): log the cause, leave a restart record in the state directory, stop gracefully (with a hard deadline), then exit with `RESTART_EXIT_CODE`; at the next start, read the record, report it in `health.changeSource` (the app runs any deferred config reindex) and clear it once the start succeeded. I/O: the record file, a timer, `process.exit`.
+ * The app's exit for a service-manager restart (D196): log the cause, leave a restart record in the state directory, stop gracefully (with a hard deadline), then exit with `RESTART_EXIT_CODE`; at the next start, read the record, report it in `health.changeSource` (the app runs its deferred work) and clear it once the start succeeded. I/O: the record file, a timer, `process.exit`.
  */
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 import {
   configWatchReindexScopeSchema,
@@ -13,15 +14,18 @@ import {
 import type pino from 'pino';
 import { z } from 'zod';
 
-import type { ReindexDepsSource } from '../api/executeReindex';
 import { normalizeError } from '../util/normalizeError';
 import {
+  type DeferredRestartWork,
   logRestart,
   type ProcessRestarter,
   RESTART_EXIT_CODE,
 } from '../watcher/changeSource/restart';
 import type { ChangeSourceHealthTracker } from '../watcher/ChangeSourceHealthTracker';
-import { runConfigReindex } from './configReload';
+import {
+  type RestartFollowUpDeps,
+  runRestartFollowUp,
+} from './restartFollowUp';
 
 /** The restart record's file name under the state directory. */
 export const RESTART_RECORD_FILE = 'restart.json';
@@ -31,6 +35,7 @@ const restartRecordSchema = z.object({
   cause: restartCauseSchema,
   at: z.string(),
   reindex: configWatchReindexScopeSchema.optional(),
+  sourcesFrom: z.string().min(1).optional(),
 });
 
 /** The restart record (D196). */
@@ -57,11 +62,11 @@ export interface ProcessRestarterDeps {
 
 /**
  * The app's restarter. Only the first request exits; a later request that
- * carries a deferred reindex adds it to the record. `restart` returns at
+ * carries deferred work the record lacks adds it to the record. `restart` returns at
  * once; the exit follows the graceful stop, or `deadlineMs`, whichever is
  * first, also when the stop fails. The deadline timer holds the process
- * open, so a stuck stop still exits with the restart code. A deferred
- * reindex from a record not yet cleared (a restart during the start that
+ * open, so a stuck stop still exits with the restart code. Deferred
+ * work from a record not yet cleared (a restart during the start that
  * read it) is carried into the new record.
  *
  * @param deps - State dir, logger, stop, deadline, exit.
@@ -92,8 +97,9 @@ export function createProcessRestarter(
   return {
     restart: (request) => {
       if (record) {
-        if (request.reindex !== undefined && record.reindex === undefined) {
-          record.reindex = request.reindex;
+        const merged = { ...record, ...mergeDeferred(record, request) };
+        if (!isDeepStrictEqual(merged, record)) {
+          record = merged;
           write();
         }
         return;
@@ -101,12 +107,11 @@ export function createProcessRestarter(
       const logger = deps.logger();
       if (logger) logRestart(logger, request);
       // A record still on disk was left by the exit this process started
-      // after and is not cleared yet: keep its deferred reindex.
-      const reindex = request.reindex ?? pendingReindex(deps.stateDir);
+      // after and is not done yet: keep its deferred work.
       record = {
         cause: request.cause,
         at: now().toISOString(),
-        ...(reindex === undefined ? {} : { reindex }),
+        ...mergeDeferred(request, pendingRecord(deps.stateDir) ?? {}),
       };
       write();
       const deadline = setTimeout(() => {
@@ -132,14 +137,34 @@ export function createProcessRestarter(
   };
 }
 
-/** The deferred reindex of a record still on disk, if any. */
-function pendingReindex(stateDir: string): RestartRecord['reindex'] {
+/** The record still on disk, if any. */
+function pendingRecord(stateDir: string): RestartRecord | undefined {
   try {
     const text = readFileSync(join(stateDir, RESTART_RECORD_FILE), 'utf8');
-    return restartRecordSchema.parse(JSON.parse(text)).reindex;
+    return restartRecordSchema.parse(JSON.parse(text));
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Deferred work of two requests: each item from the first, else the
+ * second. Pure.
+ *
+ * @param first - The request that wins.
+ * @param second - The fallback.
+ * @returns The defined items.
+ */
+function mergeDeferred(
+  first: DeferredRestartWork,
+  second: DeferredRestartWork,
+): DeferredRestartWork {
+  const reindex = first.reindex ?? second.reindex;
+  const sourcesFrom = first.sourcesFrom ?? second.sourcesFrom;
+  return {
+    ...(reindex === undefined ? {} : { reindex }),
+    ...(sourcesFrom === undefined ? {} : { sourcesFrom }),
+  };
 }
 
 /** Wrap `exit` so only its first call goes through. */
@@ -233,24 +258,19 @@ export function resumeAfterRestart(
 
 /**
  * After a start that read a restart record succeeded: clear the record and
- * run the config reindex the reload deferred to this restart, in the
- * background like the reload would have (a failure is logged).
+ * run its deferred work (a config reindex, source documents carried from
+ * the collection left) in the background, once the start has settled.
  *
  * @param stateDir - The state directory.
  * @param restart - The record the start read.
- * @param deps - Live config, processor, logger and stores for the reindex.
+ * @param deps - Live config, processor, queues, logger, stores, and when
+ *   the start has settled.
  */
 export function completeRestart(
   stateDir: string,
   restart: RestartRecord,
-  deps: ReindexDepsSource,
+  deps: RestartFollowUpDeps,
 ): void {
   clearRestartRecord(stateDir, restart);
-  if (restart.reindex === undefined) return;
-  runConfigReindex(deps, restart.reindex).catch((error: unknown) => {
-    deps.logger.error(
-      { err: normalizeError(error), scope: restart.reindex },
-      'Config reindex deferred to the restart failed',
-    );
-  });
+  void runRestartFollowUp(restart, deps);
 }

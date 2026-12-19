@@ -126,14 +126,13 @@ export class JeevesWatcher {
       await this.initPipeline();
       await this.startServicesAndWatcher();
       if (restart) {
-        const { valuesManager, issuesManager } = this.stores ?? {};
         completeRestart(this.stateDir, restart, {
+          ...this.apiServerOptions(),
           getConfig: () => this.config,
-          processor: this.processor!,
-          logger: this.logger,
-          valuesManager,
-          issuesManager,
-          gitignoreFilter: this.gitignoreFilter,
+          settled: () =>
+            this.initialScanTracker
+              .whenComplete()
+              .then(() => this.queue!.drain()),
         });
       }
     } catch (error) {

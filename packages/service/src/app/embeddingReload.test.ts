@@ -1,6 +1,6 @@
 /**
  * @module app/embeddingReload.test
- * The reload's embedding check (0.24.0 Design 10): no change (alertUrl is read live), a failed start check or probe, unreadable Qdrant and a mismatched collection refuse; a new collection restarts with a full reindex, the kept collection with none, another matching or unmarked collection with configWatch.reindex. Fake factories, no I/O.
+ * The reload's embedding check (0.24.0 Design 10): no change (alertUrl is read live), a failed start check or probe, unreadable Qdrant and a mismatched collection refuse; a new collection restarts carrying the old collection's sources (none across Qdrants), the kept collection with nothing, another matching or unmarked collection with configWatch.reindex. Fake factories, no I/O.
  */
 
 import type { CollectionEmbedding } from '@karmaniverous/jeeves-watcher-core';
@@ -156,7 +156,7 @@ describe('checkEmbeddingReload', () => {
     );
   });
 
-  it('restarts with a full reindex for a collection that does not exist', async () => {
+  it('restarts for a new collection carrying only the sources of the old collection (the scan embeds the files)', async () => {
     expect(
       await checkEmbeddingReload(
         OLD,
@@ -164,7 +164,24 @@ describe('checkEmbeddingReload', () => {
         deps(undefined),
         logger,
       ),
-    ).toEqual({ action: 'restart', reindex: 'full' });
+    ).toEqual({ action: 'restart', deferred: { sourcesFrom: 'old' } });
+  });
+
+  it('carries nothing into a new collection on another Qdrant, warning', async () => {
+    const warn = vi.spyOn(logger, 'warn');
+    expect(
+      await checkEmbeddingReload(
+        OLD,
+        changed(BEDROCK, { url: 'http://other:6333', collectionName: 'new' }),
+        deps(undefined),
+        logger,
+      ),
+    ).toEqual({ action: 'restart', deferred: {} });
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      { from: 'http://q:6333', to: 'http://other:6333' },
+      expect.stringContaining('not carried over'),
+    );
+    warn.mockRestore();
   });
 
   it('refuses a collection of another size', async () => {
@@ -211,7 +228,7 @@ describe('checkEmbeddingReload', () => {
         deps({ size: 1536, recorded: RECORDED }),
         logger,
       ),
-    ).toEqual({ action: 'restart' });
+    ).toEqual({ action: 'restart', deferred: {} });
   });
 
   it('restarts with configWatch.reindex when switching to another matching collection', async () => {
@@ -228,7 +245,7 @@ describe('checkEmbeddingReload', () => {
         deps({ size: 3072, recorded: gemini }),
         logger,
       ),
-    ).toEqual({ action: 'restart', reindex: 'rules' });
+    ).toEqual({ action: 'restart', deferred: { reindex: 'rules' } });
     expect(
       await checkEmbeddingReload(
         current,
@@ -236,6 +253,6 @@ describe('checkEmbeddingReload', () => {
         deps({ size: 3072, recorded: undefined }),
         logger,
       ),
-    ).toEqual({ action: 'restart', reindex: 'issues' });
+    ).toEqual({ action: 'restart', deferred: { reindex: 'issues' } });
   });
 });

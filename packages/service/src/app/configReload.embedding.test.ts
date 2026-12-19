@@ -66,10 +66,10 @@ describe('reloadConfig and the embedding check', () => {
     vi.mocked(checkEmbeddingReload).mockReset();
   });
 
-  it('restarts with the cause and deferred reindex, running nothing here', async () => {
+  it('restarts with the cause and deferred work, running nothing here', async () => {
     vi.mocked(checkEmbeddingReload).mockResolvedValue({
       action: 'restart',
-      reindex: 'full',
+      deferred: { reindex: 'rules', sourcesFrom: 'old' },
     });
     const restart = vi.fn();
     const { state, updateRules, factories, logger } = await reload(restart);
@@ -82,15 +82,19 @@ describe('reloadConfig and the embedding check', () => {
     );
     expect(restart).toHaveBeenCalledExactlyOnceWith({
       cause: 'embedding-config-changed',
-      reindex: 'full',
+      reindex: 'rules',
+      sourcesFrom: 'old',
     });
     expect(updateRules).not.toHaveBeenCalled();
     expect(executeReindex).not.toHaveBeenCalled();
     expect(state.config).toBe(OLD);
   });
 
-  it('restarts with no reindex when the decision carries none', async () => {
-    vi.mocked(checkEmbeddingReload).mockResolvedValue({ action: 'restart' });
+  it('restarts with no deferred work when the decision carries none', async () => {
+    vi.mocked(checkEmbeddingReload).mockResolvedValue({
+      action: 'restart',
+      deferred: {},
+    });
     const restart = vi.fn();
     await reload(restart);
     expect(restart).toHaveBeenCalledExactlyOnceWith({
@@ -99,7 +103,10 @@ describe('reloadConfig and the embedding check', () => {
   });
 
   it('falls back to the exiting restarter without the app', async () => {
-    vi.mocked(checkEmbeddingReload).mockResolvedValue({ action: 'restart' });
+    vi.mocked(checkEmbeddingReload).mockResolvedValue({
+      action: 'restart',
+      deferred: {},
+    });
     const restart = vi.fn();
     vi.mocked(exitingRestarter).mockReturnValue({ restart });
     await reload(undefined);

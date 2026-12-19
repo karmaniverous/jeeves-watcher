@@ -459,6 +459,8 @@ Bedrock meters an embedding model per account and region, in tokens and requests
 
 At the default chunk size (1,000 characters, about 160 tokens), one account embeds about 1,900 chunks a minute through a `us.` profile (about 950 by the plain model id). So `rateLimitPerMinute` (an item limit) of about **1,800** keeps one instance under the quota with room for search; divide it among the instances that share an account. A full index of 200,000 chunks takes about 1¾ hours at that rate. Check the account's current values under Service Quotas (Amazon Bedrock) and raise the token quota there if needed.
 
+`embedding.concurrency` of 4 to 8 is enough to reach that rate; more only lines documents up behind the limiter. A reindex does not go through the file queue: its own `reindex.concurrency` (default 50) sets how many files it works on at once, and `rateLimitPerMinute` still bounds its provider calls.
+
 ---
 
 ## Resource Profile

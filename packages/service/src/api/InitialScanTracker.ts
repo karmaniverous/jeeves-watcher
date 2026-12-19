@@ -19,6 +19,7 @@ export class InitialScanTracker {
   private _completedAt?: string;
   private _durationMs?: number;
   private _started = false;
+  private completeWaiters: Array<() => void> = [];
 
   /** Mark the initial scan as started. */
   start(): void {
@@ -48,6 +49,20 @@ export class InitialScanTracker {
         new Date(this._completedAt).getTime() -
         new Date(this._startedAt).getTime();
     }
+    const waiters = this.completeWaiters;
+    this.completeWaiters = [];
+    for (const resolve of waiters) resolve();
+  }
+
+  /**
+   * Resolves when a scan has completed: at once when the last one did and
+   * no other has started since, otherwise at the next completion.
+   *
+   * @returns A promise for the completion.
+   */
+  whenComplete(): Promise<void> {
+    if (this._started && !this._active) return Promise.resolve();
+    return new Promise((resolve) => this.completeWaiters.push(resolve));
   }
 
   /** Get current scan status. */

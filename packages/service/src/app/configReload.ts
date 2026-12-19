@@ -116,9 +116,7 @@ export async function reloadConfig(
     if (embedding.action === 'restart') {
       (deps.wiring.restarter ?? exitingRestarter(logger)).restart({
         cause: 'embedding-config-changed',
-        ...(embedding.reindex === undefined
-          ? {}
-          : { reindex: embedding.reindex }),
+        ...embedding.deferred,
       });
       return;
     }
