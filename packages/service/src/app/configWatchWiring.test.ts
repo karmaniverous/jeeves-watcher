@@ -1,6 +1,6 @@
 /**
  * @module app/configWatchWiring.test
- * oneAtATime runs reloads serially, coalescing calls made meanwhile into one later run and surviving a failed run. startConfigWatch: no watcher without a config path (logged at debug) or when `configWatch.enabled` is false.
+ * oneAtATime runs reloads serially, coalescing calls made meanwhile into one later run, surviving a failed run, and running nothing once cancelled. startConfigWatch: no watcher without a config path (logged at debug) or when `configWatch.enabled` is false.
  */
 
 import type pino from 'pino';
@@ -56,7 +56,7 @@ describe('oneAtATime', () => {
           });
         }),
     );
-    const serial = oneAtATime(fn);
+    const serial = oneAtATime(fn).run;
     const first = serial();
     void serial();
     const third = serial();
@@ -80,9 +80,27 @@ describe('oneAtATime', () => {
       .fn<() => Promise<void>>()
       .mockRejectedValueOnce(new Error('bad config'))
       .mockResolvedValue(undefined);
-    const serial = oneAtATime(fn);
+    const serial = oneAtATime(fn).run;
     await expect(serial()).resolves.toBeUndefined();
     await serial();
     expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops a waiting run once cancelled, and runs nothing after', async () => {
+    let release: () => void = () => undefined;
+    const fn = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const { run, cancel } = oneAtATime(fn);
+    const first = run();
+    void run();
+    cancel();
+    release();
+    await first;
+    await run();
+    expect(fn).toHaveBeenCalledOnce();
   });
 });

@@ -1,6 +1,6 @@
 /**
  * @module app/processRestarter.test
- * The app's exit for a restart (D196): logs the cause, writes the restart record, stops gracefully and then exits with the restart code (also after a failed stop, and at the deadline when the stop hangs), exits once, and lets a later request add deferred work (reindex, sources to carry) the record lacks; the next start reads the record, reports it, hands its deferred work to the follow-up and clears it only once that work has run (at once with none; never a newer record); an unreadable record is ignored. Temp state dirs.
+ * The app's exit for a restart (D196): logs the cause, writes the restart record, stops gracefully and then exits with the restart code (also after a failed stop, and at the deadline when the stop hangs), exits once, and lets a later request add deferred work (reindex, sources to carry) the record lacks (a record left by the previous exit: processRestarter.pending.test); the next start reads the record, reports it, hands its deferred work to the follow-up and clears it only once that work has run (at once with none; never a newer record); an unreadable record is ignored. Temp state dirs.
  */
 
 import {
@@ -116,30 +116,6 @@ describe('process restarter (D196)', () => {
       cause: 'subscription-error',
       at: AT.toISOString(),
       reindex: 'full',
-      sourcesFrom: 'a',
-    });
-  });
-
-  it('carries the deferred work of a record not yet cleared into a restart during the start: the request reindex first, the record sources first', () => {
-    writeFileSync(
-      recordPath(),
-      JSON.stringify({
-        cause: 'watch-config-changed',
-        at: '2026-11-05T15:00:00.000Z',
-        reindex: 'rules',
-        sourcesFrom: 'a',
-      }),
-    );
-    const { restarter: r } = restarter(() => new Promise(() => undefined));
-    r.restart({
-      cause: 'embedding-config-changed',
-      reindex: 'issues',
-      sourcesFrom: 'b',
-    });
-    expect(onDisk()).toEqual({
-      cause: 'embedding-config-changed',
-      at: AT.toISOString(),
-      reindex: 'issues',
       sourcesFrom: 'a',
     });
   });

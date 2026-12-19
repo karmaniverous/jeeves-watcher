@@ -116,6 +116,16 @@ export function createProcessRestarter(
           { sourcesFrom: request.sourcesFrom },
         ),
       };
+      if (
+        pending.sourcesFrom !== undefined &&
+        request.sourcesFrom !== undefined &&
+        pending.sourcesFrom !== request.sourcesFrom
+      ) {
+        logger?.warn(
+          { carried: pending.sourcesFrom, dropped: request.sourcesFrom },
+          'Source documents notified only to the dropped collection are not carried over; notify them again',
+        );
+      }
       write();
       const deadline = setTimeout(() => {
         logger?.error(

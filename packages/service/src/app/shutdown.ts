@@ -59,14 +59,18 @@ export interface StoppableQueue {
   drain: () => Promise<void>;
   /** Drop remaining work, refuse new work, resolve once in-flight work ends. */
   stop: () => Promise<void>;
+}
+
+/** The file event queue: also told when the shutdown begins. */
+export interface FileQueue extends StoppableQueue {
   /** Mark the shutdown begun, before anything is stopped or drained. */
-  beginShutdown?: () => void;
+  beginShutdown: () => void;
 }
 
 /** Queues drained on shutdown. */
 export interface ShutdownQueues {
   /** The file event queue. */
-  queue?: StoppableQueue;
+  queue?: FileQueue;
   /** The source notify queue. */
   sourceQueue?: StoppableQueue;
 }
@@ -149,7 +153,7 @@ export async function shutdownComponents(
 ): Promise<void> {
   const { server, producers = [], valuesManager, stores = [] } = components;
   // Before any drain: work waiting on the file queue's drain must see it.
-  components.queue?.beginShutdown?.();
+  components.queue?.beginShutdown();
   if (server) await step('API server close', server.close(), timeoutMs, logger);
   let producersIdle = true;
   for (const producer of producers) {
