@@ -14,6 +14,7 @@ const jsYaml = (obj: Record<string, unknown>): string =>
 
 const shared = { name: 'shared' };
 const cyclic: Record<string, unknown> = { name: 'loop' };
+const sameDate = new Date('2026-12-20T07:13:00Z');
 cyclic.self = cyclic;
 
 const CASES: [string, Record<string, unknown>][] = [
@@ -57,6 +58,7 @@ const CASES: [string, Record<string, unknown>][] = [
     { a: shared, b: [shared], c: { d: shared } },
   ],
   ['a cycle is anchored', { root: cyclic }],
+  ['a repeated Date is written twice', { a: sameDate, b: [sameDate] }],
   [
     'a __proto__ key stays a key',
     JSON.parse('{"__proto__": {"x": 1}}') as Record<string, unknown>,

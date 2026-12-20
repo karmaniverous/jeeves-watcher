@@ -84,12 +84,20 @@ function customTags(tags: Tags): Tags {
  * (undefined, a function, a symbol, a bigint), and such an item in an array
  * (an undefined item becomes null). A repeated object stays one object, so it
  * is still written once with an anchor.
+ *
+ * Values front matter and JSON cannot produce, which only a custom map
+ * function could return, are written as `yaml` writes them, not as js-yaml
+ * did: a `Map`, `Set`, `RegExp`, `Buffer`, boxed primitive or class instance
+ * (js-yaml dropped most of these, and wrote a `Buffer` as `!!binary`).
  */
 function dropInvalid(
   value: unknown,
   seen = new Map<object, unknown>(),
 ): unknown {
-  if (!isPlainObject(value)) return value;
+  // A fresh Date each time: js-yaml writes a repeated Date twice, not as an
+  // anchor and alias.
+  if (value instanceof Date) return new Date(value.getTime());
+  if (typeof value !== 'object' || value === null) return value;
   const known = seen.get(value);
   if (known !== undefined) return known;
   if (Array.isArray(value)) {
@@ -118,13 +126,6 @@ function dropInvalid(
 /** A value js-yaml can write. */
 function isWritable(value: unknown): boolean {
   return !['undefined', 'function', 'symbol', 'bigint'].includes(typeof value);
-}
-
-/** An object written as a mapping or sequence (not a Date, which is a timestamp). */
-function isPlainObject(value: unknown): value is object {
-  return (
-    typeof value === 'object' && value !== null && !(value instanceof Date)
-  );
 }
 
 /**

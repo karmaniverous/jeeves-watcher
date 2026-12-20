@@ -946,7 +946,7 @@ Use `jeeves-watcher config validate` to check the config file against the schema
 jeeves-watcher config validate -c ./my-config.json
 ```
 
-This is a schema check only. To also check merged rule schemas, helper files and reserved field names, call `POST /config/validate` on a running watcher. With `testPaths` (files that exist) it also returns the matched rules and metadata per path, read the way indexing reads it (v0.24.0+: its front matter and JSON are extracted; before, only its path and stats were used):
+This is a schema check only. To also check merged rule schemas, helper files and reserved field names, call `POST /config/validate` on a running watcher. With `testPaths` (files that exist) it also returns the matched rules and metadata per path, read the way indexing reads it (v0.24.0+: its front matter and JSON are extracted, and only paths in the candidate's watch scope are read; before, only its path and stats were used):
 
 ```bash
 curl -X POST http://localhost:1936/config/validate \

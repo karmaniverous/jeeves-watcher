@@ -8,15 +8,17 @@ import { stat } from 'node:fs/promises';
 import { isAbsolute, resolve } from 'node:path';
 
 import type { CatalogHandler } from '@karmaniverous/jeeves/fastify';
+import { extractWatchPathStrings } from '@karmaniverous/jeeves-watcher-core';
 import type pino from 'pino';
 
+import { resolveMapsConfig } from '../../app/initialization';
 import type { SchemaEntry } from '../../config/schemas';
 import { findUnknownSourceKeys } from '../../config/sourceKeyWarnings';
 import type { JeevesWatcherConfig } from '../../config/types';
 import { readFileAttributes } from '../../processor/buildMetadata';
 import { resolveProcessingLimits } from '../../processor/processingLimits';
 import type { CompiledRule } from '../../rules';
-import { applyRules } from '../../rules/apply';
+import { applyRules, type ApplyRulesOptions } from '../../rules/apply';
 import { compileRules } from '../../rules/compile';
 import { findReservedFieldWarnings } from '../../rules/reservedFieldWarnings';
 import {
@@ -25,6 +27,7 @@ import {
   validateFacetTypes,
   validateSchemaCompleteness,
 } from '../../rules/schemaMerge';
+import { isPathWatched } from '../../util/isPathWatched';
 import { normalizeError } from '../../util/normalizeError';
 import { type ValidationError } from '../handlers/configMerge';
 import { mergeAndValidateConfig } from '../handlers/mergeAndValidate';
@@ -123,19 +126,31 @@ function validateInferenceRuleSchemas(
   return [];
 }
 
+/** The candidate config's settings a test path is previewed under. */
+interface PreviewContext {
+  /** The candidate's compiled rules. */
+  compiled: CompiledRule[];
+  /** The options indexing passes to `applyRules` (maps, schemas, logger). */
+  ruleOptions: ApplyRulesOptions;
+  /** The candidate's file-size ceiling. */
+  maxFileBytes: number;
+  /** Whether the candidate watches a path. */
+  isWatched: (path: string) => boolean;
+}
+
 /**
- * Preview one test path: read it as indexing does (under the candidate's
- * `processing.maxFileBytes`), then apply the candidate's rules.
+ * Preview one test path: read it as indexing does, then apply the
+ * candidate's rules. A path outside the candidate's watch scope is not read,
+ * as `POST /render` refuses it, so the preview cannot return the content of
+ * an arbitrary file.
  *
  * @param testPath - The file.
- * @param compiled - The candidate's compiled rules.
- * @param maxFileBytes - The candidate's file-size ceiling.
+ * @param ctx - The candidate's rules, options, ceiling and watch scope.
  * @returns The path's matched rules and metadata, or why it was not read.
  */
 async function previewPath(
   testPath: string,
-  compiled: CompiledRule[],
-  maxFileBytes: number,
+  ctx: PreviewContext,
 ): Promise<TestResult> {
   const failed = (error: string): TestResult => ({
     path: testPath,
@@ -143,20 +158,21 @@ async function previewPath(
     metadata: {},
     error,
   });
+  if (!ctx.isWatched(testPath)) return failed('Path not watched');
   let stats: Stats;
   try {
     stats = await stat(testPath);
   } catch {
     return failed('File not found');
   }
-  if (stats.size > maxFileBytes) return failed('File too large');
+  if (stats.size > ctx.maxFileBytes) return failed('File too large');
   let attributes: Awaited<ReturnType<typeof readFileAttributes>>['attributes'];
   try {
     ({ attributes } = await readFileAttributes(testPath, stats));
   } catch {
     return failed('Extraction failed');
   }
-  const result = await applyRules(compiled, attributes);
+  const result = await applyRules(ctx.compiled, attributes, ctx.ruleOptions);
   return {
     path: testPath,
     matchedRules: result.matchedRules,
@@ -200,11 +216,23 @@ export function createCatalogConfigValidateHandler(
 
       const testResults: TestResult[] = [];
       if (testPaths && parsed?.inferenceRules) {
-        const compiled = compileRules(parsed.inferenceRules);
-
-        const { maxFileBytes } = resolveProcessingLimits(parsed);
+        const watchPaths = extractWatchPathStrings(parsed.watch.paths);
+        const ctx: PreviewContext = {
+          compiled: compileRules(parsed.inferenceRules),
+          // As indexing's applyRuleOptions, less the helpers and templates,
+          // which a candidate config does not load.
+          ruleOptions: {
+            namedMaps: resolveMapsConfig(parsed.maps),
+            configDir: deps.configDir,
+            globalSchemas: parsed.schemas,
+            logger: deps.logger,
+          },
+          maxFileBytes: resolveProcessingLimits(parsed).maxFileBytes,
+          isWatched: (path) =>
+            isPathWatched(path, watchPaths, parsed.watch.ignored),
+        };
         for (const testPath of testPaths)
-          testResults.push(await previewPath(testPath, compiled, maxFileBytes));
+          testResults.push(await previewPath(testPath, ctx));
       }
 
       const warnings = [
