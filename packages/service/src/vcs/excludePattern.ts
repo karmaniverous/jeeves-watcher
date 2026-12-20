@@ -2,9 +2,10 @@
  * @module vcs/excludePattern
  * `POST /vcs/exclude`'s git work, in one RootGitLock hold waited for at most 30 s (D102): add a root-anchored pattern to `.git/info/exclude` and untrack the files it matches through the shared untrack helper (D71, D164), then push; or remove a pattern. Runs git; writes `.git/info/exclude`.
  *
- * Adding refuses (writing nothing) when more than
- * `VCS_EXCLUDE_CONFIRM_THRESHOLD` files would be untracked without
- * `userConfirmed` (D103, #320); a dry run counts them and writes nothing of its own. A failure before the untrack commit is published removes
+ * Adding refuses when more than `VCS_EXCLUDE_CONFIRM_THRESHOLD` files would
+ * be untracked without `userConfirmed` (D103, #320); a dry run counts them.
+ * Neither writes anything of its own, though every call that takes the lock
+ * first settles an interrupted untrack (D178). A failure before the untrack commit is published removes
  * the line this call appended; after publication, the `untrack.pending`
  * marker finishes the work at the next batch or start (D178).
  */

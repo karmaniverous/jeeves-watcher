@@ -2336,7 +2336,7 @@ One code can be sent by several errors, each with its own fixed message (`%s` ma
 | `422` | `WATCHER_PIPELINE_EMBEDDING_ERROR` | Defined, not raised by any route today | `The document could not be embedded.` |
 | `422` | `WATCHER_PIPELINE_UPSERT_ERROR` | Defined, not raised by any route today | `The document could not be written to the vector store.` |
 | `422` | `WATCHER_PIPELINE_TOO_LARGE_ERROR` | Defined, not raised by any route today | `The document is over a processing size limit.` |
-| `428` | `WATCHER_CONFIRMATION_REQUIRED` | `POST /vcs/exclude` would untrack more than 100 files without `userConfirmed: true`; nothing written (v0.24.0+) | `Nothing was excluded: %s files would be untracked. Ask the user, then repeat with userConfirmed: true.` |
+| `428` | `WATCHER_CONFIRMATION_REQUIRED` | `POST /vcs/exclude` would untrack more than 100 files without `userConfirmed: true`; nothing of the call's own written (v0.24.0+) | `Nothing was excluded: %s files would be untracked. Ask the user, then repeat with userConfirmed: true.` |
 | `502` | `WATCHER_SOURCE_UNAVAILABLE` | The source callback failed (network error, timeout, non-404 HTTP error) (`POST /render`) | `The source could not be reached or answered with an error.` |
 | `503` | `WATCHER_NOT_AVAILABLE` | No source-document support (`POST /documents`, and `POST /render`, `POST /metadata` and `POST /reindex` with `source`; `POST /documents/delete` works without it) | `Source documents are not available on this instance.` |
 | `503` | `WATCHER_NOT_AVAILABLE` | No filesystem watcher (`POST /walk`) | `The filesystem watcher is not initialized.` |
