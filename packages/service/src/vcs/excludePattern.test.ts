@@ -38,7 +38,7 @@ const request = (
   pattern: '/a.tmp',
   relativeGlob: 'a.tmp',
   remove: false,
-  confirm: false,
+  userConfirmed: false,
   ...overrides,
 });
 

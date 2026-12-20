@@ -195,7 +195,7 @@ export const vcsRevertResponseSchema = z.object({
 /** Response body of `POST /vcs/revert`. */
 export type VcsRevertResponse = z.infer<typeof vcsRevertResponseSchema>;
 
-/** Most files `POST /vcs/exclude` untracks without `confirm: true` (D103). */
+/** Most files `POST /vcs/exclude` untracks without `userConfirmed: true` (D103, #320). */
 export const VCS_EXCLUDE_CONFIRM_THRESHOLD = 100;
 
 /** Request body of `POST /vcs/exclude` (Design 5, D81, D103). */
@@ -216,11 +216,17 @@ export const vcsExcludeRequestSchema = z.object({
     .describe(
       'VCS root to write under (default: the root containing the glob); a glob outside it is refused.',
     ),
-  confirm: z
+  userConfirmed: z
     .boolean()
     .optional()
     .describe(
-      `Required (true) when adding the pattern would untrack more than ${String(VCS_EXCLUDE_CONFIRM_THRESHOLD)} files.`,
+      `Set true only after the user agreed: required when adding the pattern would untrack more than ${String(VCS_EXCLUDE_CONFIRM_THRESHOLD)} files (else 428 \`WATCHER_CONFIRMATION_REQUIRED\`, nothing written).`,
+    ),
+  dryRun: z
+    .boolean()
+    .optional()
+    .describe(
+      'Write nothing and answer how many files adding the pattern would untrack (0 with `remove`). Wins over `userConfirmed`.',
     ),
 });
 
@@ -238,23 +244,23 @@ const vcsExcludeDoneResponseSchema = z.object({
 });
 
 /**
- * `POST /vcs/exclude` reply when adding the pattern would untrack more than
- * {@link VCS_EXCLUDE_CONFIRM_THRESHOLD} files and `confirm` is not `true`:
- * nothing was written; repeat with `confirm: true` (D203).
+ * `POST /vcs/exclude` reply to `dryRun: true`: nothing was written (#320).
  */
-const vcsExcludeConfirmResponseSchema = z.object({
-  confirmRequired: z.literal(true),
-  /** Files the exclusion would untrack. */
+const vcsExcludeDryRunResponseSchema = z.object({
+  dryRun: z.literal(true),
+  /** Files adding the pattern would untrack; 0 for `remove`. */
   untracked: z.number().int().nonnegative(),
 });
 
 /**
  * Response body of `POST /vcs/exclude`: the written exclusion, or the
- * confirmation request (tell them apart by `confirmRequired`).
+ * `dryRun` preview (tell them apart by `dryRun`). Over the threshold without
+ * `userConfirmed: true` the route answers 428
+ * `WATCHER_CONFIRMATION_REQUIRED` instead, nothing written (#320).
  */
 export const vcsExcludeResponseSchema = z.union([
   vcsExcludeDoneResponseSchema,
-  vcsExcludeConfirmResponseSchema,
+  vcsExcludeDryRunResponseSchema,
 ]);
 
 /** Response body of `POST /vcs/exclude`. */

@@ -7,8 +7,9 @@
  * by `test/wire/wireErrors.record.ts`, reviewed by hand). Each old
  * `(status, code)` must map to the new one by the code table below, and every
  * overlay error body must parse with jeeves's strict `errorBodySchema`. The
- * overlay also holds the 0.22.0 scenarios (`test/wire/scenarios022`), which
- * have no 0.20.0 record. The approved 0.21.0 departures (`test/wire/departures`)
+ * overlay also holds the 0.22.0 and 0.24.0 scenarios (`test/wire/scenarios022`,
+ * `scenarios024`), which have no 0.20.0 record; #320's departure from a
+ * 0.22.0 one is in `departures024`. The approved 0.21.0 departures (`test/wire/departures`)
  * are stripped from the received record (and, for a replaced key, retired
  * from the baseline one) before the comparison.
  */
@@ -25,8 +26,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { captureLogger, RESPONSE_MISMATCH } from '../test/wire/captureLogger';
 import { WIRE_DEPARTURES } from '../test/wire/departures';
+import { OVERLAY_DEPARTURES } from '../test/wire/departures024';
 import { WIRE_SCENARIOS, type WireRecord } from '../test/wire/scenarios';
 import { WIRE_SCENARIOS_022 } from '../test/wire/scenarios022';
+import { WIRE_SCENARIOS_024 } from '../test/wire/scenarios024';
 import { startWireApp, type WireApp } from '../test/wire/wireApp';
 import { runScenario } from '../test/wire/wireRun';
 import type * as FileScanModule from './fileScan';
@@ -47,6 +50,9 @@ const read = (file: string) =>
 
 const baseline = read('wire-0.20.0.json');
 const overlay = read('wire-errors-0.22.0.json');
+
+/** The scenarios only the overlay records (0.22.0 and 0.24.0). */
+const OVERLAY_SCENARIOS = [...WIRE_SCENARIOS_022, ...WIRE_SCENARIOS_024];
 
 /**
  * The code table (spec 0.22.0 Design 1), as the wire sees it: each 0.20.0
@@ -158,12 +164,12 @@ describe('catalog routes keep the 0.20.0 wire format', () => {
 });
 
 describe('the 0.22.0 error overlay', () => {
-  it('holds every 0.20.0 error scenario and every 0.22.0 scenario, nothing else', () => {
+  it('holds every 0.20.0 error scenario and every 0.22.0 and 0.24.0 scenario, nothing else', () => {
     const errors = Object.entries(baseline)
       .filter(([, record]) => record.status >= 400)
       .map(([name]) => name);
     expect(Object.keys(overlay).sort()).toEqual(
-      [...errors, ...WIRE_SCENARIOS_022.map((s) => s.name)].sort(),
+      [...errors, ...OVERLAY_SCENARIOS.map((s) => s.name)].sort(),
     );
   });
 
@@ -224,13 +230,30 @@ describe('the 0.22.0 error overlay', () => {
   });
 });
 
-describe('0.22.0 scenarios', () => {
-  it.each(WIRE_SCENARIOS_022.map((s) => [s.name, s] as const))(
+describe('0.22.0 and 0.24.0 scenarios', () => {
+  it.each(OVERLAY_SCENARIOS.map((s) => [s.name, s] as const))(
     '%s',
     async (name, scenario) => {
-      expect(await runScenario(wire, scenario)).toEqual(overlay[name]);
+      const received = await runScenario(wire, scenario);
+      const departure = OVERLAY_DEPARTURES[name];
+      const { record, stripped } = departure?.strip(received) ?? {
+        record: received,
+        stripped: 1,
+      };
+      expect({ name, departureApplies: stripped > 0 }).toEqual({
+        name,
+        departureApplies: true,
+      });
+      expect(record).toEqual(overlay[name]);
     },
   );
+
+  it('documents overlay departures only for 0.22.0 scenarios', () => {
+    const names = WIRE_SCENARIOS_022.map((s) => s.name);
+    expect(
+      Object.keys(OVERLAY_DEPARTURES).filter((n) => !names.includes(n)),
+    ).toEqual([]);
+  });
 
   it('answers an unknown route and a gated route alike', () => {
     const unknown = overlay['unknown route'];

@@ -10,7 +10,7 @@ import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ProcessingFailure } from '../../processor/issueRecording';
-import { pipelineErrorCode } from '../errors';
+import { pipelineErrorCode } from '../pipelineErrors';
 import { createCatalogRenderHandler } from './renderHandler';
 
 function input(body: Record<string, unknown>) {

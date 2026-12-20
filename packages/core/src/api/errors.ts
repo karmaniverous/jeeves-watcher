@@ -26,6 +26,9 @@
  * - `WATCHER_SOURCE_NOT_FOUND` (404): the source callback answered 404.
  * - `WATCHER_UNSUPPORTED_CONTENT_TYPE` (422): the source callback's body is
  *   not a JSON object.
+ * - `WATCHER_CONFIRMATION_REQUIRED` (428): the call needs the user's
+ *   agreement (`userConfirmed: true`) and changed nothing: an exclusion
+ *   that would untrack more files than the threshold (#320).
  * - `WATCHER_PIPELINE_<TYPE>_ERROR` (422): rendering failed at the stage the
  *   issue type names (`<TYPE>` is the issue type in upper case, a trailing
  *   `_error` dropped).
@@ -55,6 +58,7 @@ export const WATCHER_ERROR_CODES = [
   'WATCHER_PIPELINE_RULE_MISSING_ERROR',
   'WATCHER_PIPELINE_NO_CONTENT_ERROR',
   'WATCHER_PIPELINE_TOO_LARGE_ERROR',
+  'WATCHER_CONFIRMATION_REQUIRED',
   'WATCHER_SOURCE_UNAVAILABLE',
   'WATCHER_NOT_AVAILABLE',
   'WATCHER_SCAN_IN_PROGRESS',
@@ -83,6 +87,7 @@ export const WATCHER_ERROR_STATUS: Readonly<Record<WatcherErrorCode, number>> =
     WATCHER_PIPELINE_RULE_MISSING_ERROR: 422,
     WATCHER_PIPELINE_NO_CONTENT_ERROR: 422,
     WATCHER_PIPELINE_TOO_LARGE_ERROR: 422,
+    WATCHER_CONFIRMATION_REQUIRED: 428,
     WATCHER_SOURCE_UNAVAILABLE: 502,
     WATCHER_NOT_AVAILABLE: 503,
     WATCHER_SCAN_IN_PROGRESS: 503,

@@ -209,7 +209,8 @@ Exclude a path from version history while keeping it in search, or remove the ex
 - `glob` (string, required) — one gitignore pattern, absolute under a tracked root or relative to `root` (a glob starting with `/` is a filesystem path); brackets are a character class, so escape them to name a file literally (`Report \[draft\].docx`)
 - `root` (string) — tracked root to target (defaults to auto-detect); a glob outside it is refused
 - `remove` (boolean) — when true, remove the exclusion rule (untracked files are not re-added)
-- `confirm` (boolean) — required (true) when more than 100 files would be untracked; without it nothing changes and the tool returns `{ "confirmRequired": true, "untracked": <n> }` (not an error): check the count with the user, then repeat with `confirm: true`
+- `userConfirmed` (boolean) — required (true) when more than 100 files would be untracked, and set only after the user agreed; without it the tool fails with `WATCHER_CONFIRMATION_REQUIRED` and changes nothing: ask the user with the count, then repeat with `userConfirmed: true` if they agree
+- `dryRun` (boolean) — change nothing and return `{ "dryRun": true, "untracked": <n> }`
 
 #### `watcher_check_vcs_exclusion`
 

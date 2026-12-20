@@ -1128,7 +1128,8 @@ The exclusion is VCS-only: the pattern goes to the root's `.git/info/exclude`, s
 - **One gitignore pattern, root-anchored.** The pattern is written as `/` plus the glob relative to the root, so `/data/tickets/*.json` (root `/data`) matches only directly under `tickets/`; use `**/` for any depth. Pass `root` to give a root-relative glob (`tickets/**/*.json`, without a leading `/`: with `root`, a glob starting with `/` is a filesystem path and must lie under the root).
 - **Brackets are a character class.** `Report [draft].docx` matches `Report d.docx`; escape them to name the file: `Report \[draft\].docx`.
 - **Refused (`400`):** a newline, a leading `!` or `#`, braces, a pattern matching the whole root (`*`, `**`, `**/*`, ...), or a glob outside the given `root`.
-- **More than 100 files** to untrack need `confirm: true`; without it the tool changes nothing and returns `{ "confirmRequired": true, "untracked": <n> }` (a result, not an error). Read `confirmRequired`, check the count with the user, then repeat with `confirm: true`.
+- **More than 100 files** to untrack need `userConfirmed: true`. Without it the tool fails with `428 WATCHER_CONFIRMATION_REQUIRED` (`Nothing was excluded: <n> files would be untracked. Ask the user, then repeat with userConfirmed: true.`) and changes nothing. Ask the user with the count; set `userConfirmed: true` only after they agree, never on your own.
+- **Preview.** `dryRun: true` changes nothing and returns `{ "dryRun": true, "untracked": <n> }`, at any count.
 - **Busy root.** If version control is busy on the root for 30 s the tool reports `503 WATCHER_NOT_AVAILABLE` (`Version control is busy on this root; retry after 30 s.`); retry after 30 s.
 - `watcher_check_vcs_exclusion` reports `excluded: false` for a tracked file even when a human `.gitignore` matches it (git never reports tracked paths as ignored); exclude it to untrack it.
 

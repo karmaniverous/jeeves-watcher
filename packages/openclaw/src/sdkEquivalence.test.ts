@@ -336,10 +336,10 @@ describe('SDK tools match 0.19.0 (D205 (3))', () => {
 
   it.each([
     [
-      'a confirmRequired reply',
+      'a 428 confirmation refusal (#320)',
       'watcher_exclude_vcs_path',
       { glob: '/r/**' },
-      recorded('vcsExclude confirm required'),
+      recorded('vcsExclude confirmation required'),
     ],
     [
       'a text reply',

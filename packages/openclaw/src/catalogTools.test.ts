@@ -246,11 +246,11 @@ describe('domain tools send their entry request with the bearer key', () => {
     ],
     [
       'watcher_exclude_vcs_path',
-      { glob: '/r/drafts/**', confirm: true },
+      { glob: '/r/drafts/**', userConfirmed: true, dryRun: true },
       'POST',
       '/vcs/exclude',
       {},
-      { glob: '/r/drafts/**', confirm: true },
+      { glob: '/r/drafts/**', userConfirmed: true, dryRun: true },
     ],
     [
       'watcher_check_vcs_exclusion',
@@ -353,10 +353,27 @@ describe('tool behaviour', () => {
     expect(JSON.stringify(result)).toContain('WATCHER_NOT_FOUND');
   });
 
-  it('tells the agent a confirmRequired reply changed nothing (0.22.0)', () => {
+  it('tells the agent the refusal changed nothing and to ask the user (#320)', () => {
     expect(VCS_EXCLUDE_DESCRIPTION).toContain(
-      'return { confirmRequired: true, untracked } and change nothing',
+      'fails with WATCHER_CONFIRMATION_REQUIRED and changes nothing: ask the user',
     );
+  });
+
+  it('returns the 428 as a failed tool result (#320)', async () => {
+    vi.stubGlobal('fetch', fetchMock);
+    respond(428, {
+      statusCode: 428,
+      code: 'WATCHER_CONFIRMATION_REQUIRED',
+      error: 'Precondition Required',
+      message:
+        'Nothing was excluded: 101 files would be untracked. Ask the user, then repeat with userConfirmed: true.',
+    });
+    const result = await tool('watcher_exclude_vcs_path').execute('id', {
+      glob: '/r/**',
+    });
+    expect(result).toMatchObject({ isError: true });
+    expect(JSON.stringify(result)).toContain('HTTP 428');
+    expect(JSON.stringify(result)).toContain('WATCHER_CONFIRMATION_REQUIRED');
   });
 });
 

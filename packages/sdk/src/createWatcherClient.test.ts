@@ -223,6 +223,24 @@ describe('createWatcherClient errors (one WatcherError mapping, D53)', () => {
     },
   );
 
+  it('rejects an unconfirmed exclusion with the 428 code and status (#320)', async () => {
+    const { watcher } = client({
+      status: 428,
+      body: {
+        statusCode: 428,
+        code: 'WATCHER_CONFIRMATION_REQUIRED',
+        error: 'Precondition Required',
+        message:
+          'Nothing was excluded: 101 files would be untracked. Ask the user, then repeat with userConfirmed: true.',
+      },
+    });
+    const err = await failure(watcher.excludeVcsPath({ glob: '/data/x/**' }));
+    expect(err).toMatchObject({
+      code: 'WATCHER_CONFIRMATION_REQUIRED',
+      status: 428,
+    });
+  });
+
   it('refuses input that fails the entry schema before sending (invalid_request)', async () => {
     const { watcher, mock } = client({ body: [] });
     const err = await failure(watcher.search({ query: '' }));

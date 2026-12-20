@@ -4,7 +4,7 @@
  *
  * Adding refuses (writing nothing) when more than
  * `VCS_EXCLUDE_CONFIRM_THRESHOLD` files would be untracked without
- * `confirm` (D103). A failure before the untrack commit is published removes
+ * `userConfirmed` (D103, #320); a dry run counts them and writes nothing. A failure before the untrack commit is published removes
  * the line this call appended; after publication, the `untrack.pending`
  * marker finishes the work at the next batch or start (D178).
  */
@@ -26,7 +26,7 @@ import { type UntrackHooks, untrackPaths } from './untrack';
 import { recoverUntrackPending, untrackMarkerPath } from './untrackPending';
 import type { VcsManager } from './VcsManager';
 
-/** Thrown when adding would untrack too many files without `confirm`. */
+/** Thrown when adding would untrack too many files without `userConfirmed`. */
 export class ConfirmRequiredError extends Error {
   /**
    * @param pattern - The pattern.
@@ -37,7 +37,7 @@ export class ConfirmRequiredError extends Error {
     readonly untracked: number,
   ) {
     super(
-      `Excluding ${pattern} would untrack ${String(untracked)} files; repeat with confirm: true`,
+      `Excluding ${pattern} would untrack ${String(untracked)} files; repeat with userConfirmed: true`,
     );
     this.name = 'ConfirmRequiredError';
   }
@@ -51,8 +51,8 @@ export interface ExcludeRequest {
   relativeGlob: string;
   /** Remove the pattern instead of adding it. */
   remove: boolean;
-  /** Allow untracking more than the threshold. */
-  confirm: boolean;
+  /** The user agreed to untrack more than the threshold. */
+  userConfirmed: boolean;
   /** Untrack test hooks. */
   hooks?: UntrackHooks;
 }
@@ -113,7 +113,7 @@ async function addPattern(
       pattern,
       ...(request.hooks ? { hooks: request.hooks } : {}),
       beforeWrite: async (count) => {
-        if (count > VCS_EXCLUDE_CONFIRM_THRESHOLD && !request.confirm) {
+        if (count > VCS_EXCLUDE_CONFIRM_THRESHOLD && !request.userConfirmed) {
           throw new ConfirmRequiredError(pattern, count);
         }
         line.appended = await addExcludeLine(root, pattern);
@@ -137,6 +137,35 @@ async function addPattern(
   }
 }
 
+/**
+ * Count the files adding the pattern would untrack, writing nothing: the
+ * untrack runs up to its `beforeWrite` check, which records the count and
+ * stops it (the lock is held). Its private index is removed as on any stop.
+ */
+async function countPattern(
+  manager: VcsManager,
+  request: ExcludeRequest,
+): Promise<number> {
+  const root = manager.rootPath;
+  const { pattern } = request;
+  const stop = new Error('Dry run: stop before writing');
+  let untracked = 0;
+  try {
+    await untrackPaths(root, {
+      select: (env) => listMatches(root, pattern, env),
+      message: (count) => untrackMessage(count, pattern),
+      pattern,
+      beforeWrite: (count) => {
+        untracked = count;
+        return Promise.reject(stop);
+      },
+    });
+  } catch (error) {
+    if (error !== stop) throw error;
+  }
+  return untracked;
+}
+
 /** Remove the pattern: `.git/info/exclude` first, then 0.20.0's `.gitignore`. */
 async function removePattern(
   root: string,
@@ -146,6 +175,33 @@ async function removePattern(
     ? excludeFilePath(root)
     : await removeLegacyGitignoreLine(root, request.relativeGlob);
   return { file, action: 'removed', untracked: 0 };
+}
+
+/**
+ * Preview an exclude (`dryRun`, #320): how many files adding the pattern
+ * would untrack, counted as {@link runExclude} counts them, under the same
+ * lock and wait; 0 for a removal, which untracks nothing and takes no lock.
+ * Nothing of this call's is written; a leftover `untrack.pending` marker is
+ * still finished first, so the count is taken on a settled index.
+ *
+ * @param manager - The root's VCS manager.
+ * @param request - The resolved request.
+ * @param logger - Logger.
+ * @param waitMs - Longest wait for the lock (default 30 s).
+ * @returns The number of files.
+ * @throws LockWaitTimeoutError when the lock is busy past `waitMs`.
+ */
+export async function previewExclude(
+  manager: VcsManager,
+  request: ExcludeRequest,
+  logger: pino.Logger,
+  waitMs = ROUTE_LOCK_WAIT_MS,
+): Promise<number> {
+  if (request.remove) return 0;
+  return manager.lock.runWithin('exclude', waitMs, async () => {
+    await recoverUntrackPending(manager.rootPath, logger);
+    return countPattern(manager, request);
+  });
 }
 
 /**

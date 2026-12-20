@@ -180,10 +180,11 @@ Errors use Fastify's standard error body (`{ statusCode, code?, error, message }
 | `400` | `FST_ERR_VALIDATION` | A required parameter is missing or has the wrong type. |
 | `400` | `WATCHER_INVALID_REQUEST` | `/vcs/exclude` refused the pattern (`The exclude glob is refused: <reason>`). |
 | `404` | `WATCHER_NOT_FOUND` | The path or glob is outside every VCS-enabled root; `root` is not a VCS-enabled root; the file does not exist at the commit (`/vcs/show`); the pattern to remove is in neither `.git/info/exclude` nor its 0.20.0 `.gitignore` (`/vcs/exclude`). |
+| `428` | `WATCHER_CONFIRMATION_REQUIRED` | `/vcs/exclude` would untrack more than 100 files and `userConfirmed` is not `true`; nothing written (`Nothing was excluded: <n> files would be untracked. Ask the user, then repeat with userConfirmed: true.`). |
 | `503` | `WATCHER_NOT_AVAILABLE` | `/vcs/exclude` waited 30 s for the root lock (`Retry-After: 30`; `Version control is busy on this root; retry after 30 s.`). |
 | `500` | none | An unexpected failure: the masked body, `message: "The server could not complete the request."`, the cause logged. |
 
-`/vcs/exclude` over the 100-file threshold without `confirm: true` is not an error: it answers `200 { "confirmRequired": true, "untracked": <n> }` (v0.22.0+; was `409 confirm_required`).
+`/vcs/exclude` over the 100-file threshold without `userConfirmed: true` is the `428` above (v0.24.0+). v0.22.0 and v0.23.0 answered `200 { "confirmRequired": true, "untracked": <n> }` and took `confirm`; before v0.22.0 it was `409 confirm_required`.
 
 Paths and globs are absolute. A glob is resolved to the root(s) it falls under and passed to git relative to that root as a pathspec, so git's wildcard rules apply: `*` also matches `/` (`docs/*.md` matches nested files too), while `docs/**/*.md` requires at least one subdirectory.
 
@@ -413,8 +414,9 @@ curl -X POST http://localhost:1936/vcs/exclude \
 {
   glob: string;       // One gitignore pattern: absolute under a VCS root, or relative to `root`
   root?: string;      // VCS root to write under (resolved from the glob if omitted)
-  remove?: boolean;   // Remove the pattern instead of adding it (default: false)
-  confirm?: boolean;  // Required (true) to untrack more than 100 files
+  remove?: boolean;        // Remove the pattern instead of adding it (default: false)
+  userConfirmed?: boolean; // The user agreed: required (true) to untrack more than 100 files
+  dryRun?: boolean;        // Write nothing; answer how many files would be untracked
 }
 ```
 
@@ -436,9 +438,11 @@ curl -X POST http://localhost:1936/vcs/exclude \
 | `action` | `string` | `"added"` or `"removed"`. |
 | `untracked` | `number` | Paths removed from the index (in HEAD or only staged); `0` for `removed`. |
 
+With `dryRun: true` nothing is written and the reply is `{ "dryRun": true, "untracked": <n> }`: the files adding the pattern would untrack, at any count (`0` with `remove`). `dryRun` wins over `userConfirmed`.
+
 #### Behavior
 
-See [VCS-Only Exclusion](#vcs-only-exclusion). In short: the pattern is written root-anchored to `.git/info/exclude`, the tracked files it matches are untracked in one commit (pushed when the root has a remote), and the files stay on disk and in search. More than 100 files need `confirm: true` (else `200 { confirmRequired: true, untracked }`, nothing written; v0.22.0+, was `409 confirm_required`). The route waits at most 30 s for the root's git lock, then answers `503 WATCHER_NOT_AVAILABLE` with `Retry-After: 30`, nothing written. A newline, a leading `!` or `#`, braces and a pattern matching the whole root are `400`; so is a glob outside an explicit `root`. `remove` deletes the anchored line from `.git/info/exclude`, else the line 0.20.0 wrote in its locality `.gitignore`; untracked files are not re-added.
+See [VCS-Only Exclusion](#vcs-only-exclusion). In short: the pattern is written root-anchored to `.git/info/exclude`, the tracked files it matches are untracked in one commit (pushed when the root has a remote), and the files stay on disk and in search. More than 100 files need `userConfirmed: true`, set only once the user agreed (else `428 WATCHER_CONFIRMATION_REQUIRED`, nothing written; v0.24.0+). The route waits at most 30 s for the root's git lock, then answers `503 WATCHER_NOT_AVAILABLE` with `Retry-After: 30`, nothing written. A newline, a leading `!` or `#`, braces and a pattern matching the whole root are `400`; so is a glob outside an explicit `root`. `remove` deletes the anchored line from `.git/info/exclude`, else the line 0.20.0 wrote in its locality `.gitignore`; untracked files are not re-added.
 
 ---
 
@@ -489,7 +493,7 @@ The OpenClaw plugin exposes each endpoint as a tool, built from the catalog. Too
 | `watcher_show_vcs_file` | `GET /vcs/show` | `path`, `commit` (both required) |
 | `watcher_diff_vcs` | `GET /vcs/diff` | `glob`, `commit` (both required), `commitEnd` |
 | `watcher_revert_vcs` | `POST /vcs/revert` | `glob`, `commit` (both required), `existingOnly` |
-| `watcher_exclude_vcs_path` | `POST /vcs/exclude` | `glob` (required), `root`, `remove`, `confirm` |
+| `watcher_exclude_vcs_path` | `POST /vcs/exclude` | `glob` (required), `root`, `remove`, `userConfirmed`, `dryRun` |
 | `watcher_check_vcs_exclusion` | `GET /vcs/check-exclusion` | `path` (required) |
 
 There are no VCS CLI commands.
@@ -684,7 +688,7 @@ Every git invocation made by the VCS subsystem passes `-c core.longpaths=true` (
 - **Anchored patterns.** The line is `/` plus the glob relative to the root, so `/docs` (from `<root>/docs`, or `docs` with `root`) names the root's `docs` folder and everything under it, `/*.log` matches log files at the root only, and `**/*.log` matches them at any depth. (0.20.0 wrote un-anchored lines into a `.gitignore` near the glob, where `*.log` matched at every depth below that folder.)
 - **Absolute or root-relative.** Without `root` the glob is absolute. With `root` it may be absolute (under the root) or relative to it; a glob starting with `/` is always a filesystem path, so write `docs`, not `/docs`, for the root's folder.
 - **Brackets** are a gitignore character class: `Report [draft].docx` matches `Report d.docx`. Escape them to name the file: `Report \[draft\].docx` (`"Report \\[draft\\].docx"` in JSON).
-- **Untracking.** Tracked files the pattern matches, committed or only staged, are untracked in one commit `Untrack <n> files matching <pattern>` (see [Untracking](#untracking)), which is pushed when the root has a remote. Other staged changes are kept. Their history stops at their last committed version; the files stay on disk. More than 100 files need `confirm: true`.
+- **Untracking.** Tracked files the pattern matches, committed or only staged, are untracked in one commit `Untrack <n> files matching <pattern>` (see [Untracking](#untracking)), which is pushed when the root has a remote. Other staged changes are kept. Their history stops at their last committed version; the files stay on disk. More than 100 files need `userConfirmed: true`, set only after the user agreed; without it the tool fails with `WATCHER_CONFIRMATION_REQUIRED` and changes nothing. `dryRun: true` previews the count.
 - **Refused patterns:** a newline, a leading `!` or `#`, braces, and a pattern matching the whole root (`*`, `**`, `/`, `/**`, `**/*`, `*/**`, ...).
 - **Removing** a pattern does not re-add the files; their next change is versioned again.
 - **A file a human `.gitignore` covers but git still tracks** keeps being versioned, and `GET /vcs/check-exclusion` answers `excluded: false` for it (git never reports a tracked path as ignored). Exclude it through `POST /vcs/exclude` to untrack it.

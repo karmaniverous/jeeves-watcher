@@ -137,27 +137,27 @@ export function registerVcsCommands(program: Command): void {
       .option('--root <root>', 'VCS root the glob is relative to')
       .option(
         '--confirm',
-        `Allow untracking more than ${String(VCS_EXCLUDE_CONFIRM_THRESHOLD)} files`,
+        `The user agreed to untrack more than ${String(VCS_EXCLUDE_CONFIRM_THRESHOLD)} files (sends userConfirmed: true)`,
+      )
+      .option(
+        '--dry-run',
+        'Print how many files would be untracked; write nothing',
       ),
   ).action((glob, opts) =>
     runApiCommand(
       opts,
       async (client) => {
-        const result = await client.excludeVcsPath({
-          glob,
-          root: opts.root,
-          ...(opts.remove ? { remove: true } : {}),
-          ...(opts.confirm ? { confirm: true } : {}),
-        });
-        if ('confirmRequired' in result) {
-          // Nothing was excluded: not a success for a script (D204 (5)).
-          console.error(
-            `Not excluded: ${String(result.untracked)} files would be untracked. Repeat with --confirm.`,
-          );
-          process.exitCode = 1;
-          return;
-        }
-        printJson(result);
+        // Over the threshold without --confirm the server answers 428
+        // WATCHER_CONFIRMATION_REQUIRED, printed and exit 1 like any error.
+        printJson(
+          await client.excludeVcsPath({
+            glob,
+            root: opts.root,
+            ...(opts.remove ? { remove: true } : {}),
+            ...(opts.confirm ? { userConfirmed: true } : {}),
+            ...(opts.dryRun ? { dryRun: true } : {}),
+          }),
+        );
       },
       CHECK_EXCLUDE,
     ),

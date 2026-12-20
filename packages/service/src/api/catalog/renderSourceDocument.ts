@@ -15,11 +15,8 @@ import {
 import type pino from 'pino';
 
 import type { SourceOperationsProvider } from '../../processor/SourceOperations';
-import {
-  renderFailureError,
-  SourceNotFound,
-  SourceNotIndexed,
-} from '../errors';
+import { SourceNotFound, SourceNotIndexed } from '../errors';
+import { renderFailureError } from '../pipelineErrors';
 
 /**
  * Render a source document.

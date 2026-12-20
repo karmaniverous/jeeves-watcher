@@ -42,7 +42,7 @@ export interface UntrackRequest {
    * Called once, after both lists are taken (the HEAD list on the private
    * index and the real-index list) and before anything is written, with
    * the size of their union. Throwing aborts the untrack with nothing
-   * written (the `/vcs/exclude` `confirm` check, D103).
+   * written (the `/vcs/exclude` `userConfirmed` check and its `dryRun` count, D103, #320).
    */
   beforeWrite?: (count: number) => Promise<void>;
   /** Test hooks. */

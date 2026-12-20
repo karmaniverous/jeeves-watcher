@@ -53,7 +53,7 @@ The client has one method per catalog entry, named by the entry (D77): each name
 | `diffVcs({ glob, commit, commitEnd? })` | `GET /vcs/diff` (text) | read |
 | `checkVcsExclusion({ path })` | `GET /vcs/check-exclusion` | read |
 | `revertVcs({ glob, commit, existingOnly? })` | `POST /vcs/revert` | destructive |
-| `excludeVcsPath({ glob, root?, remove?, confirm? })` | `POST /vcs/exclude` | destructive |
+| `excludeVcsPath({ glob, root?, remove?, userConfirmed?, dryRun? })` | `POST /vcs/exclude` | destructive |
 | `documents.notify(documents, { wait? })` | `POST /documents` | write |
 | `documents.delete({ sources } \| { filter })` | `POST /documents/delete` | destructive |
 
@@ -65,7 +65,7 @@ Request and response types are inferred from the catalog's schemas, so they alwa
 
 The VCS methods answer `WATCHER_NOT_FOUND` while version control is off (`vcs.enabled: false`).
 
-`excludeVcsPath` resolves with one of two shapes (service 0.22.0+): the written exclusion `{ ok, file, action, untracked }`, or, when more than 100 files would be untracked and `confirm` is not `true`, `{ confirmRequired: true, untracked }` with nothing written. Check `'confirmRequired' in result`, confirm the count with the user, then call again with `confirm: true`.
+`excludeVcsPath` resolves with the written exclusion `{ ok, file, action, untracked }`, or with `{ dryRun: true, untracked }` for `dryRun: true`, which writes nothing (service 0.24.0+). When more than 100 files would be untracked and `userConfirmed` is not `true`, it rejects with a `WatcherError` coded `WATCHER_CONFIRMATION_REQUIRED` (status 428), nothing written: ask the user with the count (from the message, or a `dryRun` call), then call again with `userConfirmed: true` only if they agree. Service 0.22.0 and 0.23.0 resolved with `{ confirmRequired: true, untracked }` instead.
 
 **Types of inputs and outputs** follow from the client: `Parameters<WatcherClient['excludeVcsPath']>[0]` is the input of `excludeVcsPath`, `Awaited<ReturnType<WatcherClient['excludeVcsPath']>>` its result.
 

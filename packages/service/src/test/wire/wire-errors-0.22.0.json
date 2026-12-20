@@ -845,5 +845,23 @@
       "error": "Internal Server Error",
       "message": "The server could not complete the request."
     }
+  },
+  "vcsExclude confirmation required": {
+    "status": 428,
+    "contentType": "application/json; charset=utf-8",
+    "body": {
+      "statusCode": 428,
+      "code": "WATCHER_CONFIRMATION_REQUIRED",
+      "error": "Precondition Required",
+      "message": "Nothing was excluded: 101 files would be untracked. Ask the user, then repeat with userConfirmed: true."
+    }
+  },
+  "vcsExclude dry run": {
+    "status": 200,
+    "contentType": "application/json; charset=utf-8",
+    "body": {
+      "dryRun": true,
+      "untracked": 101
+    }
   }
 }

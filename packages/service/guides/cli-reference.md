@@ -338,13 +338,14 @@ Version history of the watched files (`/vcs/*`). Every subcommand takes `-p, --p
 | `vcs diff <glob> <commit>` | `GET /vcs/diff` | `--to <commit>` (default: the working tree) | the unified diff, raw |
 | `vcs revert <glob> <commit>` | `POST /vcs/revert` | `--existing-only` | JSON |
 | `vcs check <path>` | `GET /vcs/check-exclusion` | none | JSON |
-| `vcs exclude <glob>` | `POST /vcs/exclude` | `--remove`, `--root <root>`, `--confirm` | JSON |
+| `vcs exclude <glob>` | `POST /vcs/exclude` | `--remove`, `--root <root>`, `--confirm`, `--dry-run` | JSON |
 
-`vcs exclude` takes one gitignore pattern: escape brackets to name a file literally (`"Report \\[draft\\].docx"`). Adding a pattern untracks the files it matches, ending their history; more than 100 files need `--confirm`: without it nothing is written, the command prints `Not excluded: <n> files would be untracked. Repeat with --confirm.` to stderr and exits with code `1`. A busy root answers `WATCHER_NOT_AVAILABLE: Version control is busy on this root; retry after 30 s.` after 30 s: run the command again later.
+`vcs exclude` takes one gitignore pattern: escape brackets to name a file literally (`"Report \\[draft\\].docx"`). Adding a pattern untracks the files it matches, ending their history; more than 100 files need `--confirm` (sent as `userConfirmed: true`): without it nothing is written, the command prints the server's `WATCHER_CONFIRMATION_REQUIRED: Nothing was excluded: <n> files would be untracked. Ask the user, then repeat with userConfirmed: true.` to stderr and exits with code `1`, as for any server error. `--dry-run` writes nothing and prints `{ "dryRun": true, "untracked": <n> }`. A busy root answers `WATCHER_NOT_AVAILABLE: Version control is busy on this root; retry after 30 s.` after 30 s: run the command again later.
 
 ```bash
 jeeves-watcher vcs history "docs/**" --since 2026-10-01 --limit 5
 jeeves-watcher vcs show docs/guide.md 3f2a1c9 > guide.old.md
+jeeves-watcher vcs exclude "drafts/**" --dry-run
 jeeves-watcher vcs exclude "drafts/**" --confirm
 ```
 
@@ -365,7 +366,7 @@ jeeves-watcher helpers [-p <port>] [-H <host>]
 | Code | Meaning |
 | --- | --- |
 | `0` | Success |
-| `1` | Error (invalid config, connection failure, HTTP error, invalid arguments), or `vcs exclude` asked for `--confirm` and wrote nothing |
+| `1` | Error (invalid config, connection failure, HTTP error including `vcs exclude`'s `WATCHER_CONFIRMATION_REQUIRED`, invalid arguments) |
 
 ---
 
