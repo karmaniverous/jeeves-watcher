@@ -1,6 +1,6 @@
 /**
  * @module extractors/frontmatterWriter.golden.test
- * Golden comparison for #287 (spec Design 9, D216): js-yaml 5.5.0's `dump(obj, { skipInvalid: true })` (the writer before 0.24.0) against {@link stringifyFrontmatter}, byte for byte, on the home host's rendered front matter (scrubbed) and on the parser's synthetic edge values.
+ * Golden comparison for #287 (spec Design 9, D216): js-yaml 5.6's `dump(obj, { skipInvalid: true })` (the writer before 0.24.0, as installed since 2026-12-09) against {@link stringifyFrontmatter}, byte for byte, on the home host's rendered front matter (scrubbed) and on the parser's synthetic edge values.
  */
 
 import { readFileSync } from 'node:fs';
