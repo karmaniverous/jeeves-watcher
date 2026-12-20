@@ -135,9 +135,8 @@ describe('POST /vcs/exclude untrack threshold', { timeout: 30_000 }, () => {
     expect(done.json()).toMatchObject({ untracked: 3 });
   });
 
-  it('dryRun with remove answers 0 and writes nothing', async () => {
+  it('dryRun with remove answers 0 and writes nothing, even where the pattern matches tracked files', async () => {
     await seedBulk(2);
-    await exclude({});
     const before = await snapshot();
 
     const res = await exclude({ dryRun: true, remove: true });

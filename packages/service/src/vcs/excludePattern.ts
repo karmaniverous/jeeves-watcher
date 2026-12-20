@@ -22,7 +22,11 @@ import {
 import { removeLegacyGitignoreLine } from './legacyGitignore';
 import { ROUTE_LOCK_WAIT_MS } from './RootGitLock';
 import { runGit } from './runGit';
-import { type UntrackHooks, untrackPaths } from './untrack';
+import {
+  type UntrackHooks,
+  untrackPaths,
+  type UntrackRequest,
+} from './untrack';
 import { recoverUntrackPending, untrackMarkerPath } from './untrackPending';
 import type { VcsManager } from './VcsManager';
 
@@ -90,6 +94,18 @@ async function listMatches(
   return stdout.split('\0').filter((p) => p.length > 0);
 }
 
+/** The untrack request's selector, message and marker pattern for `pattern`. */
+function patternUntrack(
+  root: string,
+  pattern: string,
+): Pick<UntrackRequest, 'select' | 'message' | 'pattern'> {
+  return {
+    select: (env) => listMatches(root, pattern, env),
+    message: (count) => untrackMessage(count, pattern),
+    pattern,
+  };
+}
+
 const exists = (path: string) =>
   stat(path).then(
     () => true,
@@ -108,9 +124,7 @@ async function addPattern(
   const line = { appended: false };
   try {
     const { commit, untracked } = await untrackPaths(root, {
-      select: (env) => listMatches(root, pattern, env),
-      message: (count) => untrackMessage(count, pattern),
-      pattern,
+      ...patternUntrack(root, pattern),
       ...(request.hooks ? { hooks: request.hooks } : {}),
       beforeWrite: async (count) => {
         if (count > VCS_EXCLUDE_CONFIRM_THRESHOLD && !request.userConfirmed) {
@@ -152,9 +166,7 @@ async function countPattern(
   let untracked = 0;
   try {
     await untrackPaths(root, {
-      select: (env) => listMatches(root, pattern, env),
-      message: (count) => untrackMessage(count, pattern),
-      pattern,
+      ...patternUntrack(root, pattern),
       beforeWrite: (count) => {
         untracked = count;
         return Promise.reject(stop);

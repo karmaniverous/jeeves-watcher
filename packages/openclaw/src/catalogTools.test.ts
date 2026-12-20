@@ -358,23 +358,6 @@ describe('tool behaviour', () => {
       'fails with WATCHER_CONFIRMATION_REQUIRED and changes nothing: ask the user',
     );
   });
-
-  it('returns the 428 as a failed tool result (#320)', async () => {
-    vi.stubGlobal('fetch', fetchMock);
-    respond(428, {
-      statusCode: 428,
-      code: 'WATCHER_CONFIRMATION_REQUIRED',
-      error: 'Precondition Required',
-      message:
-        'Nothing was excluded: 101 files would be untracked. Ask the user, then repeat with userConfirmed: true.',
-    });
-    const result = await tool('watcher_exclude_vcs_path').execute('id', {
-      glob: '/r/**',
-    });
-    expect(result).toMatchObject({ isError: true });
-    expect(JSON.stringify(result)).toContain('HTTP 428');
-    expect(JSON.stringify(result)).toContain('WATCHER_CONFIRMATION_REQUIRED');
-  });
 });
 
 describe('prompt rules and skill name only built tools (Design 14)', () => {

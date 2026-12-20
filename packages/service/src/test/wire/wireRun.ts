@@ -1,11 +1,12 @@
 /**
  * @module test/wire/wireRun
- * Runs a wire scenario against a {@link WireApp} and records what a client sees: status, the headers clients see and the body, with volatile values (temp paths, commit, uptime) normalised. No assertions.
+ * Runs a wire scenario against a {@link WireApp} and records what a client sees: status, the headers clients see and the body, with volatile values (temp paths, commit, uptime) normalised; strips a scenario's approved departure. No assertions.
  */
 
 import type { LightMyRequestResponse } from 'fastify';
 
 import { normalizeSlashes } from '../../util/normalizeSlashes';
+import type { WireDeparture } from './departures';
 import type { WireRecord, WireScenario } from './scenarios';
 import { WIRE_AUTH, type WireApp } from './wireApp';
 
@@ -125,4 +126,22 @@ export async function runScenario(
   // A successful /vcs/show body is file content: compare its exact bytes.
   const raw = res.statusCode < 400 && scenario.url.startsWith('/vcs/show');
   return record(res, wire, raw);
+}
+
+/**
+ * Strip a scenario's approved departure, if it has one, from a received
+ * record.
+ *
+ * @param received - The record as received.
+ * @param departure - The scenario's departure, if any.
+ * @returns The stripped record, and whether the departure still happens
+ *   (true without one; a departure that strips nothing is stale).
+ */
+export function applyDeparture(
+  received: WireRecord,
+  departure: WireDeparture | undefined,
+): { record: WireRecord; applies: boolean } {
+  if (!departure) return { record: received, applies: true };
+  const { record, stripped } = departure.strip(received);
+  return { record, applies: stripped > 0 };
 }

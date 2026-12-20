@@ -9,10 +9,9 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 
 import { OVERLAY_DEPARTURES } from './departures024';
 import { WIRE_SCENARIOS, type WireRecord } from './scenarios';
-import { WIRE_SCENARIOS_022 } from './scenarios022';
-import { WIRE_SCENARIOS_024 } from './scenarios024';
+import { OVERLAY_SCENARIOS } from './scenarios024';
 import { startWireApp, type WireApp } from './wireApp';
-import { runScenario } from './wireRun';
+import { applyDeparture, runScenario } from './wireRun';
 
 let wire: WireApp;
 
@@ -32,14 +31,14 @@ it('records the error overlay', async () => {
   ) as Record<string, WireRecord>;
   const scenarios = [
     ...WIRE_SCENARIOS.filter((s) => baseline[s.name].status >= 400),
-    ...WIRE_SCENARIOS_022,
-    ...WIRE_SCENARIOS_024,
+    ...OVERLAY_SCENARIOS,
   ];
   const records: Record<string, WireRecord> = {};
   for (const scenario of scenarios) {
-    const received = await runScenario(wire, scenario);
-    const departure = OVERLAY_DEPARTURES[scenario.name];
-    records[scenario.name] = departure?.strip(received).record ?? received;
+    records[scenario.name] = applyDeparture(
+      await runScenario(wire, scenario),
+      OVERLAY_DEPARTURES[scenario.name],
+    ).record;
   }
   writeFileSync(out as string, JSON.stringify(records, null, 2) + '\n');
 }, 300_000);

@@ -1,6 +1,6 @@
 /**
  * @module vcs/excludePattern.test
- * The exclude's git work under RootGitLock (D71, D102, D178): the push follows the untrack commit in the same hold; a lock busy past the wait gives up with nothing written; a leftover untrack marker is finished first; a second CAS failure removes the appended line and writes nothing; a crash after the reference update keeps the line for recovery; an exclude queued behind a batch runs after it (FIFO). Real git.
+ * The exclude's git work under RootGitLock (D71, D102, D178): the push follows the untrack commit in the same hold; a lock busy past the wait gives up with nothing written; a leftover untrack marker is finished first, by a dry run too (#320); a second CAS failure removes the appended line and writes nothing; a crash after the reference update keeps the line for recovery; an exclude queued behind a batch runs after it (FIFO). Real git.
  */
 
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -13,7 +13,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { silentLogger } from '../test/vcsHandlers';
 import { commitAll, git, makeTempRepo } from '../test/vcsRepo';
 import { normalizeSlashes } from '../util/normalizeSlashes';
-import { ConfirmRequiredError, runExclude } from './excludePattern';
+import {
+  ConfirmRequiredError,
+  previewExclude,
+  runExclude,
+} from './excludePattern';
 import { LockWaitTimeoutError } from './RootGitLock';
 import { untrackMarkerPath } from './untrackPending';
 import { VcsCoordinator } from './VcsCoordinator';
@@ -127,28 +131,34 @@ describe('runExclude', { timeout: 20_000 }, () => {
     await Promise.all([held, excluded]);
     expect(order).toEqual(['commit', 'exclude']);
   });
-  it('finishes a leftover untrack marker before its own work (D178)', async () => {
-    await expect(
-      runExclude(
+  it.each([
+    ['an exclude', runExclude],
+    ['a dry run (#320)', previewExclude],
+  ] as const)(
+    '%s finishes a leftover untrack marker before its own work (D178)',
+    async (_name, second) => {
+      await expect(
+        runExclude(
+          manager,
+          request({
+            hooks: { afterUpdateRef: () => Promise.reject(new Error('crash')) },
+          }),
+          silentLogger,
+        ),
+      ).rejects.toThrow('crash');
+      expect(await exists(untrackMarkerPath(repo))).toBe(true);
+      expect(await excludeText()).toBe('/a.tmp\n');
+
+      await second(
         manager,
-        request({
-          hooks: { afterUpdateRef: () => Promise.reject(new Error('crash')) },
-        }),
+        request({ pattern: '/none', relativeGlob: 'none' }),
         silentLogger,
-      ),
-    ).rejects.toThrow('crash');
-    expect(await exists(untrackMarkerPath(repo))).toBe(true);
-    expect(await excludeText()).toBe('/a.tmp\n');
+      );
 
-    await runExclude(
-      manager,
-      request({ pattern: '/none', relativeGlob: 'none' }),
-      silentLogger,
-    );
-
-    expect(await exists(untrackMarkerPath(repo))).toBe(false);
-    expect(await g('ls-files')).toBe('keep.md');
-  });
+      expect(await exists(untrackMarkerPath(repo))).toBe(false);
+      expect(await g('ls-files')).toBe('keep.md');
+    },
+  );
 
   it('removes its line and writes nothing when the CAS fails twice', async () => {
     const head = await g('rev-parse', 'HEAD');

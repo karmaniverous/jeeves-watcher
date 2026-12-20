@@ -4,7 +4,7 @@
  */
 
 import type { WireScenario } from './scenarios';
-import { stageBulkFiles } from './scenarios022';
+import { stageBulkFiles, WIRE_SCENARIOS_022 } from './scenarios022';
 
 /** Every scenario new in 0.24.0, in run order. */
 export const WIRE_SCENARIOS_024: readonly WireScenario[] = [
@@ -22,4 +22,10 @@ export const WIRE_SCENARIOS_024: readonly WireScenario[] = [
     payload: { glob: '{root}/bulk/**', dryRun: true },
     setup: stageBulkFiles,
   },
+];
+
+/** The scenarios only the error overlay records: 0.22.0's, then 0.24.0's. */
+export const OVERLAY_SCENARIOS: readonly WireScenario[] = [
+  ...WIRE_SCENARIOS_022,
+  ...WIRE_SCENARIOS_024,
 ];
