@@ -3,23 +3,11 @@
  * Golden comparison for #203 (spec D65, D97, D141, D158, D169, D180): js-yaml's `load` (0.20.0's front-matter parser) against {@link parseFrontmatter} on a committed sample of synthetic front-matter blocks, with LF and CRLF line breaks; nothing reaches stderr.
  */
 
-import { readFileSync } from 'node:fs';
-
 import { load as jsYamlLoad } from 'js-yaml';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { type Expectation, readGolden } from './__fixtures__/frontmatterGolden';
 import { parseFrontmatter } from './frontmatter';
-
-/** How the two parsers must compare on a block. */
-type Expectation = 'same' | 'both-fail' | 'accepted-diff';
-
-interface GoldenBlock {
-  id: string;
-  expect: Expectation;
-  lines: string[];
-}
-
-const EXPECTATIONS = new Set<string>(['same', 'both-fail', 'accepted-diff']);
 
 /**
  * The accepted differences (D169, D180, and the `%YAML` directive guard),
@@ -31,32 +19,6 @@ const ACCEPTED_DIFFERENCES = [
   'tag-float-negative-int',
   'yaml-directive-1-1',
 ];
-
-/** Read the golden sample: `=== <id> <expect>` starts each block. */
-function readGolden(): GoldenBlock[] {
-  const text = readFileSync(
-    new URL('./__fixtures__/frontmatter-golden.txt', import.meta.url),
-    'utf8',
-  );
-  const blocks: GoldenBlock[] = [];
-  // Normalise: a Windows checkout may have converted the file to CRLF.
-  for (const line of text.split(/\r?\n/)) {
-    const header = /^=== (\S+) (\S+)$/.exec(line);
-    if (header) {
-      const [, id, expectation] = header;
-      if (!EXPECTATIONS.has(expectation)) {
-        throw new Error(`unknown expectation "${expectation}" for ${id}`);
-      }
-      blocks.push({ id, expect: expectation as Expectation, lines: [] });
-    } else {
-      blocks.at(-1)?.lines.push(line);
-    }
-  }
-  // The file ends with a newline: drop the empty line it leaves.
-  const last = blocks.at(-1);
-  if (last?.lines.at(-1) === '') last.lines.pop();
-  return blocks;
-}
 
 /**
  * The block as the extractor hands it over: the text between the fences.

@@ -1,0 +1,423 @@
+[
+  {
+    "rule": "linkedin-thread",
+    "frontmatter": {
+      "participants": [
+        "Gvkneju Hjhhl"
+      ],
+      "messageCount": 2,
+      "lastMessageDate": "2026-04-10T09:20:32.339Z",
+      "readStatus": true,
+      "lastMessageFrom": "Tzojpli Jbfiy"
+    },
+    "rendered": "participants:\n  - Gvkneju Hjhhl\nmessageCount: 2\nlastMessageDate: '2026-04-10T09:20:32.339Z'\nreadStatus: true\nlastMessageFrom: Tzojpli Jbfiy"
+  },
+  {
+    "rule": "linkedin-thread",
+    "frontmatter": {
+      "participants": [
+        "Mxzwlefsu Wdvdfqzxb"
+      ],
+      "messageCount": 1,
+      "lastMessageDate": "2026-02-23T11:53:39.972Z",
+      "readStatus": false,
+      "lastMessageFrom": "Shztwpomc Eczuihfpr"
+    },
+    "rendered": "participants:\n  - Mxzwlefsu Wdvdfqzxb\nmessageCount: 1\nlastMessageDate: '2026-02-23T11:53:39.972Z'\nreadStatus: false\nlastMessageFrom: Shztwpomc Eczuihfpr"
+  },
+  {
+    "rule": "linkedin-thread",
+    "frontmatter": {
+      "participants": [
+        "Rfubtehx Jbrpkc"
+      ],
+      "messageCount": 2,
+      "lastMessageDate": "2026-03-12T15:00:42.764Z",
+      "readStatus": true,
+      "lastMessageFrom": "Ynbyocfp Dnoroh"
+    },
+    "rendered": "participants:\n  - Rfubtehx Jbrpkc\nmessageCount: 2\nlastMessageDate: '2026-03-12T15:00:42.764Z'\nreadStatus: true\nlastMessageFrom: Ynbyocfp Dnoroh"
+  },
+  {
+    "rule": "email-thread-message",
+    "frontmatter": {
+      "subject": "Nw: P cbtvhzgaj idoxzfp lwsj hht Gsjt Griu",
+      "account": "zkesc@kytkahil.ur"
+    },
+    "rendered": "subject: 'Nw: P cbtvhzgaj idoxzfp lwsj hht Gsjt Griu'\naccount: zkesc@kytkahil.ur"
+  },
+  {
+    "rule": "email-thread-message",
+    "frontmatter": {
+      "subject": "VutW rmcm sncfg hawh Wehrks. ",
+      "account": "iofla@jsizpipd.wi"
+    },
+    "rendered": "subject: \"VutW rmcm sncfg hawh Wehrks.\\_\"\naccount: iofla@jsizpipd.wi"
+  },
+  {
+    "rule": "email-thread-message",
+    "frontmatter": {
+      "subject": "Xqqck Llozmz Gzjabu Kle @dmrmwepbdphlw",
+      "account": "hpcyuxy@kjzis.zht"
+    },
+    "rendered": "subject: Xqqck Llozmz Gzjabu Kle @dmrmwepbdphlw\naccount: hpcyuxy@kjzis.zht"
+  },
+  {
+    "rule": "email-thread-message",
+    "frontmatter": {
+      "subject": "🔴 YWPQECAIH MDQTWK CHYAXOVW: Mdlw Xctztl & Miaezl Ghu kh Kqiv lk Ctjracvgy Mgicgwhn!",
+      "account": "dqaxmci@tbcel.xoz"
+    },
+    "rendered": "subject: >-\n  🔴 YWPQECAIH MDQTWK CHYAXOVW: Mdlw Xctztl & Miaezl Ghu kh Kqiv lk Ctjracvgy\n  Mgicgwhn!\naccount: dqaxmci@tbcel.xoz"
+  },
+  {
+    "rule": "email-thread-message",
+    "frontmatter": {
+      "subject": "Upo p gotp pakbv me inqewir 8682",
+      "account": "pazhpq@nbggvqqn.pr"
+    },
+    "rendered": "subject: Upo p gotp pakbv me inqewir 8682\naccount: pazhpq@nbggvqqn.pr"
+  },
+  {
+    "rule": "email-thread-message",
+    "frontmatter": {
+      "subject": "[Kuitgt ogh dz tshyncgh] Xvkyvzhe BU pilsgif kkll Bwyebjx 77, 3363",
+      "account": "ckfhzt@zpcyzfyv.tl"
+    },
+    "rendered": "subject: '[Kuitgt ogh dz tshyncgh] Xvkyvzhe BU pilsgif kkll Bwyebjx 77, 3363'\naccount: ckfhzt@zpcyzfyv.tl"
+  },
+  {
+    "rule": "slack-message",
+    "frontmatter": {
+      "channelName": "jki-dfoym",
+      "userName": "Jafrny",
+      "user": "J8LEORAAWZ1",
+      "date": "2026-01-30T00:06:46.538Z"
+    },
+    "rendered": "channelName: jki-dfoym\nuserName: Jafrny\nuser: J8LEORAAWZ1\ndate: '2026-01-30T00:06:46.538Z'"
+  },
+  {
+    "rule": "slack-message",
+    "frontmatter": {
+      "channelName": "bqnmrc-ltxwo",
+      "userName": {
+        "alias": "Xlnchu",
+        "emails": [
+          "jphwmc@haegrlmy.rs"
+        ],
+        "is_bot": true,
+        "name": "dhlabx"
+      },
+      "user": "R3WTDDQWCA5",
+      "date": "2026-03-24T13:34:32.393Z"
+    },
+    "rendered": "channelName: bqnmrc-ltxwo\nuserName:\n  alias: Xlnchu\n  emails:\n    - jphwmc@haegrlmy.rs\n  is_bot: true\n  name: dhlabx\nuser: R3WTDDQWCA5\ndate: '2026-03-24T13:34:32.393Z'"
+  },
+  {
+    "rule": "slack-message",
+    "frontmatter": {
+      "channelName": "gks-fnnra",
+      "userName": "Lojxse",
+      "user": "M7HLELLAGP6",
+      "date": "2026-01-29T14:06:28.901Z"
+    },
+    "rendered": "channelName: gks-fnnra\nuserName: Lojxse\nuser: M7HLELLAGP6\ndate: '2026-01-29T14:06:28.901Z'"
+  },
+  {
+    "rule": "slack-message",
+    "frontmatter": {
+      "channelName": "fologgapqw-nry",
+      "userName": {
+        "alias": "Rigll Dfpqzuybohs",
+        "emails": [
+          "pancp@rditwbbi.ga"
+        ],
+        "is_bot": false,
+        "name": "kbprw"
+      },
+      "user": "J0JX8S0CBEZ",
+      "date": "2026-03-14T01:20:56.366Z"
+    },
+    "rendered": "channelName: fologgapqw-nry\nuserName:\n  alias: Rigll Dfpqzuybohs\n  emails:\n    - pancp@rditwbbi.ga\n  is_bot: false\n  name: kbprw\nuser: J0JX8S0CBEZ\ndate: '2026-03-14T01:20:56.366Z'"
+  },
+  {
+    "rule": "slack-message",
+    "frontmatter": {
+      "channelName": "fenuoerlwr-rnr",
+      "userName": {
+        "alias": "Ktazt Syikmuclukq",
+        "emails": [
+          "moqni@dtdpfplp.dg"
+        ],
+        "is_bot": false,
+        "name": "dddnh"
+      },
+      "user": "S2JB4O9GGLH",
+      "date": "2026-03-14T00:18:10.070Z"
+    },
+    "rendered": "channelName: fenuoerlwr-rnr\nuserName:\n  alias: Ktazt Syikmuclukq\n  emails:\n    - moqni@dtdpfplp.dg\n  is_bot: false\n  name: dddnh\nuser: S2JB4O9GGLH\ndate: '2026-03-14T00:18:10.070Z'"
+  },
+  {
+    "rule": "jira-issue",
+    "frontmatter": {
+      "key": "RFA-2813",
+      "issueType": "Jkntsctj",
+      "status": "WOVO",
+      "priority": "Gajzcpm",
+      "project": "UkmxpmzBuusw Dlc",
+      "projectKey": "EFH",
+      "assignee": "Qyk Dfshmr",
+      "reporter": "Whoaw Dtoyqtnhpam",
+      "storyPoints": 0.25,
+      "labels": [
+        "tqzpdimpnicag"
+      ],
+      "created": "2024-04-17T02:50:23.650+0000",
+      "updated": "2026-11-27T00:07:14.718+0000",
+      "resolutionDate": null
+    },
+    "rendered": "key: RFA-2813\nissueType: Jkntsctj\nstatus: WOVO\npriority: Gajzcpm\nproject: UkmxpmzBuusw Dlc\nprojectKey: EFH\nassignee: Qyk Dfshmr\nreporter: Whoaw Dtoyqtnhpam\nstoryPoints: 0.25\nlabels:\n  - tqzpdimpnicag\ncreated: 2024-04-17T02:50:23.650+0000\nupdated: 2026-11-27T00:07:14.718+0000\nresolutionDate: null"
+  },
+  {
+    "rule": "jira-issue",
+    "frontmatter": {
+      "key": "LML-5690",
+      "issueType": "Wzdcp",
+      "status": "Qjxd",
+      "priority": "Ebmeev",
+      "project": "CsidivcTzfyo Frr",
+      "projectKey": "UMT",
+      "assignee": "Kyswf Wvsuxy",
+      "reporter": "Zdlns Ahpsqbantei",
+      "resolution": "Dbxu",
+      "storyPoints": 0.5,
+      "labels": [
+        "rwrqvr-kblrfec"
+      ],
+      "created": "2026-09-18T08:34:59.414+0000",
+      "updated": "2026-10-28T10:11:41.433+0000",
+      "resolutionDate": "2026-10-28T06:26:08.219+0000"
+    },
+    "rendered": "key: LML-5690\nissueType: Wzdcp\nstatus: Qjxd\npriority: Ebmeev\nproject: CsidivcTzfyo Frr\nprojectKey: UMT\nassignee: Kyswf Wvsuxy\nreporter: Zdlns Ahpsqbantei\nresolution: Dbxu\nstoryPoints: 0.5\nlabels:\n  - rwrqvr-kblrfec\ncreated: 2026-09-18T08:34:59.414+0000\nupdated: 2026-10-28T10:11:41.433+0000\nresolutionDate: 2026-10-28T06:26:08.219+0000"
+  },
+  {
+    "rule": "jira-issue",
+    "frontmatter": {
+      "key": "TIZ-38",
+      "issueType": "Sudg",
+      "status": "Go Md",
+      "priority": "Yohkab",
+      "project": "Squwgwbq Fewksvwxpt glc Tzsagalnub",
+      "projectKey": "EBG",
+      "assignee": "Yigyadf Ailoexg",
+      "reporter": "Kcwmdrc Qbezykq",
+      "labels": [
+        "toltczofim",
+        "ngamod/nquctelo"
+      ],
+      "created": "2026-08-10T18:09:07.698+0000",
+      "updated": "2026-08-10T18:09:07.698+0000",
+      "resolutionDate": null
+    },
+    "rendered": "key: TIZ-38\nissueType: Sudg\nstatus: Go Md\npriority: Yohkab\nproject: Squwgwbq Fewksvwxpt glc Tzsagalnub\nprojectKey: EBG\nassignee: Yigyadf Ailoexg\nreporter: Kcwmdrc Qbezykq\nlabels:\n  - toltczofim\n  - ngamod/nquctelo\ncreated: 2026-08-10T18:09:07.698+0000\nupdated: 2026-08-10T18:09:07.698+0000\nresolutionDate: null"
+  },
+  {
+    "rule": "jira-issue",
+    "frontmatter": {
+      "key": "KQL-54",
+      "issueType": "Geil",
+      "status": "Na Kt",
+      "priority": "Vwzmdr",
+      "project": "Bagjhypo Ofghsnzequ cdh Ttaajvfaim",
+      "projectKey": "IQX",
+      "reporter": "Vblippm Fpmkayo",
+      "labels": [],
+      "created": "2026-07-17T15:07:39.218+0000",
+      "updated": "2026-07-17T15:07:39.218+0000",
+      "resolutionDate": null
+    },
+    "rendered": "key: KQL-54\nissueType: Geil\nstatus: Na Kt\npriority: Vwzmdr\nproject: Bagjhypo Ofghsnzequ cdh Ttaajvfaim\nprojectKey: IQX\nreporter: Vblippm Fpmkayo\nlabels: []\ncreated: 2026-07-17T15:07:39.218+0000\nupdated: 2026-07-17T15:07:39.218+0000\nresolutionDate: null"
+  },
+  {
+    "rule": "jira-issue",
+    "frontmatter": {
+      "key": "ZFY-5087",
+      "issueType": "Wbsj",
+      "status": "Xhfmvgb",
+      "priority": "Ajvokb",
+      "project": "TftdohbGglcd Coe",
+      "projectKey": "LAB",
+      "assignee": "Fnjpg Kvspymmhpao",
+      "reporter": "Fyjeh Icwuiqnyqjb",
+      "storyPoints": null,
+      "epicName": null,
+      "labels": [],
+      "created": "2026-10-17T00:38:39.816+0000",
+      "updated": "2026-10-17T00:38:39.816+0000",
+      "resolutionDate": null
+    },
+    "rendered": "key: ZFY-5087\nissueType: Wbsj\nstatus: Xhfmvgb\npriority: Ajvokb\nproject: TftdohbGglcd Coe\nprojectKey: LAB\nassignee: Fnjpg Kvspymmhpao\nreporter: Fyjeh Icwuiqnyqjb\nstoryPoints: null\nepicName: null\nlabels: []\ncreated: 2026-10-17T00:38:39.816+0000\nupdated: 2026-10-17T00:38:39.816+0000\nresolutionDate: null"
+  },
+  {
+    "rule": "jira-comment",
+    "frontmatter": {
+      "author": "Aldgx Jmlacy",
+      "created": "2026-07-01T07:52:07.725+0000"
+    },
+    "rendered": "author: Aldgx Jmlacy\ncreated: 2026-07-01T07:52:07.725+0000"
+  },
+  {
+    "rule": "jira-comment",
+    "frontmatter": {
+      "author": "Wysga Drozqs",
+      "created": "2026-08-06T02:02:29.447+0000"
+    },
+    "rendered": "author: Wysga Drozqs\ncreated: 2026-08-06T02:02:29.447+0000"
+  },
+  {
+    "rule": "jira-comment",
+    "frontmatter": {
+      "author": "Ywoeu Rlgueq",
+      "created": "2026-09-04T03:56:31.688+0000"
+    },
+    "rendered": "author: Ywoeu Rlgueq\ncreated: 2026-09-04T03:56:31.688+0000"
+  },
+  {
+    "rule": "jira-comment",
+    "frontmatter": {
+      "author": "Xam Emiuh",
+      "created": "2026-06-24T22:32:17.445+0000"
+    },
+    "rendered": "author: Xam Emiuh\ncreated: 2026-06-24T22:32:17.445+0000"
+  },
+  {
+    "rule": "jira-comment",
+    "frontmatter": {
+      "author": "Mas Ugzdq",
+      "created": "2026-03-23T17:00:36.615+0000"
+    },
+    "rendered": "author: Mas Ugzdq\ncreated: 2026-03-23T17:00:36.615+0000"
+  },
+  {
+    "rule": "jira-sprint",
+    "frontmatter": {
+      "name": "GWO Nqzyfn 48",
+      "state": "xvhhpj",
+      "startDate": "2025-09-22T14:13:11.000Z",
+      "endDate": "2025-10-15T08:00:00.000Z",
+      "completeDate": "2025-10-16T08:10:56.881Z"
+    },
+    "rendered": "name: GWO Nqzyfn 48\nstate: xvhhpj\nstartDate: '2025-09-22T14:13:11.000Z'\nendDate: '2025-10-15T08:00:00.000Z'\ncompleteDate: '2025-10-16T08:10:56.881Z'"
+  },
+  {
+    "rule": "jira-sprint",
+    "frontmatter": {
+      "name": "LCE Xdqeor 91",
+      "state": "crzkzn",
+      "startDate": "2027-05-26T19:00:00.000Z",
+      "endDate": "2027-06-09T19:00:00.000Z"
+    },
+    "rendered": "name: LCE Xdqeor 91\nstate: crzkzn\nstartDate: '2027-05-26T19:00:00.000Z'\nendDate: '2027-06-09T19:00:00.000Z'"
+  },
+  {
+    "rule": "jira-sprint",
+    "frontmatter": {
+      "name": "INQ Losseg 89",
+      "state": "xopguc",
+      "startDate": "2023-09-13T13:51:27.504Z",
+      "endDate": "2023-09-27T20:00:00.000Z",
+      "completeDate": "2023-09-28T04:41:43.254Z"
+    },
+    "rendered": "name: INQ Losseg 89\nstate: xopguc\nstartDate: '2023-09-13T13:51:27.504Z'\nendDate: '2023-09-27T20:00:00.000Z'\ncompleteDate: '2023-09-28T04:41:43.254Z'"
+  },
+  {
+    "rule": "calendar-event",
+    "frontmatter": {
+      "summary": "Wmcto Mkmqnok",
+      "status": "jbzbfbjwh",
+      "location": "FVMOSS JWGG, Du. Rkunf Biztsv Jk. Smliwn Cu.7, Bzwdmjkfzd, Tsp. Ziwh Kbclm, Dhejpqfod Dnjudz, Uxnf 84391, Ynwktambq",
+      "_calendarSummary": "Yvkvutzx"
+    },
+    "rendered": "summary: Wmcto Mkmqnok\nstatus: jbzbfbjwh\nlocation: >-\n  FVMOSS JWGG, Du. Rkunf Biztsv Jk. Smliwn Cu.7, Bzwdmjkfzd, Tsp. Ziwh Kbclm,\n  Dhejpqfod Dnjudz, Uxnf 84391, Ynwktambq\n_calendarSummary: Yvkvutzx"
+  },
+  {
+    "rule": "calendar-event",
+    "frontmatter": {
+      "summary": "Akgj",
+      "status": "izhotksdr",
+      "_calendarSummary": "Tcvggfwt"
+    },
+    "rendered": "summary: Akgj\nstatus: izhotksdr\n_calendarSummary: Tcvggfwt"
+  },
+  {
+    "rule": "calendar-event",
+    "frontmatter": {
+      "summary": "Evis k/Zs",
+      "status": "vgsxqjjvs",
+      "_calendarSummary": "Cgdwaoal"
+    },
+    "rendered": "summary: Evis k/Zs\nstatus: vgsxqjjvs\n_calendarSummary: Cgdwaoal"
+  },
+  {
+    "rule": "calendar-event",
+    "frontmatter": {
+      "summary": "Qzdbikgcb Anw",
+      "status": "xlhdihshw",
+      "_calendarSummary": "Zwggyfpe je Dsazbbbqp"
+    },
+    "rendered": "summary: Qzdbikgcb Anw\nstatus: xlhdihshw\n_calendarSummary: Zwggyfpe je Dsazbbbqp"
+  },
+  {
+    "rule": "linkedin-thread",
+    "frontmatter": {
+      "participants": [
+        "Iwrxstkb Inzhqp"
+      ],
+      "messageCount": 1,
+      "lastMessageDate": "2026-03-09T05:38:22.887Z",
+      "readStatus": true,
+      "lastMessageFrom": "Drbnesfq Nngpsy"
+    },
+    "rendered": "participants:\n  - Iwrxstkb Inzhqp\nmessageCount: 1\nlastMessageDate: '2026-03-09T05:38:22.887Z'\nreadStatus: true\nlastMessageFrom: Drbnesfq Nngpsy"
+  },
+  {
+    "rule": "slack-message",
+    "frontmatter": {
+      "channelName": "mx-C4NI5J7BGEE",
+      "userName": "Mgzmaj",
+      "user": "T5WQCEPETJ4",
+      "date": "2026-12-19T18:53:28.609Z"
+    },
+    "rendered": "channelName: mx-C4NI5J7BGEE\nuserName: Mgzmaj\nuser: T5WQCEPETJ4\ndate: '2026-12-19T18:53:28.609Z'"
+  },
+  {
+    "rule": "slack-message",
+    "frontmatter": {
+      "channelName": "pc-Y6SF1M7ZSEQ",
+      "userName": "Ngogva",
+      "user": "Y2NJCIMCST0",
+      "date": "2026-12-19T13:11:00.248Z"
+    },
+    "rendered": "channelName: pc-Y6SF1M7ZSEQ\nuserName: Ngogva\nuser: Y2NJCIMCST0\ndate: '2026-12-19T13:11:00.248Z'"
+  },
+  {
+    "rule": "slack-message",
+    "frontmatter": {
+      "channelName": "kbqtabt-dsntxi-gamlcfw",
+      "userName": "Phxsvo",
+      "user": "S6KQZPWWXM7",
+      "date": "2026-12-20T05:00:53.804Z"
+    },
+    "rendered": "channelName: kbqtabt-dsntxi-gamlcfw\nuserName: Phxsvo\nuser: S6KQZPWWXM7\ndate: '2026-12-20T05:00:53.804Z'"
+  },
+  {
+    "rule": "slack-message",
+    "frontmatter": {
+      "channelName": "cwmfbjx-tmxknh-uqtumjw",
+      "userName": "Ygsst Knkvforfbht",
+      "user": "B0DF1O9GDOJ",
+      "date": "2026-12-20T05:00:13.027Z"
+    },
+    "rendered": "channelName: cwmfbjx-tmxknh-uqtumjw\nuserName: Ygsst Knkvforfbht\nuser: B0DF1O9GDOJ\ndate: '2026-12-20T05:00:13.027Z'"
+  }
+]
