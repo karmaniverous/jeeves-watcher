@@ -1,6 +1,6 @@
 /**
  * @module extractors/frontmatterWriter
- * Writes a render rule's front matter with `yaml`, byte for byte as js-yaml 5.5.0's `dump(obj, { skipInvalid: true })` wrote it (#287, spec Design 9), so no rendered document changes. Pure; no I/O.
+ * Writes a render rule's front matter with `yaml`, byte for byte as js-yaml 5.6's `dump(obj, { skipInvalid: true })` wrote it (#287, spec Design 9), so no rendered document changes. Pure; no I/O.
  *
  * `yaml` builds and lays out the document (block mappings and sequences, a
  * two-space indent, anchors for repeated objects); strings, numbers and dates
@@ -125,6 +125,11 @@ function dropInvalid(
 
 /** A value js-yaml can write. */
 function isWritable(value: unknown): boolean {
+  if (value instanceof Date) {
+    // js-yaml writes only a Date in the years 0 to 9999.
+    const year = value.getUTCFullYear();
+    return year >= 0 && year <= 9999;
+  }
   return !['undefined', 'function', 'symbol', 'bigint'].includes(typeof value);
 }
 
@@ -200,7 +205,7 @@ function endsOpen(doc: Document): boolean {
 }
 
 /**
- * Write front matter as js-yaml 5.5.0's `dump(obj, { skipInvalid: true })`.
+ * Write front matter as js-yaml 5.6's `dump(obj, { skipInvalid: true })`.
  *
  * @param obj - The front-matter object.
  * @returns The YAML text, ending with a line break.

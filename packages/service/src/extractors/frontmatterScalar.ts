@@ -1,6 +1,6 @@
 /**
  * @module extractors/frontmatterScalar
- * Writes one front-matter string the way js-yaml 5.5.0's `dump` does (#287, D216): the same choice of plain, quoted or block style and the same folding, so rendered documents do not change. Pure; no I/O.
+ * Writes one front-matter string the way js-yaml 5.6's `dump` does (#287, D216): the same choice of plain, quoted or block style and the same folding, so rendered documents do not change. Pure; no I/O.
  *
  * A port of js-yaml's scalar styler and presenter for the cases a block
  * mapping of front matter produces: a value or a key inside a block
@@ -34,6 +34,8 @@ const NB_JSON = '[\\x09\\x20-\\uD7FF\\uE000-\\uFFFF\\u{10000}-\\u{10FFFF}]';
 const SINGLE = new RegExp(`^(?:${NB_JSON})*$`, 'u');
 const BLOCK_CONTENT = new RegExp(`^(?:${NB_CHAR}|\\n)*$`, 'u');
 const INVISIBLE = /[\t\x7F-\xA0\u2028\u2029\uFEFF\uFFFE\uFFFF]/;
+/* A document marker, which a top-level key cannot start with unquoted. */
+const DOCUMENT_MARKER = /^(?:---|\.\.\.)(?=$|[ \t])/;
 
 /** Where a scalar sits, and whether its text reads as another type. */
 export interface ScalarPlace {
@@ -54,7 +56,12 @@ export interface ScalarPlace {
  */
 export function chooseStyle(value: string, place: ScalarPlace): ScalarStyle {
   const plain =
-    (value === '' || PLAIN.test(value)) && !place.looksTyped && value !== '=';
+    (value === '' || PLAIN.test(value)) &&
+    !place.looksTyped &&
+    value !== '=' &&
+    // A top-level key (content indent 2) starts its line, where `---` or
+    // `...` would read as a document marker.
+    !(place.isKey && place.indent === 2 && DOCUMENT_MARKER.test(value));
   const single = SINGLE.test(value);
   const block = BLOCK_CONTENT.test(value);
   if (INVISIBLE.test(value) || /^\s+$/.test(value)) return 'double';
