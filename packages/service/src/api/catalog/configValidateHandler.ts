@@ -3,7 +3,7 @@
  * Catalog handler for `POST /config/validate`: validates a candidate config (the current one merged with the submitted partial) with optional test paths, each read as indexing reads it (#330). The request is validated by the catalog's `validateConfig` entry schema.
  */
 
-import { existsSync, readFileSync, type Stats } from 'node:fs';
+import { existsSync, readFileSync, type Stats, statSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { isAbsolute, resolve } from 'node:path';
 
@@ -127,6 +127,15 @@ function validateInferenceRuleSchemas(
   return [];
 }
 
+/** Whether a file exists and is no larger than the ceiling. */
+function fitsCeiling(path: string, maxFileBytes: number): boolean {
+  try {
+    return statSync(path).size <= maxFileBytes;
+  } catch {
+    return false;
+  }
+}
+
 /** The candidate config's settings a test path is previewed under. */
 interface PreviewContext {
   /** The candidate's compiled rules. */
@@ -221,16 +230,28 @@ export function createCatalogConfigValidateHandler(
         // candidate's, so it cannot be the boundary.
         const { watch } = deps.getConfig();
         const watchPaths = extractWatchPathStrings(watch.paths);
+        const isWatched = (path: string): boolean =>
+          isPathWatched(path, watchPaths, watch.ignored);
+        const { maxFileBytes } = resolveProcessingLimits(parsed);
+        // Indexing's options under the candidate, less custom map functions
+        // and the template engine, which validation does not load.
+        const options = fileRuleOptions({
+          config: createProcessorConfig(parsed, deps.configDir, undefined),
+          logger: deps.logger,
+        });
         const ctx: PreviewContext = {
           compiled: compileRules(parsed.inferenceRules),
-          // Indexing's options under the candidate, less custom map functions
-          // and the template engine, which validation does not load.
-          ruleOptions: fileRuleOptions({
-            config: createProcessorConfig(parsed, deps.configDir, undefined),
-            logger: deps.logger,
-          }),
-          maxFileBytes: resolveProcessingLimits(parsed).maxFileBytes,
-          isWatched: (path) => isPathWatched(path, watchPaths, watch.ignored),
+          ruleOptions: {
+            ...options,
+            // The candidate's rules choose fetchSiblings' path, so it too
+            // reads only watched files within the ceiling.
+            extractText: (path) =>
+              isWatched(path) && fitsCeiling(path, maxFileBytes)
+                ? options.extractText?.(path)
+                : undefined,
+          },
+          maxFileBytes,
+          isWatched,
         };
         for (const testPath of testPaths)
           testResults.push(await previewPath(testPath, ctx));

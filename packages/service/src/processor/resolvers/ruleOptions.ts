@@ -1,6 +1,6 @@
 /**
  * @module processor/resolvers/ruleOptions
- * Shared rule-application helpers for the file and source resolvers: RuleContext → applyRules options, enrichment merge, and metadata plus `matched_rules`. Reads the enrichment store; no other I/O.
+ * Shared rule-application helpers for the file and source resolvers and the `config/validate` preview: RuleContext → applyRules options (a file's include the synchronous sibling reader, which reads files when called), enrichment merge, and metadata plus `matched_rules`. Reads the enrichment store.
  */
 
 import type { EnrichmentStoreInterface } from '../../enrichment';

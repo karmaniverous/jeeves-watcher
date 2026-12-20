@@ -20,6 +20,7 @@ vi.mock('node:fs/promises', async (importOriginal) => ({
 import { stat } from 'node:fs/promises';
 
 import { buildMergedMetadata } from '../buildMetadata';
+import { syncExtractText } from '../syncExtractText';
 
 describe('FileResolver', () => {
   it('resolves a file into a pipeline document', async () => {
@@ -47,6 +48,11 @@ describe('FileResolver', () => {
     const doc = outcome.document;
 
     expect(doc.identity).toEqual({ kind: 'file', filePath: '/docs/A.md' });
+    // Indexing's shared rule options: fetchSiblings reads with syncExtractText.
+    const [[{ ruleOptions }]] = (buildMergedMetadata as Mock).mock.calls as [
+      [{ ruleOptions: { extractText?: unknown } }],
+    ];
+    expect(ruleOptions.extractText).toBe(syncExtractText);
     expect(doc.text).toBe('body');
     expect(doc.splitterExt).toBe('.md');
     expect(doc.metadataWithRules).toEqual({
