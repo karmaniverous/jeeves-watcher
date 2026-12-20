@@ -234,10 +234,16 @@ export class RateLimitedEmbeddingProvider implements EmbeddingProvider {
         } catch (error) {
           if (!(error instanceof EmbeddingRateLimitError)) throw error;
           lastError = error;
-          this.pause.record(error, attempt, attempts, interactive);
-          if (attempt >= attempts) {
+          const givesUp = this.pause.record({
+            error,
+            attempt,
+            attempts,
+            interactive,
+            deadlineMs: call.deadlineMs,
+          });
+          if (givesUp) {
             throw new EmbeddingUnavailableError(
-              `Embedding provider still rate-limited after ${String(attempts)} attempts: ${error.message}`,
+              `Embedding provider still rate-limited after ${String(attempt)} attempts: ${error.message}`,
               {
                 cause: error,
                 retryAfterMs: this.pause.remainingMs(Date.now()),
