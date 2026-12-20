@@ -30,7 +30,7 @@ async function previewOf(
     candidate,
     running,
   );
-  const [result] = body.testResults as [{ metadata: Record<string, unknown> }];
+  const [result] = body.testResults ?? [];
   return { metadata: result.metadata, warnings: body.warnings ?? [] };
 }
 
@@ -73,7 +73,10 @@ describe('config/validate reads only the files the running config names (#330)',
       'stamp-schema.json',
       '{"type":"object","properties":{"secret":{"type":"string","set":"hunter2"}}}',
     );
-    const candidate = (path: string) => ({ schemas: { stamped: path } });
+    // `unused` is named by no rule, so indexing would not read it either.
+    const candidate = (path: string) => ({
+      schemas: { stamped: path, unused: path },
+    });
     const runningNames = (path: string) => ({
       schemas: { ...SCHEMAS, other: path },
     });
@@ -100,5 +103,14 @@ describe('config/validate reads only the files the running config names (#330)',
         metadata: expect.objectContaining({ secret: 'hunter2' }) as unknown,
         warnings: [],
       });
+  });
+
+  it('previews nothing, and warns of nothing, without test paths', async () => {
+    const schema = file('unread-schema.json', '{"type":"object"}');
+    expect(
+      await validate([], undefined, undefined, {
+        schemas: { stamped: schema },
+      }),
+    ).not.toHaveProperty('warnings');
   });
 });

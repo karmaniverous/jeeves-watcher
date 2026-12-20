@@ -67,29 +67,35 @@ export function confineMapFiles(
 
 /**
  * The candidate's global schemas with any schema file the running config
- * does not already name replaced by an empty schema (with a warning),
+ * does not already name replaced by an empty schema (with a warning when a rule uses it),
  * so a caller's schema cannot return a file's `set` values as metadata.
  */
 export function confineSchemaFiles(
-  schemas: Schemas,
+  candidate: Pick<JeevesWatcherConfig, 'schemas' | 'inferenceRules'>,
   deps: PreviewDeps,
   warnings: ConfigWarning[],
 ): Schemas {
+  // Only a schema some rule names is read in indexing, so only its skip
+  // makes the preview differ.
+  const referenced = new Set(
+    (candidate.inferenceRules ?? []).flatMap((rule) => rule.schema ?? []),
+  );
   const allowed = namedFiles(
     Object.values(deps.running.schemas ?? {}),
     deps.configDir,
   );
   return Object.fromEntries(
-    Object.entries(schemas ?? {}).map(([name, entry]) => {
+    Object.entries(candidate.schemas ?? {}).map(([name, entry]) => {
       if (
         typeof entry !== 'string' ||
         allowed.has(resolve(deps.configDir, entry))
       )
         return [name, entry];
-      warnings.push({
-        path: `schemas.${name}`,
-        message: `Schema file "${entry}" is not named by the running config, so the preview applies this schema empty.`,
-      });
+      if (referenced.has(name))
+        warnings.push({
+          path: `schemas.${name}`,
+          message: `Schema file "${entry}" is not named by the running config, so the preview applies this schema empty.`,
+        });
       return [name, { type: 'object', properties: {} }];
     }),
   );

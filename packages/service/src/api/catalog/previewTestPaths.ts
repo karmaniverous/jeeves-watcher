@@ -120,7 +120,7 @@ export async function previewTestPaths(
     config: createProcessorConfig(
       {
         ...candidate,
-        schemas: confineSchemaFiles(candidate.schemas, deps, warnings),
+        schemas: confineSchemaFiles(candidate, deps, warnings),
       },
       deps.configDir,
       undefined,

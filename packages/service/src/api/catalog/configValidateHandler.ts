@@ -145,7 +145,7 @@ export function createCatalogConfigValidateHandler(
       }
 
       const preview =
-        testPaths && parsed?.inferenceRules
+        testPaths?.length && parsed?.inferenceRules
           ? await previewTestPaths(testPaths, parsed, {
               running: deps.getConfig(),
               configDir: deps.configDir,
