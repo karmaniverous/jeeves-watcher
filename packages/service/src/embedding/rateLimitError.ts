@@ -27,7 +27,11 @@ export class EmbeddingRateLimitError extends Error {
  * exhausted. The search route maps it to HTTP 503.
  */
 export class EmbeddingUnavailableError extends Error {
-  /** Time until the limiter expects to accept requests again, in ms. */
+  /**
+   * The back-off left when the call gave up, in ms: after a search's own
+   * `429`s, the provider's back-off, a hint that it is saturated (the next
+   * search may make its attempt sooner).
+   */
   readonly retryAfterMs: number | undefined;
 
   /**

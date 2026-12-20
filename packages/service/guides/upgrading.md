@@ -20,6 +20,8 @@ One breaking change, for callers of `POST /vcs/exclude`; otherwise nothing to do
 - **Commit messages through Bedrock, and settings read at each commit.** `vcs.commitMessage.provider: "bedrock"` calls Bedrock Converse with `region`, `inferenceProfileArn` and `requestFields` (the model's reasoning settings); see [Commit messages through Bedrock](./configuration.md#commit-messages-through-bedrock). Every `vcs.commitMessage` setting is now read at each commit, so a reload applies at the next commit. `requestFields` with `provider: "anthropic"` cannot set `model`, `max_tokens`, `system` or `messages` (a config error), and a `region` that differs from the ARN's region is a config error.
 - **`health.changeSource.lastRestartCause` gains `embedding-config-changed`.** A client that switches on its values should accept it.
 - **Search queries are embedded as queries.** `EmbedOptions` gains an optional `inputType` (`query` for search); Gemini and the mock ignore it, so their vectors do not change. A custom provider compiles and behaves as before.
+- **Rule previews read the file's content (#330).** `POST /config/validate` `testPaths` now extract each file's text, front matter and JSON as indexing does, so a rule on `frontmatter.*` or `json.*` previews as the file indexes. A file over `processing.maxFileBytes` says `File too large` and a failed extraction `Extraction failed`, where every failure said `File not found`. See [POST /config/validate](./api-reference.md#post-configvalidate).
+- **Rendered front matter is written with `yaml` (#287).** The service no longer depends on `js-yaml`. The front matter a render rule writes is byte for byte what `js-yaml` wrote, so no document re-embeds.
 
 ### Moving to Bedrock
 

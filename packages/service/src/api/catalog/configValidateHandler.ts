@@ -1,9 +1,10 @@
 /**
  * @module api/catalog/configValidateHandler
- * Catalog handler for `POST /config/validate`: validates a candidate config (the current one merged with the submitted partial) with optional test paths. The request is validated by the catalog's `validateConfig` entry schema.
+ * Catalog handler for `POST /config/validate`: validates a candidate config (the current one merged with the submitted partial) with optional test paths, each read as indexing reads it (#330). The request is validated by the catalog's `validateConfig` entry schema.
  */
 
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, type Stats } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import { isAbsolute, resolve } from 'node:path';
 
 import type { CatalogHandler } from '@karmaniverous/jeeves/fastify';
@@ -12,8 +13,10 @@ import type pino from 'pino';
 import type { SchemaEntry } from '../../config/schemas';
 import { findUnknownSourceKeys } from '../../config/sourceKeyWarnings';
 import type { JeevesWatcherConfig } from '../../config/types';
+import { readFileAttributes } from '../../processor/buildMetadata';
+import { resolveProcessingLimits } from '../../processor/processingLimits';
+import type { CompiledRule } from '../../rules';
 import { applyRules } from '../../rules/apply';
-import { buildAttributes } from '../../rules/attributes';
 import { compileRules } from '../../rules/compile';
 import { findReservedFieldWarnings } from '../../rules/reservedFieldWarnings';
 import {
@@ -121,6 +124,47 @@ function validateInferenceRuleSchemas(
 }
 
 /**
+ * Preview one test path: read it as indexing does (under the candidate's
+ * `processing.maxFileBytes`), then apply the candidate's rules.
+ *
+ * @param testPath - The file.
+ * @param compiled - The candidate's compiled rules.
+ * @param maxFileBytes - The candidate's file-size ceiling.
+ * @returns The path's matched rules and metadata, or why it was not read.
+ */
+async function previewPath(
+  testPath: string,
+  compiled: CompiledRule[],
+  maxFileBytes: number,
+): Promise<TestResult> {
+  const failed = (error: string): TestResult => ({
+    path: testPath,
+    matchedRules: [],
+    metadata: {},
+    error,
+  });
+  let stats: Stats;
+  try {
+    stats = await stat(testPath);
+  } catch {
+    return failed('File not found');
+  }
+  if (stats.size > maxFileBytes) return failed('File too large');
+  let attributes: Awaited<ReturnType<typeof readFileAttributes>>['attributes'];
+  try {
+    ({ attributes } = await readFileAttributes(testPath, stats));
+  } catch {
+    return failed('Extraction failed');
+  }
+  const result = await applyRules(compiled, attributes);
+  return {
+    path: testPath,
+    matchedRules: result.matchedRules,
+    metadata: result.metadata,
+  };
+}
+
+/**
  * Create the catalog handler for `POST /config/validate`.
  *
  * @param deps - Live config getter, logger and config directory.
@@ -158,25 +202,9 @@ export function createCatalogConfigValidateHandler(
       if (testPaths && parsed?.inferenceRules) {
         const compiled = compileRules(parsed.inferenceRules);
 
-        for (const testPath of testPaths) {
-          try {
-            const stats = statSync(testPath);
-            const attributes = buildAttributes(testPath, stats);
-            const result = await applyRules(compiled, attributes);
-            testResults.push({
-              path: testPath,
-              matchedRules: result.matchedRules,
-              metadata: result.metadata,
-            });
-          } catch {
-            testResults.push({
-              path: testPath,
-              matchedRules: [],
-              metadata: {},
-              error: 'File not found',
-            });
-          }
-        }
+        const { maxFileBytes } = resolveProcessingLimits(parsed);
+        for (const testPath of testPaths)
+          testResults.push(await previewPath(testPath, compiled, maxFileBytes));
       }
 
       const warnings = [
