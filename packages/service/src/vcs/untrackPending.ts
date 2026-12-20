@@ -1,6 +1,6 @@
 /**
  * @module vcs/untrackPending
- * The `.git/untrack.pending` crash marker (D178): written by the untrack helper before `update-ref`, and finished or discarded at startup and before each batch (under RootGitLock). Reads and writes files under `.git`; runs git.
+ * The `.git/untrack.pending` crash marker (D178): written by the untrack helper before `update-ref`, and finished or discarded at startup, before each batch and before each `/vcs/exclude` call that takes the lock (under RootGitLock). Reads and writes files under `.git`; runs git.
  *
  * A marker whose commit is in HEAD's history means the process stopped
  * after publishing the commit but before the real-index removal: the

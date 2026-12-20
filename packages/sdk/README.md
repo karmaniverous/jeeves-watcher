@@ -80,14 +80,15 @@ await watcher.listVcsHistory({ glob: '/data/docs/**', limit: '20' }); // query f
 
 Every other route is a method too (`config`, `walk`, `registerRules`, `getVcsStatus`, `excludeVcsPath`, ...): see the [SDK Guide](./guides/sdk-guide.md#methods).
 
-`excludeVcsPath` asks for confirmation in a successful reply (service 0.22.0+): when more than 100 files would be untracked and `confirm` is not `true`, nothing is written and the result is `{ confirmRequired: true, untracked }`.
+`excludeVcsPath` needs the user's agreement to untrack more than 100 files (service 0.24.0+): without `userConfirmed: true` the call rejects with a `WatcherError` whose `code` is `WATCHER_CONFIRMATION_REQUIRED` (status 428) and nothing is written. `dryRun: true` writes nothing and resolves with `{ dryRun: true, untracked }`.
 
 ```ts
-const result = await watcher.excludeVcsPath({ glob: '/data/docs/bulk/**' });
-if ('confirmRequired' in result) {
-  // nothing excluded: check result.untracked with the user, then
-  await watcher.excludeVcsPath({ glob: '/data/docs/bulk/**', confirm: true });
-}
+const { untracked } = await watcher.excludeVcsPath({
+  glob: '/data/docs/bulk/**',
+  dryRun: true,
+});
+// check `untracked` with the user; only if they agree:
+await watcher.excludeVcsPath({ glob: '/data/docs/bulk/**', userConfirmed: true });
 ```
 
 ### Filter helpers

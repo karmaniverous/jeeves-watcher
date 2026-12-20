@@ -2169,8 +2169,9 @@ curl -X POST http://localhost:1936/vcs/exclude \
 {
   glob: string;       // One gitignore pattern: absolute under a VCS root, or relative to `root`
   root?: string;      // VCS root to write under (default: the root containing the glob)
-  remove?: boolean;   // Remove the pattern instead of adding it (default: false)
-  confirm?: boolean;  // Required (true) to untrack more than 100 files
+  remove?: boolean;        // Remove the pattern instead of adding it (default: false)
+  userConfirmed?: boolean; // The user agreed: required (true) to untrack more than 100 files
+  dryRun?: boolean;        // Untrack and exclude nothing; answer how many files would be untracked
 }
 ```
 
@@ -2196,13 +2197,15 @@ The glob is a gitignore pattern, so `*`, `?`, `**` and brackets keep their gitig
 | `action` | `string` | `"added"` or `"removed"`. |
 | `untracked` | `number` | Paths removed from the index (committed in HEAD or only staged); `0` for `removed`. |
 
-**Confirmation needed (200 OK, v0.22.0+):** when more than 100 files would be untracked and `confirm` is not `true`, nothing is written and the reply is
+**Dry run (200 OK, v0.24.0+):** with `dryRun: true` nothing of the call's own is written, at any count (when adding, it first settles an untrack an earlier call left interrupted: see Settling first below), and the reply is
 
 ```json
-{ "confirmRequired": true, "untracked": 101 }
+{ "dryRun": true, "untracked": 101 }
 ```
 
-The response schema is the union of the two shapes (`vcsExcludeResponseSchema` in core); tell them apart by `confirmRequired`. Check the count with whoever asked, then repeat with `confirm: true`. Before v0.22.0 this was `409 { "code": "confirm_required", "error": "Excluding <pattern> would untrack <n> files; repeat with confirm: true", "untracked": <n> }`.
+`untracked` is the number of files adding the pattern would untrack, counted as the real call counts them; `0` with `remove`. `dryRun` wins over `userConfirmed`. The response schema is the union of the two shapes (`vcsExcludeResponseSchema` in core); tell them apart by `dryRun`.
+
+Over the threshold without `userConfirmed: true` the route fails with `428` (Errors below). v0.22.0 and v0.23.0 answered `200 { "confirmRequired": true, "untracked": <n> }` there instead, and took `confirm` where `userConfirmed` is now; before v0.22.0 it was `409 confirm_required`.
 
 0.20.0 answered `{ ok, gitignorePath, action }`; `file` and `untracked` replace `gitignorePath` (an approved wire departure, spec Design 2).
 
@@ -2210,7 +2213,8 @@ The response schema is the union of the two shapes (`vcsExcludeResponseSchema` i
 
 - **Anchoring.** The pattern is written root-anchored: `/` followed by the glob relative to the root (D81). The written patterns `/docs` and `/docs/` (from the glob `<root>/docs`, or `docs` with `root`) name the root's `docs` folder and everything under it; `**/build/` names every `build` folder. With `root`, a glob starting with `/` (or a drive) is a filesystem path, so `/docs` there means the folder `/docs` on disk and is `400` unless it lies under the root; give root-relative globs without the leading `/`. Trailing spaces are dropped (git ignores them in the exclude file). 0.20.0 wrote un-anchored lines into a `.gitignore` near the glob, so `*.log` there matched at every depth; 0.21.0's `/*.log` matches only at the root. Write `**/*.log` for every depth.
 - **Adding** runs in one hold of the root's git lock, waited for at most 30 s: the tracked files the pattern matches are listed (`git ls-files -c -i -x <pattern>`, in HEAD and in the index), the line is appended to `.git/info/exclude` (once: a pattern already there is not duplicated), the files are removed from HEAD in one commit `Untrack <n> files matching <pattern>` and from the index, and the commit is pushed when the root has a remote. Files stay on disk and in search. Other staged changes are kept. A file a failed batch staged but never committed is untracked too and counted. With an unborn HEAD nothing is committed; staged matches are unstaged.
-- **More than 100 files** to untrack need `confirm: true`. Without it the route answers `200 { confirmRequired: true, untracked }` and writes nothing (v0.22.0+; was `409`).
+- **Settling first.** Every call that takes the root's lock, a dry run and a refused one included, first settles an untrack an earlier call left interrupted (finished or rolled back, D178). "Nothing is written" in this section means nothing of the call's own.
+- **More than 100 files** to untrack need `userConfirmed: true`, which says the user agreed. Without it the route answers `428 WATCHER_CONFIRMATION_REQUIRED` and writes nothing (v0.24.0+). An old caller's `confirm` is dropped like any unknown key, so it gets the `428` too.
 - **Removing** deletes the anchored line from `.git/info/exclude`; if it is not there, the line 0.20.0 wrote for the same glob in its locality `.gitignore` (the deepest literal directory of the glob). Untracked files are not re-added: their next change is versioned again.
 - **Queued batches** that hold an excluded path drop it, because git now reports it ignored.
 - **Refused patterns** (`400`): a newline, a leading `!` or `#`, braces (`{a,b}` is not gitignore syntax), and a pattern matching the whole root (a path part that is empty or only `*`, `**` and `/`: `*`, `**`, `/`, `/**`, `**/*`, `*/**`). `docs/*` and `**/*.tmp` are accepted.
@@ -2219,13 +2223,12 @@ The response schema is the union of the two shapes (`vcsExcludeResponseSchema` i
 
 | Status | `code` | When |
 | --- | --- | --- |
-| `400` | `FST_ERR_VALIDATION` | `glob` missing (`body/glob Missing required body parameter: glob`), `remove` or `confirm` not a JSON boolean (D183). |
+| `400` | `FST_ERR_VALIDATION` | `glob` missing (`body/glob Missing required body parameter: glob`), `remove`, `userConfirmed` or `dryRun` not a JSON boolean (D183). |
 | `400` | `WATCHER_INVALID_REQUEST` | A refused pattern: `The exclude glob is refused: <reason>`, the reason one of `The glob must be a single pattern (no newline)`, `The glob must not start with ! or #`, `Braces are not gitignore syntax`, `The glob matches the whole root`, or `The glob resolves outside the root` (a glob outside an explicit `root`: with `root`, an absolute glob must lie under it and a relative one may not climb out with `..`). |
 | `404` | `WATCHER_NOT_FOUND` | `root` is not a VCS root (`The named root is not a version-controlled watch root.`), no VCS root contains the glob (`No version-controlled watch root matches the path or glob.`), or, for `remove`, the pattern is in neither file (`The pattern is not excluded on this root.`). |
-| `503` | `WATCHER_NOT_AVAILABLE` | The root's git lock stayed busy (a long batch commit or squash) for 30 s. Nothing is written. `Retry-After: 30`; `message` is `"Version control is busy on this root; retry after 30 s."`. |
+| `428` | `WATCHER_CONFIRMATION_REQUIRED` | Adding the pattern would untrack more than 100 files and `userConfirmed` is not `true` (and no `dryRun`). Nothing is written. `message` carries the count: `"Nothing was excluded: <n> files would be untracked. Ask the user, then repeat with userConfirmed: true."` Ask whoever asked for the exclusion; repeat with `userConfirmed: true` only if they agree. |
+| `503` | `WATCHER_NOT_AVAILABLE` | The root's git lock stayed busy (a long batch commit or squash) for 30 s, for an exclusion or a dry run. Nothing is written. `Retry-After: 30`; `message` is `"Version control is busy on this root; retry after 30 s."`. |
 | `500` | Masked (no `code`) | git failed, including an untrack commit beaten twice by commits from elsewhere (the appended line is removed again). |
-
-Over the threshold without `confirm` is not an error (the `200` confirmation under Response above); it was `409 confirm_required` before v0.22.0.
 
 ---
 
@@ -2333,6 +2336,7 @@ One code can be sent by several errors, each with its own fixed message (`%s` ma
 | `422` | `WATCHER_PIPELINE_EMBEDDING_ERROR` | Defined, not raised by any route today | `The document could not be embedded.` |
 | `422` | `WATCHER_PIPELINE_UPSERT_ERROR` | Defined, not raised by any route today | `The document could not be written to the vector store.` |
 | `422` | `WATCHER_PIPELINE_TOO_LARGE_ERROR` | Defined, not raised by any route today | `The document is over a processing size limit.` |
+| `428` | `WATCHER_CONFIRMATION_REQUIRED` | `POST /vcs/exclude` would untrack more than 100 files without `userConfirmed: true`; nothing of the call's own written (v0.24.0+) | `Nothing was excluded: %s files would be untracked. Ask the user, then repeat with userConfirmed: true.` |
 | `502` | `WATCHER_SOURCE_UNAVAILABLE` | The source callback failed (network error, timeout, non-404 HTTP error) (`POST /render`) | `The source could not be reached or answered with an error.` |
 | `503` | `WATCHER_NOT_AVAILABLE` | No source-document support (`POST /documents`, and `POST /render`, `POST /metadata` and `POST /reindex` with `source`; `POST /documents/delete` works without it) | `Source documents are not available on this instance.` |
 | `503` | `WATCHER_NOT_AVAILABLE` | No filesystem watcher (`POST /walk`) | `The filesystem watcher is not initialized.` |
@@ -2376,9 +2380,9 @@ For the 0.21 codes (`invalid_request`, `not_available`, `pipeline_error`, ...) a
 
 **Status codes:**
 
-- `200 OK`: success (including `POST /vcs/exclude`'s `{ confirmRequired: true, untracked }`)
+- `200 OK`: success (including `POST /vcs/exclude`'s `dryRun` preview)
 - `202 Accepted`: notifications queued (`POST /documents`)
-- `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `413 Payload Too Large`, `415 Unsupported Media Type`, `422 Unprocessable Entity`, `500 Internal Server Error`, `502 Bad Gateway`, `503 Service Unavailable`: see the tables above
+- `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `413 Payload Too Large`, `415 Unsupported Media Type`, `422 Unprocessable Entity`, `428 Precondition Required`, `500 Internal Server Error`, `502 Bad Gateway`, `503 Service Unavailable`: see the tables above
 
 ---
 

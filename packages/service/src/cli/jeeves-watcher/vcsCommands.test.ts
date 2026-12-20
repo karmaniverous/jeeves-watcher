@@ -164,7 +164,7 @@ describe('vcs check', () => {
 });
 
 describe('vcs exclude', () => {
-  it('POSTs the glob with --root, --remove and --confirm', async () => {
+  it('POSTs the glob with --root, --remove, --confirm (as userConfirmed) and --dry-run', async () => {
     mockJsonResponse(EXCLUDE);
     await run(
       'exclude',
@@ -173,13 +173,15 @@ describe('vcs exclude', () => {
       '/r',
       '--remove',
       '--confirm',
+      '--dry-run',
     );
     expect(getFirstCallUrl()).toBe(`${BASE}/vcs/exclude`);
     expect(body()).toEqual({
       glob: '/r/drafts/**',
       root: '/r',
       remove: true,
-      confirm: true,
+      userConfirmed: true,
+      dryRun: true,
     });
   });
 
@@ -189,11 +191,29 @@ describe('vcs exclude', () => {
     expect(body()).toEqual({ glob: '/r/drafts/**' });
   });
 
-  it('exits 1 on a confirmRequired reply, telling the user to confirm (D204 (5))', async () => {
-    mockJsonResponse({ confirmRequired: true, untracked: 150 });
+  it('prints the preview of a dry run', async () => {
+    mockJsonResponse({ dryRun: true, untracked: 150 });
+    await run('exclude', '/r/**', '--dry-run');
+    expect(printed()).toBe(
+      JSON.stringify({ dryRun: true, untracked: 150 }, null, 2),
+    );
+  });
+
+  it('prints the 428 when confirmation is needed, and exits 1 (#320)', async () => {
+    const message =
+      'Nothing was excluded: 150 files would be untracked. Ask the user, then repeat with userConfirmed: true.';
+    mockJsonResponse(
+      {
+        statusCode: 428,
+        code: 'WATCHER_CONFIRMATION_REQUIRED',
+        error: 'Precondition Required',
+        message,
+      },
+      428,
+    );
     await run('exclude', '/r/**');
     expect(consoleErrorSpy).toHaveBeenCalledWith(
-      'Not excluded: 150 files would be untracked. Repeat with --confirm.',
+      `WATCHER_CONFIRMATION_REQUIRED: ${message}`,
     );
     expect(consoleLogSpy).not.toHaveBeenCalled();
     expect(process.exitCode).toBe(1);

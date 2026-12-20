@@ -1,6 +1,6 @@
 /**
  * @module api/errors.test
- * The service's `defineError` classes against core's code table: every class's code and status is in `WATCHER_ERROR_STATUS` and every code there has a class; messages are fixed and capped (`capArg`); `Retry-After` helpers; one pipeline class per issue type; render failures by issue type.
+ * The service's `defineError` classes against core's code table: every class's code and status is in `WATCHER_ERROR_STATUS` and every code there has a class; messages are fixed and capped (`capArg`); `Retry-After` helpers; one pipeline class per issue type and render failures by issue type (`pipelineErrors`).
  */
 
 import {
@@ -11,18 +11,15 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import * as errors from './errors';
-
-const {
-  capArg,
-  documentBusy,
-  embeddingUnavailable,
+import {
   isPipelineIssueType,
-  MESSAGE_ARG_MAX,
   PIPELINE_ERRORS,
   pipelineErrorCode,
   renderFailureError,
-  vcsBusy,
-} = errors;
+} from './pipelineErrors';
+
+const { capArg, documentBusy, embeddingUnavailable, MESSAGE_ARG_MAX, vcsBusy } =
+  errors;
 
 /** An instance of a `defineError` class, as far as this test cares. */
 interface Made {
@@ -82,6 +79,10 @@ describe('defineError classes', () => {
     ],
     VcsFileNotFound: [[], 'The file does not exist at that commit.'],
     ExclusionNotFound: [[], 'The pattern is not excluded on this root.'],
+    ConfirmationRequired: [
+      ['101'],
+      'Nothing was excluded: 101 files would be untracked. Ask the user, then repeat with userConfirmed: true.',
+    ],
     SourceNotIndexed: [[], 'The source document is not indexed.'],
     SourceNotFound: [
       [],

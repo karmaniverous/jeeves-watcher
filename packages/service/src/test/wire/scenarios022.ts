@@ -1,6 +1,6 @@
 /**
  * @module test/wire/scenarios022
- * Wire scenarios the 0.20.0 baseline never recorded (spec 0.22.0 Design 5): the 401s, `excludeVcsPath`'s `confirmRequired` reply, a busy document lock, a source render per pipeline code, an unknown route beside a gated one, and the masked 500s. Their expected records live in the 0.22.0 overlay only. Writes temp files in a setup; no assertions.
+ * Wire scenarios the 0.20.0 baseline never recorded (spec 0.22.0 Design 5): the 401s, `excludeVcsPath`'s `confirmRequired` reply (a 428 since 0.24.0: the departure is in `departures024`), a busy document lock, a source render per pipeline code, an unknown route beside a gated one, and the masked 500s. Their expected records live in the 0.22.0 overlay only. Writes temp files in a setup; no assertions.
  */
 
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -20,7 +20,7 @@ import type { WireScenario } from './scenarios';
  *
  * @param vcsRoot - The wire app's VCS root.
  */
-async function stageBulkFiles(vcsRoot: string): Promise<void> {
+export async function stageBulkFiles(vcsRoot: string): Promise<void> {
   const dir = join(vcsRoot, 'bulk');
   await mkdir(dir, { recursive: true });
   for (let i = 0; i <= VCS_EXCLUDE_CONFIRM_THRESHOLD; i++) {

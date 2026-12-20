@@ -1,6 +1,6 @@
 /**
  * @module api/catalog/vcsExcludeHandler.untrack.test
- * POST /vcs/exclude untracking (D71, D103, D116, D163, D164, D168, D174, D178): matching tracked files leave HEAD and the index in one commit (files stay on disk), an unrelated staged entry survives, a staged edit or a failed batch's staged-only file is untracked and counted, an unborn HEAD makes no commit, folder patterns reach nested files, brackets need escaping, and more than 100 files need `confirm`. Real git.
+ * POST /vcs/exclude untracking (D71, D116, D163, D164, D168, D174, D178): matching tracked files leave HEAD and the index in one commit (files stay on disk), an unrelated staged entry survives, a staged edit or a failed batch's staged-only file is untracked and counted, an unborn HEAD makes no commit, folder patterns reach nested files, and brackets need escaping (the 100-file threshold is in `vcsExcludeHandler.confirm.test`). Real git.
  */
 
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -215,43 +215,4 @@ describe('POST /vcs/exclude untracking', { timeout: 20_000 }, () => {
     expect(res.json()).toMatchObject({ untracked: 1 });
     expect(await tracked()).toEqual(['a1.md', 'hello.txt']);
   });
-
-  it('untracks exactly 100 files without confirm (D103)', async () => {
-    await seed(
-      Object.fromEntries(
-        Array.from({ length: 100 }, (_, i) => [`bulk/f${String(i)}.dat`, 'x']),
-      ),
-    );
-
-    const res = await exclude({ glob: root + '/bulk/*.dat' });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ untracked: 100 });
-  }, 30_000);
-
-  it('needs confirm past 100 files: 200 confirmRequired writes nothing, confirm untracks (D103, D203)', async () => {
-    const files = Object.fromEntries(
-      Array.from({ length: 101 }, (_, i) => [`bulk/f${String(i)}.dat`, 'x']),
-    );
-    await seed(files);
-    const head = await g('rev-parse', 'HEAD');
-    const excludeFile = join(root, '.git', 'info', 'exclude');
-    const before = await readFile(excludeFile, 'utf8');
-
-    const refused = await exclude({ glob: root + '/bulk/*.dat' });
-
-    expect(refused.statusCode).toBe(200);
-    expect(refused.json()).toEqual({ confirmRequired: true, untracked: 101 });
-    expect(await g('rev-parse', 'HEAD')).toBe(head);
-    expect(await readFile(excludeFile, 'utf8')).toBe(before);
-    expect(await tracked()).toHaveLength(102);
-
-    const confirmed = await exclude({
-      glob: root + '/bulk/*.dat',
-      confirm: true,
-    });
-
-    expect(confirmed.json()).toMatchObject({ untracked: 101 });
-    expect(await tracked()).toEqual(['hello.txt']);
-  }, 30_000);
 });

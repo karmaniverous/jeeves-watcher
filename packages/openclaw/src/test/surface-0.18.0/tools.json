@@ -472,7 +472,7 @@
   },
   {
     "name": "watcher_exclude_vcs_path",
-    "description": "Exclude a path from version history (VCS-only: it stays in search), or remove the exclusion. Adding untracks the files the pattern matches, ending their history. Without confirm: true, more than 100 files return { confirmRequired: true, untracked } and change nothing: check the count with the user, then repeat with confirm: true. A timeout does not cancel the exclusion: check the outcome with watcher_check_vcs_exclusion before retrying.",
+    "description": "Exclude a path from version history (VCS-only: it stays in search), or remove the exclusion. Adding untracks the files the pattern matches, ending their history. Over 100 files, a call without userConfirmed: true fails with WATCHER_CONFIRMATION_REQUIRED and changes nothing: ask the user with the count, and repeat with userConfirmed: true only after they agree. dryRun: true previews the count and changes nothing. A timeout does not cancel the exclusion: check the outcome with watcher_check_vcs_exclusion before retrying.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -489,8 +489,12 @@
           "description": "VCS root to write under (default: the root containing the glob); a glob outside it is refused.",
           "type": "string"
         },
-        "confirm": {
-          "description": "Required (true) when adding the pattern would untrack more than 100 files.",
+        "userConfirmed": {
+          "description": "Set true only after the user agreed: required when adding the pattern would untrack more than 100 files (else 428 `WATCHER_CONFIRMATION_REQUIRED`, nothing written).",
+          "type": "boolean"
+        },
+        "dryRun": {
+          "description": "Write nothing and answer how many files adding the pattern would untrack (0 with `remove`). Wins over `userConfirmed`.",
           "type": "boolean"
         }
       },

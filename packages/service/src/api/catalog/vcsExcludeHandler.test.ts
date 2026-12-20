@@ -1,6 +1,6 @@
 /**
  * @module api/catalog/vcsExcludeHandler.test
- * POST /vcs/exclude over the catalog route (Design 5, D54, D81): adds a root-anchored pattern to `.git/info/exclude` (idempotent; never a `.gitignore`, so search is unaffected), removes it (or a 0.20.0 locality `.gitignore` line, with 0.20.0's 404 texts), and answers 400 (refused pattern, outside an explicit root), 404 (no root) and the catalog's 400 (missing glob, non-boolean `remove`/`confirm`). Real git.
+ * POST /vcs/exclude over the catalog route (Design 5, D54, D81): adds a root-anchored pattern to `.git/info/exclude` (idempotent; never a `.gitignore`, so search is unaffected), removes it (or a 0.20.0 locality `.gitignore` line, with 0.20.0's 404 texts), and answers 400 (refused pattern, outside an explicit root), 404 (no root) and the catalog's 400 (missing glob, non-boolean `remove`/`userConfirmed`/`dryRun`). Real git.
  */
 
 import { readFile, rm, writeFile } from 'node:fs/promises';
@@ -158,7 +158,8 @@ describe('POST /vcs/exclude', { timeout: 20_000 }, () => {
   it.each([
     [{}],
     [{ glob: '*.log', remove: 'false' }],
-    [{ glob: '*.log', confirm: 'true' }],
+    [{ glob: '*.log', userConfirmed: 'true' }],
+    [{ glob: '*.log', dryRun: 'true' }],
   ])('answers the catalog 400 for %j', async (payload) => {
     const res = await exclude(payload);
 

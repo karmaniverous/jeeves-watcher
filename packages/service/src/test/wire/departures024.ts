@@ -1,7 +1,9 @@
 /**
  * @module test/wire/departures024
- * The 0.24.0 config-schema departure (Design 5): `vcs.commitMessage` gains region, inferenceProfileArn, maxTokens and requestFields, and its provider and apiKey descriptions name Bedrock. Strips the keys and restores the 0.20.0 descriptions. Pure.
+ * The 0.24.0 wire departures: the config schema's (Design 5: `vcs.commitMessage` gains region, inferenceProfileArn, maxTokens and requestFields, and its provider and apiKey descriptions name Bedrock; the keys are stripped and the 0.20.0 descriptions restored), and #320's 428 for the 0.22.0 overlay scenario that recorded the `confirmRequired` reply. Pure.
  */
+
+import type { WireDeparture } from './departures';
 
 /** A JSON value. */
 type Json = unknown;
@@ -75,3 +77,42 @@ export function stripCommitMessage024(
   out.properties = kept;
   return out;
 }
+
+/** What the 428 of #320 says, with the count it replaces. */
+const CONFIRMATION_MESSAGE =
+  /^Nothing was excluded: (\d+) files would be untracked\. Ask the user, then repeat with userConfirmed: true\.$/;
+
+/**
+ * #320 (0.24.0, D215): over the untrack threshold without `userConfirmed`,
+ * `POST /vcs/exclude` answers 428 `WATCHER_CONFIRMATION_REQUIRED` where
+ * 0.22.0 answered `200 { confirmRequired: true, untracked }`. The strip
+ * turns a received 428 back into that reply, with the count its message
+ * carries, so the 0.22.0 record still pins the request and the count.
+ */
+const EXCLUDE_CONFIRMATION: WireDeparture = {
+  reason:
+    '0.24.0 #320 (D215): a refused exclusion is 428 WATCHER_CONFIRMATION_REQUIRED, not 200 { confirmRequired, untracked }',
+  strip: (received) => {
+    const body = received.body as { code?: Json; message?: Json };
+    const match =
+      received.status === 428 &&
+      body.code === 'WATCHER_CONFIRMATION_REQUIRED' &&
+      typeof body.message === 'string'
+        ? CONFIRMATION_MESSAGE.exec(body.message)
+        : null;
+    if (!match) return { record: received, stripped: 0 };
+    return {
+      record: {
+        ...received,
+        status: 200,
+        body: { confirmRequired: true, untracked: Number(match[1]) },
+      },
+      stripped: 1,
+    };
+  },
+};
+
+/** Approved departures from a 0.22.0 overlay scenario, by scenario name. */
+export const OVERLAY_DEPARTURES: Partial<Record<string, WireDeparture>> = {
+  'vcsExclude confirm required': EXCLUDE_CONFIRMATION,
+};

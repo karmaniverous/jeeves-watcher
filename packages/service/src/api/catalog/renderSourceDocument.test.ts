@@ -8,7 +8,7 @@
 import { ISSUE_TYPES } from '@karmaniverous/jeeves-watcher-core';
 import { describe, expect, it, vi } from 'vitest';
 
-import { pipelineErrorCode } from '../errors';
+import { pipelineErrorCode } from '../pipelineErrors';
 import { renderSourceDocument } from './renderSourceDocument';
 
 function processorWith(ops: {
