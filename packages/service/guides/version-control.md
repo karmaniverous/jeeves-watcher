@@ -438,7 +438,7 @@ curl -X POST http://localhost:1936/vcs/exclude \
 | `action` | `string` | `"added"` or `"removed"`. |
 | `untracked` | `number` | Paths removed from the index (in HEAD or only staged); `0` for `removed`. |
 
-With `dryRun: true` nothing is written and the reply is `{ "dryRun": true, "untracked": <n> }`: the files adding the pattern would untrack, at any count (`0` with `remove`). `dryRun` wins over `userConfirmed`.
+With `dryRun: true` nothing of the call's own is written (like every exclude, it first settles an untrack an earlier call left interrupted) and the reply is `{ "dryRun": true, "untracked": <n> }`: the files adding the pattern would untrack, at any count (`0` with `remove`). `dryRun` wins over `userConfirmed`.
 
 #### Behavior
 

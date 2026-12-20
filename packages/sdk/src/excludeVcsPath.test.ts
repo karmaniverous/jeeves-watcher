@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createWatcherClient } from './createWatcherClient';
 import { type CannedResponse, mockFetch } from './test/mockFetch';
+import { isWatcherError } from './WatcherError';
 
 const client = (respond: CannedResponse) => {
   const mock = mockFetch(respond);
@@ -30,9 +31,11 @@ const REFUSED = {
 describe('excludeVcsPath (#320)', () => {
   it('rejects an unconfirmed exclusion with the 428 code, status and message', async () => {
     const { watcher } = client({ status: 428, body: REFUSED });
-    await expect(
-      watcher.excludeVcsPath({ glob: '/data/x/**' }),
-    ).rejects.toMatchObject({
+    const err: unknown = await watcher
+      .excludeVcsPath({ glob: '/data/x/**' })
+      .catch((error: unknown) => error);
+    expect(isWatcherError(err)).toBe(true);
+    expect(err).toMatchObject({
       code: 'WATCHER_CONFIRMATION_REQUIRED',
       status: 428,
       message: REFUSED.message,
