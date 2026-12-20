@@ -17,20 +17,20 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@vitest/eslint-plugin": "^1.6.28",
-    "eslint": "^10.16.0",
-    "eslint-config-prettier": "^10.1.9",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-simple-import-sort": "^14.0.0",
     "eslint-plugin-tsdoc": "^0.5.4",
     "git-cliff": "^2.14.2",
-    "knip": "^6.52.0",
-    "lefthook": "^2.3.1",
-    "prettier": "^3.10.2",
-    "rimraf": "^6.1.4",
+    "knip": "^6.57.0",
+    "lefthook": "^2.3.3",
+    "prettier": "^3.10.3",
+    "rimraf": "^6.1.5",
     "semver": "^7.8.6",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.74.0"
+    "typescript-eslint": "^8.76.0"
   },
   "engines": {
     "node": ">=24.22.2"
@@ -40,7 +40,7 @@
       "undici": "^7.30.5"
     },
     "eslint-plugin-tsdoc": {
-      "@typescript-eslint/utils": "^8.74.0"
+      "@typescript-eslint/utils": "^8.76.0"
     }
   },
   "allowScripts": {

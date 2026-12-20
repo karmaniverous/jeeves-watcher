@@ -64,7 +64,7 @@ describe('deletePointsByFilter', () => {
 
   it('sends no delete when nothing matches', async () => {
     const { store, del } = makeStore(0);
-    expect(await deletePointsByFilter(store as never, {})).toEqual([]);
+    expect(await deletePointsByFilter(store, {})).toEqual([]);
     expect(del).not.toHaveBeenCalled();
   });
 });
