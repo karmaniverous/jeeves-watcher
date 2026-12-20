@@ -2171,7 +2171,7 @@ curl -X POST http://localhost:1936/vcs/exclude \
   root?: string;      // VCS root to write under (default: the root containing the glob)
   remove?: boolean;        // Remove the pattern instead of adding it (default: false)
   userConfirmed?: boolean; // The user agreed: required (true) to untrack more than 100 files
-  dryRun?: boolean;        // Write nothing; answer how many files would be untracked
+  dryRun?: boolean;        // Untrack and exclude nothing; answer how many files would be untracked
 }
 ```
 
@@ -2197,7 +2197,7 @@ The glob is a gitignore pattern, so `*`, `?`, `**` and brackets keep their gitig
 | `action` | `string` | `"added"` or `"removed"`. |
 | `untracked` | `number` | Paths removed from the index (committed in HEAD or only staged); `0` for `removed`. |
 
-**Dry run (200 OK, v0.24.0+):** with `dryRun: true` nothing is written, at any count, and the reply is
+**Dry run (200 OK, v0.24.0+):** with `dryRun: true` nothing of the call's own is written, at any count (when adding, it first settles an untrack an earlier call left interrupted: see Settling first below), and the reply is
 
 ```json
 { "dryRun": true, "untracked": 101 }
@@ -2213,7 +2213,7 @@ Over the threshold without `userConfirmed: true` the route fails with `428` (Err
 
 - **Anchoring.** The pattern is written root-anchored: `/` followed by the glob relative to the root (D81). The written patterns `/docs` and `/docs/` (from the glob `<root>/docs`, or `docs` with `root`) name the root's `docs` folder and everything under it; `**/build/` names every `build` folder. With `root`, a glob starting with `/` (or a drive) is a filesystem path, so `/docs` there means the folder `/docs` on disk and is `400` unless it lies under the root; give root-relative globs without the leading `/`. Trailing spaces are dropped (git ignores them in the exclude file). 0.20.0 wrote un-anchored lines into a `.gitignore` near the glob, so `*.log` there matched at every depth; 0.21.0's `/*.log` matches only at the root. Write `**/*.log` for every depth.
 - **Adding** runs in one hold of the root's git lock, waited for at most 30 s: the tracked files the pattern matches are listed (`git ls-files -c -i -x <pattern>`, in HEAD and in the index), the line is appended to `.git/info/exclude` (once: a pattern already there is not duplicated), the files are removed from HEAD in one commit `Untrack <n> files matching <pattern>` and from the index, and the commit is pushed when the root has a remote. Files stay on disk and in search. Other staged changes are kept. A file a failed batch staged but never committed is untracked too and counted. With an unborn HEAD nothing is committed; staged matches are unstaged.
-- **Settling first.** Every call that takes the root's lock, a dry run and a refused one included, first settles an untrack an earlier call left interrupted (finished or rolled back, D178). "Nothing is written" below means nothing of the call's own.
+- **Settling first.** Every call that takes the root's lock, a dry run and a refused one included, first settles an untrack an earlier call left interrupted (finished or rolled back, D178). "Nothing is written" in this section means nothing of the call's own.
 - **More than 100 files** to untrack need `userConfirmed: true`, which says the user agreed. Without it the route answers `428 WATCHER_CONFIRMATION_REQUIRED` and writes nothing (v0.24.0+). An old caller's `confirm` is dropped like any unknown key, so it gets the `428` too.
 - **Removing** deletes the anchored line from `.git/info/exclude`; if it is not there, the line 0.20.0 wrote for the same glob in its locality `.gitignore` (the deepest literal directory of the glob). Untracked files are not re-added: their next change is versioned again.
 - **Queued batches** that hold an excluded path drop it, because git now reports it ignored.

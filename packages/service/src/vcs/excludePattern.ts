@@ -4,7 +4,7 @@
  *
  * Adding refuses (writing nothing) when more than
  * `VCS_EXCLUDE_CONFIRM_THRESHOLD` files would be untracked without
- * `userConfirmed` (D103, #320); a dry run counts them and writes nothing. A failure before the untrack commit is published removes
+ * `userConfirmed` (D103, #320); a dry run counts them and writes nothing of its own. A failure before the untrack commit is published removes
  * the line this call appended; after publication, the `untrack.pending`
  * marker finishes the work at the next batch or start (D178).
  */

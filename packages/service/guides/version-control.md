@@ -416,7 +416,7 @@ curl -X POST http://localhost:1936/vcs/exclude \
   root?: string;      // VCS root to write under (resolved from the glob if omitted)
   remove?: boolean;        // Remove the pattern instead of adding it (default: false)
   userConfirmed?: boolean; // The user agreed: required (true) to untrack more than 100 files
-  dryRun?: boolean;        // Write nothing; answer how many files would be untracked
+  dryRun?: boolean;        // Untrack and exclude nothing; answer how many files would be untracked
 }
 ```
 
@@ -438,11 +438,11 @@ curl -X POST http://localhost:1936/vcs/exclude \
 | `action` | `string` | `"added"` or `"removed"`. |
 | `untracked` | `number` | Paths removed from the index (in HEAD or only staged); `0` for `removed`. |
 
-With `dryRun: true` nothing of the call's own is written (like every exclude, it first settles an untrack an earlier call left interrupted) and the reply is `{ "dryRun": true, "untracked": <n> }`: the files adding the pattern would untrack, at any count (`0` with `remove`). `dryRun` wins over `userConfirmed`.
+With `dryRun: true` nothing of the call's own is written (when adding, it first settles an untrack an earlier call left interrupted, as every exclude that takes the root's lock does) and the reply is `{ "dryRun": true, "untracked": <n> }`: the files adding the pattern would untrack, at any count (`0` with `remove`). `dryRun` wins over `userConfirmed`.
 
 #### Behavior
 
-See [VCS-Only Exclusion](#vcs-only-exclusion). In short: the pattern is written root-anchored to `.git/info/exclude`, the tracked files it matches are untracked in one commit (pushed when the root has a remote), and the files stay on disk and in search. More than 100 files need `userConfirmed: true`, set only once the user agreed (else `428 WATCHER_CONFIRMATION_REQUIRED`, nothing written; v0.24.0+). The route waits at most 30 s for the root's git lock, then answers `503 WATCHER_NOT_AVAILABLE` with `Retry-After: 30`, nothing written. A newline, a leading `!` or `#`, braces and a pattern matching the whole root are `400`; so is a glob outside an explicit `root`. `remove` deletes the anchored line from `.git/info/exclude`, else the line 0.20.0 wrote in its locality `.gitignore`; untracked files are not re-added.
+See [VCS-Only Exclusion](#vcs-only-exclusion). In short: the pattern is written root-anchored to `.git/info/exclude`, the tracked files it matches are untracked in one commit (pushed when the root has a remote), and the files stay on disk and in search. More than 100 files need `userConfirmed: true`, set only once the user agreed (else `428 WATCHER_CONFIRMATION_REQUIRED`, nothing of the call's own written; v0.24.0+). The route waits at most 30 s for the root's git lock, then answers `503 WATCHER_NOT_AVAILABLE` with `Retry-After: 30`, nothing written. A newline, a leading `!` or `#`, braces and a pattern matching the whole root are `400`; so is a glob outside an explicit `root`. `remove` deletes the anchored line from `.git/info/exclude`, else the line 0.20.0 wrote in its locality `.gitignore`; untracked files are not re-added.
 
 ---
 
@@ -630,7 +630,7 @@ At startup each root, under its lock: removes a stale `index.lock`; sweeps git t
 
 ### Untracking
 
-Untracking (the size cap and `POST /vcs/exclude`) builds a commit on a private index (`.git/untrack.index`) read from HEAD, without the paths HEAD holds, publishes it with a compare-and-swap `update-ref` (rebuilt once if HEAD moved), then removes the paths from the real index with `git update-index --force-remove`. Unrelated staged changes are kept; the files stay on disk; with an unborn HEAD nothing is committed. A `.git/untrack.pending` marker covers the moment between the commit and the index removal: at startup and before each batch, a marker whose commit is in HEAD's history is finished, and any other is discarded with a warning (its `.git/info/exclude` line, when it wrote one, is removed too). If git cannot answer (a timeout), the marker stays and the batch retries.
+Untracking (the size cap and `POST /vcs/exclude`) builds a commit on a private index (`.git/untrack.index`) read from HEAD, without the paths HEAD holds, publishes it with a compare-and-swap `update-ref` (rebuilt once if HEAD moved), then removes the paths from the real index with `git update-index --force-remove`. Unrelated staged changes are kept; the files stay on disk; with an unborn HEAD nothing is committed. A `.git/untrack.pending` marker covers the moment between the commit and the index removal: at startup, before each batch and before each exclude that takes the root's lock (a dry run included), a marker whose commit is in HEAD's history is finished, and any other is discarded with a warning (its `.git/info/exclude` line, when it wrote one, is removed too). If git cannot answer (a timeout), the marker stays and the batch retries.
 
 ### "Nothing Staged" Handling
 
