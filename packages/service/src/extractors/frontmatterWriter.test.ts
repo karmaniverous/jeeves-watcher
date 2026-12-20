@@ -1,6 +1,6 @@
 /**
  * @module extractors/frontmatterWriter.test
- * {@link stringifyFrontmatter} against js-yaml 5.5.0's `dump(obj, { skipInvalid: true })`: the values `skipInvalid` drops, numbers, dates, anchors, explicit keys, the document end marker, and a seeded random sample of strings and shapes.
+ * {@link stringifyFrontmatter} against js-yaml 5.6's `dump(obj, { skipInvalid: true })`: the values `skipInvalid` drops, numbers, dates, anchors, explicit keys, the document end marker, and a seeded random sample of strings and shapes.
  */
 
 import { dump } from 'js-yaml';
@@ -44,6 +44,19 @@ const CASES: [string, Record<string, unknown>][] = [
       d: new Date('2026-01-02T00:00:00Z'),
       t: new Date('2026-01-02T03:04:05.006Z'),
     },
+  ],
+  [
+    'a date outside the years 0 to 9999 drops',
+    {
+      late: new Date(Date.UTC(10000, 0, 1)),
+      early: new Date(Date.UTC(-1, 0, 1)),
+      a: [new Date(Date.UTC(10000, 0, 1)), 1],
+      kept: new Date(Date.UTC(9999, 11, 31)),
+    },
+  ],
+  [
+    'a document marker as a top-level key is quoted, but not nested',
+    { '---': 1, '--- x': 2, '...': 3, '---x': 4, n: { '---': 5, '...': 6 } },
   ],
   ['booleans and null', { t: true, f: false, n: null }],
   ['empty collections', { a: [], m: {}, nested: [[], {}] }],
