@@ -14,7 +14,7 @@ import { createCatalogConfigValidateHandler } from '../api/catalog/configValidat
 import type { JeevesWatcherConfig } from '../config/types';
 
 /** A rule matching on content and setting a field from it. */
-const contentRule = (name: string, source: 'json' | 'frontmatter') => ({
+export const contentRule = (name: string, source: 'json' | 'frontmatter') => ({
   name,
   description: `${source} content`,
   match: {
@@ -77,12 +77,13 @@ export const RULES = [
 export const runningConfig = (
   processing: Record<string, unknown> = {},
   watch: Record<string, unknown> = { paths: ['**/*'] },
+  rules: unknown[] = RULES,
 ): JeevesWatcherConfig =>
   ({
     watch,
     embedding: { provider: 'mock', model: 'test', dimensions: 3 },
     vectorStore: { url: 'http://localhost:6333', collectionName: 'test' },
-    inferenceRules: RULES,
+    inferenceRules: rules,
     schemas: SCHEMAS,
     maps: MAPS,
     processing,
@@ -96,8 +97,9 @@ export async function preview(
   processing?: Record<string, unknown>,
   watch?: Record<string, unknown>,
   candidate?: Record<string, unknown>,
+  runningRules?: unknown[],
 ) {
-  const config = runningConfig(processing, watch);
+  const config = runningConfig(processing, watch, runningRules);
   const result = await createCatalogConfigValidateHandler({
     getConfig: () => config,
     logger,
