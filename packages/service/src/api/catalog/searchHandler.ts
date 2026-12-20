@@ -28,10 +28,11 @@ export interface HybridSearchConfig {
 /**
  * Query-embedding budget: interactive search fails fast with 503 rather
  * than queueing behind a long rate-limit pause, and uses the rate window's
- * interactive reserve, so indexing never starves it.
+ * interactive reserve, so indexing never starves it. It retries 429s until
+ * its next attempt would start past the 10 s (D224), within the limiter's
+ * default attempt count.
  */
 export const SEARCH_EMBED_BUDGET: EmbedOptions = {
-  attempts: 3,
   maxWaitMs: 10_000,
   interactive: true,
   // A query, not a document: models that embed them differently need it.

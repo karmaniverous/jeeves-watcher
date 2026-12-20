@@ -23,8 +23,10 @@ import type { EmbeddingConfig } from '../config/types';
 export interface EmbedOptions {
   /**
    * Maximum provider calls for this call: a 429 ends a provider call and
-   * costs one attempt. Transient network retries inside a provider call do
-   * not count against it (see the interface note).
+   * costs one attempt. With `maxWaitMs`, the call also gives up at a 429
+   * whose pause would end past its deadline. Transient network retries
+   * inside a provider call do not count against it (see the interface
+   * note).
    */
   attempts?: number;
   /**

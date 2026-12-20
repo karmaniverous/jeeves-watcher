@@ -32,6 +32,20 @@ export interface PauseStateOptions {
   logger?: pino.Logger;
 }
 
+/** The 429 a call got, for {@link PauseState.record}. */
+export interface PauseCause {
+  /** The 429. */
+  error: EmbeddingRateLimitError;
+  /** The attempt that failed (1-based). */
+  attempt: number;
+  /** The attempt budget. */
+  attempts: number;
+  /** Whether an interactive call (search) got it. */
+  interactive: boolean;
+  /** The call's deadline (epoch ms), if it has a wait budget. */
+  deadlineMs?: number;
+}
+
 /** Shortest 429 pause ceiling: a per-minute quota's delay is always waited for. */
 const MIN_PAUSE_CEILING_MS = 65_000;
 
@@ -104,28 +118,36 @@ export class PauseState {
 
   /**
    * Pause after a 429: the requested delay or the exponential back-off
-   * (capped at `maxBackoffMs`), whichever is longer, set by `interactive`.
+   * (capped at `maxBackoffMs`; jittered for an interactive call),
+   * whichever is longer. The call gives up when its attempts are spent or
+   * its next attempt would start past its deadline (D224). A pause an
+   * interactive call sets holds every caller, unless the call gives up:
+   * then it holds background calls only, so the next search still tries.
+   * The rule looks at the pause only: a rate-window wait that would push
+   * the next attempt past the deadline ends the call at once in the
+   * limiter's acquire, leaving an interactive pause (ending by the
+   * deadline) that holds every caller.
    *
-   * @param error - The 429.
-   * @param attempt - The attempt that failed.
-   * @param attempts - The attempt budget.
-   * @param interactive - Whether an interactive call got it.
+   * @param cause - The 429 and the call that got it.
+   * @returns Whether the call gives up.
    * @throws EmbeddingUnavailableError when the requested delay exceeds `maxBackoffMs`.
    */
-  record(
-    error: EmbeddingRateLimitError,
-    attempt: number,
-    attempts: number,
-    interactive: boolean,
-  ): void {
+  record(cause: PauseCause): boolean {
+    const { error, attempt, attempts, deadlineMs } = cause;
     const { maxBackoffMs, baseBackoffMs } = this.options;
     const { retryAfterMs } = error;
+    const backoffMs = computeDelayMs(attempt, baseBackoffMs, maxBackoffMs);
     const pauseMs = Math.max(
       retryAfterMs ?? 0,
-      computeDelayMs(attempt, baseBackoffMs, maxBackoffMs),
+      cause.interactive
+        ? Math.round(backoffMs * (0.5 + Math.random() / 2))
+        : backoffMs,
     );
     const now = Date.now();
     const until = now + Math.min(pauseMs, MAX_STORED_BACKOFF_MS);
+    const givesUp =
+      attempt >= attempts || (deadlineMs !== undefined && until > deadlineMs);
+    const interactive = cause.interactive && !givesUp;
     if (interactive) {
       this.interactiveUntilMs = Math.max(this.interactiveUntilMs, until);
     } else {
@@ -140,7 +162,8 @@ export class PauseState {
         attempts,
         pauseMs,
         retryAfterMs,
-        setBy: interactive ? 'interactive' : 'background',
+        setBy: cause.interactive ? 'interactive' : 'background',
+        givesUp,
         err: normalizeError(error),
       },
       interactive
@@ -150,6 +173,7 @@ export class PauseState {
     if (pauseMs > maxBackoffMs) {
       throw this.tooLong(pauseMs, error, until - now);
     }
+    return givesUp;
   }
 
   /**

@@ -165,7 +165,6 @@ describe('createCatalogSearchHandler', () => {
       const { handler, embed } = handlerWith();
       await handler(input({ query: 'q' }), {} as never);
       expect(embed).toHaveBeenCalledWith(['q'], {
-        attempts: 3,
         maxWaitMs: 10_000,
         interactive: true,
         inputType: 'query',
