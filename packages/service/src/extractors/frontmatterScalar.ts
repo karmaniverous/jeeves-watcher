@@ -11,6 +11,10 @@
 /** js-yaml's line width. */
 const LINE_WIDTH = 80;
 
+/** The width js-yaml folds a block scalar at, at this indent. */
+const foldWidth = (indent: number): number =>
+  Math.max(Math.min(LINE_WIDTH, 40), LINE_WIDTH - indent);
+
 /** The styles a scalar can be written in. */
 export type ScalarStyle = 'plain' | 'single' | 'double' | 'literal' | 'folded';
 
@@ -59,10 +63,7 @@ export function chooseStyle(value: string, place: ScalarPlace): ScalarStyle {
     if (!block) {
       if (multiline) return 'double';
     } else {
-      const width = Math.max(
-        Math.min(LINE_WIDTH, 40),
-        LINE_WIDTH - place.indent,
-      );
+      const width = foldWidth(place.indent);
       const fold = value
         .split('\n')
         .some((l) => l.length > width && l[0] !== ' ' && / [^ \t]/.test(l));
@@ -183,8 +184,7 @@ export function writeScalar(value: string, place: ScalarPlace): string {
     case 'literal':
       return `|${blockHeader(value)}${indentLines(value, indent).replace(/\n$/, '')}`;
     case 'folded': {
-      const width = Math.max(Math.min(LINE_WIDTH, 40), LINE_WIDTH - indent);
-      const folded = foldBlock(value, width);
+      const folded = foldBlock(value, foldWidth(indent));
       return `>${blockHeader(value)}${indentLines(folded, indent).replace(/\n$/, '')}`;
     }
   }
