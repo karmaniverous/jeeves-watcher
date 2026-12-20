@@ -11,12 +11,13 @@ import type { CatalogHandler } from '@karmaniverous/jeeves/fastify';
 import { extractWatchPathStrings } from '@karmaniverous/jeeves-watcher-core';
 import type pino from 'pino';
 
-import { resolveMapsConfig } from '../../app/initialization';
+import { createProcessorConfig } from '../../app/initialization';
 import type { SchemaEntry } from '../../config/schemas';
 import { findUnknownSourceKeys } from '../../config/sourceKeyWarnings';
 import type { JeevesWatcherConfig } from '../../config/types';
 import { readFileAttributes } from '../../processor/buildMetadata';
 import { resolveProcessingLimits } from '../../processor/processingLimits';
+import { fileRuleOptions } from '../../processor/resolvers/ruleOptions';
 import type { CompiledRule } from '../../rules';
 import { applyRules, type ApplyRulesOptions } from '../../rules/apply';
 import { compileRules } from '../../rules/compile';
@@ -134,15 +135,15 @@ interface PreviewContext {
   ruleOptions: ApplyRulesOptions;
   /** The candidate's file-size ceiling. */
   maxFileBytes: number;
-  /** Whether the candidate watches a path. */
+  /** Whether the running config watches a path. */
   isWatched: (path: string) => boolean;
 }
 
 /**
  * Preview one test path: read it as indexing does, then apply the
- * candidate's rules. A path outside the candidate's watch scope is not read,
- * as `POST /render` refuses it, so the preview cannot return the content of
- * an arbitrary file.
+ * candidate's rules. A path outside the running watch scope is not read, as
+ * `POST /render` refuses it, so the preview cannot return the content of an
+ * arbitrary file.
  *
  * @param testPath - The file.
  * @param ctx - The candidate's rules, options, ceiling and watch scope.
@@ -216,20 +217,20 @@ export function createCatalogConfigValidateHandler(
 
       const testResults: TestResult[] = [];
       if (testPaths && parsed?.inferenceRules) {
-        const watchPaths = extractWatchPathStrings(parsed.watch.paths);
+        // The running scope, as POST /render checks: the request sets the
+        // candidate's, so it cannot be the boundary.
+        const { watch } = deps.getConfig();
+        const watchPaths = extractWatchPathStrings(watch.paths);
         const ctx: PreviewContext = {
           compiled: compileRules(parsed.inferenceRules),
-          // As indexing's applyRuleOptions, less the helpers and templates,
-          // which a candidate config does not load.
-          ruleOptions: {
-            namedMaps: resolveMapsConfig(parsed.maps),
-            configDir: deps.configDir,
-            globalSchemas: parsed.schemas,
+          // Indexing's options under the candidate, less custom map functions
+          // and the template engine, which validation does not load.
+          ruleOptions: fileRuleOptions({
+            config: createProcessorConfig(parsed, deps.configDir, undefined),
             logger: deps.logger,
-          },
+          }),
           maxFileBytes: resolveProcessingLimits(parsed).maxFileBytes,
-          isWatched: (path) =>
-            isPathWatched(path, watchPaths, parsed.watch.ignored),
+          isWatched: (path) => isPathWatched(path, watchPaths, watch.ignored),
         };
         for (const testPath of testPaths)
           testResults.push(await previewPath(testPath, ctx));
