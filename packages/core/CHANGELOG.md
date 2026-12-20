@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.0] - 2026-12-20
+
+### 🚀 Features
+
+- Amazon Bedrock embeddings and the collection embedding check
+- Bedrock commit messages and embedding changes at runtime (0.24.0 P2) (#332) ([#332](https://github.com/karmaniverous/jeeves-watcher/pull/332))
+- Embedding token budget, search during a pause, live limits (0.24.0 P2b) (#333) ([#333](https://github.com/karmaniverous/jeeves-watcher/pull/333))
+- [**breaking**] A refused exclusion is a 428, with userConfirmed and dryRun (0.24.0 P3, #320)
+
+### 🐛 Bug Fixes
+
+- Honour AWS_DEFAULT_REGION for Bedrock, and pin the request timeout
+
+### ⚙️ Miscellaneous Tasks
+
+- Update dependencies to their latest minor and patch versions
 ## [0.7.0] - 2026-12-14
 
 ### 🐛 Bug Fixes
@@ -28,6 +44,7 @@ Claude-Session: https://claude.ai/code/session_01SoSEtXJz3mjyH4eV8FdtP9
 ### ⚙️ Miscellaneous Tasks
 
 - *(core)* Regenerate openapi.json for collection ageMs and error
+- Release @karmaniverous/jeeves-watcher-core v0.7.0
 ## [0.6.4] - 2026-12-07
 
 ### ⚙️ Miscellaneous Tasks
