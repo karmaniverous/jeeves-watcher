@@ -90,14 +90,20 @@ export const runningConfig = (
 
 export const logger = pino({ level: 'silent' });
 
-/** Validate with these test paths (and a submitted candidate); the test results. */
-export async function preview(
+/** The body `POST /config/validate` answers. */
+export interface ValidateBody {
+  testResults?: unknown[];
+  warnings?: Array<{ path: string; message: string }>;
+}
+
+/** Validate with these test paths (and a submitted candidate, over a running config with these overrides); the body. */
+export async function validate(
   testPaths: string[],
   processing?: Record<string, unknown>,
   watch?: Record<string, unknown>,
   candidate?: Record<string, unknown>,
   running: Record<string, unknown> = {},
-) {
+): Promise<ValidateBody> {
   const config = {
     ...runningConfig(processing, watch),
     ...running,
@@ -111,8 +117,13 @@ export async function preview(
     {} as never,
   );
   expect(result.status).toBe(200);
-  return (result.body as { testResults?: unknown[] }).testResults;
+  return result.body as ValidateBody;
 }
+
+/** Validate with these test paths (see {@link validate}); the test results. */
+export const preview = async (
+  ...args: Parameters<typeof validate>
+): Promise<unknown[] | undefined> => (await validate(...args)).testResults;
 
 /** A temporary directory for the test files (call {@link removeDir} after). */
 export const dir = mkdtempSync(join(tmpdir(), 'jw-cv-preview-'));

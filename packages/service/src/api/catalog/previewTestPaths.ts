@@ -10,6 +10,7 @@ import { extractWatchPathStrings } from '@karmaniverous/jeeves-watcher-core';
 
 import { createProcessorConfig } from '../../app/initialization';
 import type { JeevesWatcherConfig } from '../../config/types';
+import type { ConfigWarning } from '../../config/warnings';
 import { readFileAttributes } from '../../processor/buildMetadata';
 import { resolveProcessingLimits } from '../../processor/processingLimits';
 import { fileRuleOptions } from '../../processor/resolvers/ruleOptions';
@@ -91,15 +92,17 @@ async function previewPath(
  * @param testPaths - The files.
  * @param candidate - The parsed candidate config (rules, maps, schemas, ceiling).
  * @param deps - The running config, config directory and logger.
- * @returns One result per path, in order.
+ * @returns One result per path, in order, and a warning for each map or
+ *   schema file the preview did not read.
  */
 export async function previewTestPaths(
   testPaths: string[],
   candidate: JeevesWatcherConfig,
   deps: PreviewDeps,
-): Promise<TestResult[]> {
+): Promise<{ results: TestResult[]; warnings: ConfigWarning[] }> {
   // The running scope, as POST /render checks: the request sets the
   // candidate's, so it cannot be the boundary.
+  const warnings: ConfigWarning[] = [];
   const { watch } = deps.running;
   const watchPaths = extractWatchPathStrings(watch.paths);
   const isWatched = (path: string): boolean =>
@@ -115,7 +118,10 @@ export async function previewTestPaths(
   // the template engine, which validation does not load.
   const options = fileRuleOptions({
     config: createProcessorConfig(
-      { ...candidate, schemas: confineSchemaFiles(candidate.schemas, deps) },
+      {
+        ...candidate,
+        schemas: confineSchemaFiles(candidate.schemas, deps, warnings),
+      },
       deps.configDir,
       undefined,
     ),
@@ -123,7 +129,7 @@ export async function previewTestPaths(
   });
   const ctx: PreviewContext = {
     compiled: compileRules(
-      confineMapFiles(candidate.inferenceRules ?? [], deps),
+      confineMapFiles(candidate.inferenceRules ?? [], deps, warnings),
     ),
     ruleOptions: {
       ...options,
@@ -140,5 +146,5 @@ export async function previewTestPaths(
   const results: TestResult[] = [];
   for (const testPath of testPaths)
     results.push(await previewPath(testPath, ctx));
-  return results;
+  return { results, warnings };
 }

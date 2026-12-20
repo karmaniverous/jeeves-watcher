@@ -1,6 +1,6 @@
 /**
  * @module api/catalog/configValidateHandler.confine.test
- * `config/validate` test paths read a candidate's `.json` rule-map file or file-based global schema only when the running config names the same file, however each spells its path (#330).
+ * `config/validate` test paths read a candidate's `.json` rule-map file or file-based global schema only when the running config names the same file, however either spells its path, and warn the caller of each file not read (#330).
  */
 
 import { relative } from 'node:path';
@@ -10,49 +10,62 @@ import { afterAll, describe, expect, it } from 'vitest';
 import {
   contentRule,
   file,
-  preview,
   removeDir,
   SCHEMAS,
+  validate,
 } from '../../test/configValidatePreview';
 
 afterAll(removeDir);
 
-/** The metadata a target file previews with, under this candidate and running config. */
-async function metadataOf(
+/** The metadata a target file previews with, and the warnings, under this candidate and running config. */
+async function previewOf(
   candidate: Record<string, unknown>,
   running?: Record<string, unknown>,
 ) {
   const target = file('confined.json', '{"kind":"note"}');
-  const [result] = (await preview(
+  const body = await validate(
     [target],
     undefined,
     undefined,
     candidate,
     running,
-  )) as [{ metadata: Record<string, unknown> }];
-  return result.metadata;
+  );
+  const [result] = body.testResults as [{ metadata: Record<string, unknown> }];
+  return { metadata: result.metadata, warnings: body.warnings ?? [] };
 }
 
 /** The json rule with this map. */
 const withMap = (map: string) => [{ ...contentRule('json-note', 'json'), map }];
 
-/** A running config entry's spelling of a path: relative to the config directory, as a loaded config keeps it. */
+/** A path as a config entry writes it: relative to the config directory. */
 const asWritten = (path: string) => relative(process.cwd(), path);
 
 describe('config/validate reads only the files the running config names (#330)', () => {
   it('reads a rule map file only when a running rule already uses it', async () => {
     const creds = file('creds.json', '{"apiKey":"hunter2"}');
-    const candidate = { inferenceRules: withMap(creds) };
+    const refused = await previewOf({ inferenceRules: withMap(creds) });
+    expect(refused.metadata).not.toHaveProperty('apiKey');
+    expect(refused.warnings).toEqual([
+      {
+        path: 'inferenceRules[json-note].map',
+        message: expect.stringContaining('skips this rule') as unknown,
+      },
+    ]);
 
-    expect(await metadataOf(candidate)).not.toHaveProperty('apiKey');
-    expect(
-      await metadataOf(candidate, { inferenceRules: withMap(creds) }),
-    ).toMatchObject({ apiKey: 'hunter2' });
-    expect(
-      await metadataOf(candidate, {
-        inferenceRules: withMap(asWritten(creds)),
-      }),
-    ).toMatchObject({ apiKey: 'hunter2' });
+    for (const [candidate, running] of [
+      [creds, creds],
+      [creds, asWritten(creds)],
+      [asWritten(creds), creds],
+    ])
+      expect(
+        await previewOf(
+          { inferenceRules: withMap(candidate) },
+          { inferenceRules: withMap(running) },
+        ),
+      ).toEqual({
+        metadata: expect.objectContaining({ apiKey: 'hunter2' }) as unknown,
+        warnings: [],
+      });
   });
 
   it('reads a schema file only when a running schema names it', async () => {
@@ -60,20 +73,32 @@ describe('config/validate reads only the files the running config names (#330)',
       'stamp-schema.json',
       '{"type":"object","properties":{"secret":{"type":"string","set":"hunter2"}}}',
     );
-    const candidate = { schemas: { stamped: schema } };
+    const candidate = (path: string) => ({ schemas: { stamped: path } });
     const runningNames = (path: string) => ({
       schemas: { ...SCHEMAS, other: path },
     });
 
-    const refused = await metadataOf(candidate);
-    expect(refused).not.toHaveProperty('secret');
+    const refused = await previewOf(candidate(schema));
+    expect(refused.metadata).not.toHaveProperty('secret');
     // The rule still applies, with the schema empty.
-    expect(refused).toHaveProperty('segment');
-    expect(await metadataOf(candidate, runningNames(schema))).toMatchObject({
-      secret: 'hunter2',
-    });
-    expect(
-      await metadataOf(candidate, runningNames(asWritten(schema))),
-    ).toMatchObject({ secret: 'hunter2' });
+    expect(refused.metadata).toHaveProperty('segment');
+    expect(refused.warnings).toEqual([
+      {
+        path: 'schemas.stamped',
+        message: expect.stringContaining(
+          'applies this schema empty',
+        ) as unknown,
+      },
+    ]);
+
+    for (const [named, running] of [
+      [schema, schema],
+      [schema, asWritten(schema)],
+      [asWritten(schema), schema],
+    ])
+      expect(await previewOf(candidate(named), runningNames(running))).toEqual({
+        metadata: expect.objectContaining({ secret: 'hunter2' }) as unknown,
+        warnings: [],
+      });
   });
 });

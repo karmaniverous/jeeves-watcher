@@ -23,7 +23,7 @@ import { normalizeError } from '../../util/normalizeError';
 import { type ValidationError } from '../handlers/configMerge';
 import { mergeAndValidateConfig } from '../handlers/mergeAndValidate';
 import type { Entry } from './catalogEntry';
-import { previewTestPaths, type TestResult } from './previewTestPaths';
+import { previewTestPaths } from './previewTestPaths';
 import { wrapCatalogHandler } from './wrapCatalogHandler';
 
 /** Dependencies for the catalog `validateConfig` entry's handler. */
@@ -144,20 +144,20 @@ export function createCatalogConfigValidateHandler(
         return { body: { valid: false, errors: schemaErrors } };
       }
 
-      const testResults: TestResult[] = [];
-      if (testPaths && parsed?.inferenceRules) {
-        testResults.push(
-          ...(await previewTestPaths(testPaths, parsed, {
-            running: deps.getConfig(),
-            configDir: deps.configDir,
-            logger: deps.logger,
-          })),
-        );
-      }
+      const preview =
+        testPaths && parsed?.inferenceRules
+          ? await previewTestPaths(testPaths, parsed, {
+              running: deps.getConfig(),
+              configDir: deps.configDir,
+              logger: deps.logger,
+            })
+          : { results: [], warnings: [] };
+      const testResults = preview.results;
 
       const warnings = [
         ...findUnknownSourceKeys(candidateRaw),
         ...(parsed ? findReservedFieldWarnings(parsed, deps.configDir) : []),
+        ...preview.warnings,
       ];
 
       return {
