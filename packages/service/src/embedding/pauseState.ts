@@ -124,8 +124,9 @@ export class PauseState {
    * interactive call sets holds every caller, unless the call gives up:
    * then it holds background calls only, so the next search still tries.
    * The rule looks at the pause only: a rate-window wait that would push
-   * the next attempt past the deadline ends the call one step later, in
-   * the limiter's acquire, after an interactive pause that ends by then.
+   * the next attempt past the deadline ends the call at once in the
+   * limiter's acquire, leaving an interactive pause (ending by the
+   * deadline) that holds every caller.
    *
    * @param cause - The 429 and the call that got it.
    * @returns Whether the call gives up.
