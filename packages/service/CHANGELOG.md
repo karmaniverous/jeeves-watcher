@@ -2,6 +2,68 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.24.0] - 2026-12-20
+
+### 🚀 Features
+
+- Amazon Bedrock embeddings and the collection embedding check
+- Bedrock commit messages and embedding changes at runtime (0.24.0 P2) (#332) ([#332](https://github.com/karmaniverous/jeeves-watcher/pull/332))
+- Embedding token budget, search during a pause, live limits (0.24.0 P2b) (#333) ([#333](https://github.com/karmaniverous/jeeves-watcher/pull/333))
+- Search uses its whole wait budget under a saturated bucket (0.24.0 P2c) (#334) ([#334](https://github.com/karmaniverous/jeeves-watcher/pull/334))
+- [**breaking**] A refused exclusion is a 428, with userConfirmed and dryRun (0.24.0 P3, #320)
+- *(service)* Write rendered front matter with yaml, as js-yaml did (#287)
+
+### 🐛 Bug Fixes
+
+- Report a Bedrock timeout or network failure as timeout or network
+- Honour AWS_DEFAULT_REGION for Bedrock, and pin the request timeout
+- Warn before replacing a collection embedding record that cannot be read
+- Classify the Bedrock HTTP/2 client's network failures as network
+- *(service)* Read config/validate test paths as indexing does (#330)
+- *(service)* Preview test paths with indexing's rule options, inside the watch scope
+- *(service)* Preview inside the running watch scope, with indexing's rule wiring
+- *(service)* Keep a preview's fetchSiblings inside the running watch scope
+- *(service)* Confine a preview's map files and sibling reads to what the running config reads
+- *(service)* Confine preview schema files and document what a preview reads
+- *(service)* Return preview map and schema skips as warnings
+- *(service)* Warn only of used schema skips and skip empty previews
+- *(service)* Depend on uuid ^14 rather than any version
+- *(service)* Write front matter as js-yaml 5.6 does
+
+### 💼 Other
+
+- Merge remote-tracking branch 'origin/main' into feature/deps-update
+
+# Conflicts:
+#	package-lock.json
+#	packages/service/package.json
+- Updated core
+- Updated sdk
+
+### 🚜 Refactor
+
+- One check of a provider's vectors for Gemini and Bedrock
+- One reader of a collection's embedding metadata
+- Share the exclude untrack request and the departure strip; keep files under 300 lines
+- *(service)* One fold-width helper in the front-matter scalar writer
+
+### 📚 Documentation
+
+- Qualify "nothing written" for a dry run and a refusal in every place
+- Qualify the remaining "nothing written" claims for a refusal
+- *(service)* State exactly which preview skips warn and what validation reads
+- *(service)* Say which js-yaml version drops out-of-range dates
+
+### 🧪 Testing
+
+- Pin the cause walk's depth; count only HTTP/2 transport codes as network
+- Pin the SDK refusal's class; docs: a dry run settles an interrupted untrack first
+- *(service)* Cover fitsCeiling directly
+
+### ⚙️ Miscellaneous Tasks
+
+- Update dependencies to their latest minor and patch versions
+- Dedupe typescript-eslint and pin js-yaml at 5.5.0
 ## [0.23.0] - 2026-12-14
 
 ### 🚀 Features
@@ -57,6 +119,10 @@ Claude-Session: https://claude.ai/code/session_01SoSEtXJz3mjyH4eV8FdtP9
 - *(service)* Legacy set checks in their own file, under 300 lines (#324)
 - *(service)* Shared facet warning test helpers; pin unspread array set elements (#324)
 - *(service)* A reload overtaken by a newer rules update (#228)
+
+### ⚙️ Miscellaneous Tasks
+
+- Release @karmaniverous/jeeves-watcher v0.23.0
 ## [0.22.4] - 2026-12-07
 
 ### 💼 Other
