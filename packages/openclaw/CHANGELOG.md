@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.22.0] - 2026-12-20
+
+### 🚀 Features
+
+- [**breaking**] A refused exclusion is a 428, with userConfirmed and dryRun (0.24.0 P3, #320)
+
+### 💼 Other
+
+- Updated core
+- Updated sdk
+
+### 🚜 Refactor
+
+- Share the exclude untrack request and the departure strip; keep files under 300 lines
+
+### ⚙️ Miscellaneous Tasks
+
+- Update dependencies to their latest minor and patch versions
 ## [0.21.0] - 2026-12-14
 
 ### 💼 Other
@@ -26,6 +44,10 @@ Claude-Session: https://claude.ai/code/session_01SoSEtXJz3mjyH4eV8FdtP9
 ### 🧪 Testing
 
 - *(openclaw)* Assert the caret jeeves range in the manifest test
+
+### ⚙️ Miscellaneous Tasks
+
+- Release @karmaniverous/jeeves-watcher-openclaw v0.21.0
 ## [0.20.1] - 2026-11-23
 
 ### 💼 Other
