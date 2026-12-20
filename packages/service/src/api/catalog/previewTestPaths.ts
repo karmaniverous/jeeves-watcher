@@ -1,14 +1,12 @@
 /**
  * @module api/catalog/previewTestPaths
- * The `config/validate` test-path preview (#330): each path is read as indexing reads it and the candidate's rules are applied with indexing's rule options, confined so a caller's rules cannot read files the running config does not already read: test paths and `fetchSiblings` only inside the running watch scope, and a rule's `.json` map file only when a running rule already uses it. I/O: stats and reads files.
+ * The `config/validate` test-path preview (#330): each path is read as indexing reads it and the candidate's rules are applied with indexing's rule options. Test paths and `fetchSiblings` stay inside the running watch scope (siblings: regular files within the lower ceiling), and a `.json` rule-map file or file-based global schema is read only when the running config names that file. `$.lib.lookupJson`/`mapLookup` are not confined. I/O: stats and reads files.
  */
 
-import { type Stats, statSync } from 'node:fs';
+import type { Stats } from 'node:fs';
 import { stat } from 'node:fs/promises';
-import { resolve } from 'node:path';
 
 import { extractWatchPathStrings } from '@karmaniverous/jeeves-watcher-core';
-import type pino from 'pino';
 
 import { createProcessorConfig } from '../../app/initialization';
 import type { JeevesWatcherConfig } from '../../config/types';
@@ -19,6 +17,12 @@ import type { CompiledRule } from '../../rules';
 import { applyRules, type ApplyRulesOptions } from '../../rules/apply';
 import { compileRules } from '../../rules/compile';
 import { isPathWatched } from '../../util/isPathWatched';
+import {
+  confineMapFiles,
+  confineSchemaFiles,
+  fitsCeiling,
+  type PreviewDeps,
+} from './previewConfine';
 
 /** A test result for a single path. */
 export interface TestResult {
@@ -26,61 +30,6 @@ export interface TestResult {
   matchedRules: string[];
   metadata: Record<string, unknown>;
   error?: string;
-}
-
-/** What a preview runs against besides the candidate. */
-export interface PreviewDeps {
-  /** The running config: its watch scope, ceiling and map files bound the preview. */
-  running: JeevesWatcherConfig;
-  /** Directory relative paths in the config resolve against. */
-  configDir: string;
-  /** Logger for rule warnings. */
-  logger: pino.Logger;
-}
-
-type Rules = NonNullable<JeevesWatcherConfig['inferenceRules']>;
-
-/** The `.json` map files the running config's rules read, resolved. */
-function runningMapFiles(running: JeevesWatcherConfig, configDir: string) {
-  return new Set(
-    (running.inferenceRules ?? [])
-      .map((rule) => rule.map)
-      .filter((map): map is string => typeof map === 'string')
-      .filter((map) => map.endsWith('.json'))
-      .map((map) => resolve(configDir, map)),
-  );
-}
-
-/**
- * The candidate's rules with any `.json` map file the running rules do not
- * already read taken out (and a warning logged), so a caller's rule cannot
- * return an arbitrary JSON file as its metadata.
- */
-function confineMapFiles(rules: Rules, deps: PreviewDeps): Rules {
-  const allowed = runningMapFiles(deps.running, deps.configDir);
-  return rules.map((rule) => {
-    const { map } = rule;
-    if (
-      typeof map !== 'string' ||
-      !map.endsWith('.json') ||
-      allowed.has(resolve(deps.configDir, map))
-    )
-      return rule;
-    deps.logger.warn(
-      `Preview: rule "${rule.name}" map file "${map}" is not used by the running config; its map is skipped.`,
-    );
-    return { ...rule, map: undefined };
-  });
-}
-
-/** Whether a path is a regular file no larger than the ceiling. */
-function fitsCeiling(path: string, maxFileBytes: number): boolean {
-  try {
-    const stats = statSync(path);
-    return stats.isFile() && stats.size <= maxFileBytes;
-  } catch {
-    return false;
-  }
 }
 
 /** The candidate config's settings a test path is previewed under. */
@@ -165,7 +114,11 @@ export async function previewTestPaths(
   // Indexing's options under the candidate, less custom map functions and
   // the template engine, which validation does not load.
   const options = fileRuleOptions({
-    config: createProcessorConfig(candidate, deps.configDir, undefined),
+    config: createProcessorConfig(
+      { ...candidate, schemas: confineSchemaFiles(candidate.schemas, deps) },
+      deps.configDir,
+      undefined,
+    ),
     logger: deps.logger,
   });
   const ctx: PreviewContext = {

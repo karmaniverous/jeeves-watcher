@@ -77,13 +77,12 @@ export const RULES = [
 export const runningConfig = (
   processing: Record<string, unknown> = {},
   watch: Record<string, unknown> = { paths: ['**/*'] },
-  rules: unknown[] = RULES,
 ): JeevesWatcherConfig =>
   ({
     watch,
     embedding: { provider: 'mock', model: 'test', dimensions: 3 },
     vectorStore: { url: 'http://localhost:6333', collectionName: 'test' },
-    inferenceRules: rules,
+    inferenceRules: RULES,
     schemas: SCHEMAS,
     maps: MAPS,
     processing,
@@ -97,9 +96,12 @@ export async function preview(
   processing?: Record<string, unknown>,
   watch?: Record<string, unknown>,
   candidate?: Record<string, unknown>,
-  runningRules?: unknown[],
+  running: Record<string, unknown> = {},
 ) {
-  const config = runningConfig(processing, watch, runningRules);
+  const config = {
+    ...runningConfig(processing, watch),
+    ...running,
+  } as JeevesWatcherConfig;
   const result = await createCatalogConfigValidateHandler({
     getConfig: () => config,
     logger,

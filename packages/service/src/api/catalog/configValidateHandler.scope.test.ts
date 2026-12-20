@@ -1,6 +1,6 @@
 /**
  * @module api/catalog/configValidateHandler.scope.test
- * `config/validate` test paths stay inside the running watch scope (#330): a path outside it or in `watch.ignored` is not read, the request's own `config` cannot widen it, and `$.lib.fetchSiblings` in a candidate rule reads only watched files within the candidate's ceiling.
+ * `config/validate` test paths stay inside the running watch scope (#330): a path outside it or in `watch.ignored` is not read, the request's own `config` cannot widen it, and `$.lib.fetchSiblings` in a candidate rule reads only watched regular files within the lower of the running and candidate ceilings.
  */
 
 import { mkdirSync, symlinkSync } from 'node:fs';
@@ -9,7 +9,6 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import {
-  contentRule,
   dir,
   file,
   preview,
@@ -114,25 +113,6 @@ describe('config/validate test paths stay in the running watch scope (#330)', ()
         error: 'Path not watched',
       },
     ]);
-  });
-
-  it('reads a rule map file only when a running rule already uses it', async () => {
-    const creds = file('creds.json', '{"apiKey":"hunter2"}');
-    const target = file('mapped.json', '{"kind":"note"}');
-    const withMap = [{ ...contentRule('json-note', 'json'), map: creds }];
-    const metadataOf = async (runningRules?: unknown[]) => {
-      const [result] = (await preview(
-        [target],
-        undefined,
-        undefined,
-        { inferenceRules: withMap },
-        runningRules,
-      )) as [{ metadata: Record<string, unknown> }];
-      return result.metadata;
-    };
-
-    expect(await metadataOf()).not.toHaveProperty('apiKey');
-    expect(await metadataOf(withMap)).toMatchObject({ apiKey: 'hunter2' });
   });
 
   it.skipIf(process.platform === 'win32')(

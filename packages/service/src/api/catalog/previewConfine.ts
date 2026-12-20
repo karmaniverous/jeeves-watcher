@@ -1,0 +1,98 @@
+/**
+ * @module api/catalog/previewConfine
+ * What a `config/validate` preview (#330) lets a caller's config read: a `.json` rule-map file or a file-based global schema only when the running config names the same file, and a `fetchSiblings` file only when it is a regular file within a ceiling. Stats files; logs a warning for each entry it drops.
+ */
+
+import { statSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+import type pino from 'pino';
+
+import type { JeevesWatcherConfig } from '../../config/types';
+
+/** What a preview runs against besides the candidate. */
+export interface PreviewDeps {
+  /** The running config: its watch scope, ceiling and files bound the preview. */
+  running: JeevesWatcherConfig;
+  /** Directory relative paths in the config resolve against. */
+  configDir: string;
+  /** Logger for rule warnings. */
+  logger: pino.Logger;
+}
+
+type Rules = NonNullable<JeevesWatcherConfig['inferenceRules']>;
+type Schemas = JeevesWatcherConfig['schemas'];
+
+/** The files these config entries name, resolved against the config directory. */
+function namedFiles(entries: unknown[], configDir: string): Set<string> {
+  return new Set(
+    entries
+      .filter((entry): entry is string => typeof entry === 'string')
+      .map((entry) => resolve(configDir, entry)),
+  );
+}
+
+/**
+ * The candidate's rules with any `.json` map file the running rules do not
+ * already read taken out (and a warning logged), so a caller's rule cannot
+ * return an arbitrary JSON file as its metadata.
+ */
+export function confineMapFiles(rules: Rules, deps: PreviewDeps): Rules {
+  const allowed = namedFiles(
+    (deps.running.inferenceRules ?? [])
+      .map((rule) => rule.map)
+      .filter((map) => typeof map === 'string' && map.endsWith('.json')),
+    deps.configDir,
+  );
+  return rules.map((rule) => {
+    const { map } = rule;
+    if (
+      typeof map !== 'string' ||
+      !map.endsWith('.json') ||
+      allowed.has(resolve(deps.configDir, map))
+    )
+      return rule;
+    deps.logger.warn(
+      `Preview: rule "${rule.name}" map file "${map}" is not used by the running config; its map is skipped.`,
+    );
+    return { ...rule, map: undefined };
+  });
+}
+
+/**
+ * The candidate's global schemas with any schema file the running config
+ * does not already name replaced by an empty schema (and a warning logged),
+ * so a caller's schema cannot return a file's `set` values as metadata.
+ */
+export function confineSchemaFiles(
+  schemas: Schemas,
+  deps: PreviewDeps,
+): Schemas {
+  const allowed = namedFiles(
+    Object.values(deps.running.schemas ?? {}),
+    deps.configDir,
+  );
+  return Object.fromEntries(
+    Object.entries(schemas ?? {}).map(([name, entry]) => {
+      if (
+        typeof entry !== 'string' ||
+        allowed.has(resolve(deps.configDir, entry))
+      )
+        return [name, entry];
+      deps.logger.warn(
+        `Preview: schema "${name}" file "${entry}" is not used by the running config; it is applied empty.`,
+      );
+      return [name, { type: 'object', properties: {} }];
+    }),
+  );
+}
+
+/** Whether a path is a regular file no larger than the ceiling. */
+export function fitsCeiling(path: string, maxFileBytes: number): boolean {
+  try {
+    const stats = statSync(path);
+    return stats.isFile() && stats.size <= maxFileBytes;
+  } catch {
+    return false;
+  }
+}
