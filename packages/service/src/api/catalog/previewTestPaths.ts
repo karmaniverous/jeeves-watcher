@@ -92,8 +92,8 @@ async function previewPath(
  * @param testPaths - The files.
  * @param candidate - The parsed candidate config (rules, maps, schemas, ceiling).
  * @param deps - The running config, config directory and logger.
- * @returns One result per path, in order, and a warning for each map or
- *   schema file the preview did not read.
+ * @returns One result per path, in order, and a warning for each map, or
+ *   each schema a rule uses, that the preview did not read.
  */
 export async function previewTestPaths(
   testPaths: string[],

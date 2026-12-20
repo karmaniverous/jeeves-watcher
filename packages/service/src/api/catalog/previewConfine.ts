@@ -1,6 +1,6 @@
 /**
  * @module api/catalog/previewConfine
- * What a `config/validate` preview (#330) lets a caller's config read: a `.json` rule-map file or a file-based global schema only when the running config names the same file, and a `fetchSiblings` file only when it is a regular file within a ceiling. Stats files; reports a warning for each entry it drops.
+ * What a `config/validate` preview (#330) lets a caller's config read: a `.json` rule-map file or a file-based global schema only when the running config names the same file, and a `fetchSiblings` file only when it is a regular file within a ceiling. Stats files; reports a warning for each map, or each schema a rule uses, that it drops.
  */
 
 import { statSync } from 'node:fs';
