@@ -1,12 +1,13 @@
 /**
  * @module processor/resolvers/ruleOptions
- * Shared rule-application helpers for the file and source resolvers: RuleContext → applyRules options, enrichment merge, and metadata plus `matched_rules`. Reads the enrichment store; no other I/O.
+ * Shared rule-application helpers for the file and source resolvers and the `config/validate` preview: RuleContext → applyRules options (a file's include the synchronous sibling reader, which reads files when called), enrichment merge, and metadata plus `matched_rules`. Reads the enrichment store.
  */
 
 import type { EnrichmentStoreInterface } from '../../enrichment';
 import { mergeEnrichment } from '../../enrichment';
 import type { ApplyRulesOptions } from '../../rules/apply';
 import { FIELD_MATCHED_RULES } from '../payloadFields';
+import { syncExtractText } from '../syncExtractText';
 import type { RuleContext } from './types';
 
 /**
@@ -17,7 +18,7 @@ import type { RuleContext } from './types';
  * @returns The options.
  */
 export function applyRuleOptions(
-  ctx: RuleContext,
+  ctx: Pick<RuleContext, 'config' | 'logger' | 'templateEngine'>,
   extras: ApplyRulesOptions = {},
 ): ApplyRulesOptions {
   const { config } = ctx;
@@ -30,6 +31,20 @@ export function applyRuleOptions(
     globalSchemas: config.globalSchemas,
     ...extras,
   };
+}
+
+/**
+ * The `applyRules` options a file is indexed with: the context's options and
+ * the synchronous extractor `$.lib.fetchSiblings` reads siblings with. Used
+ * by indexing and by the `config/validate` preview (#330), so they agree.
+ *
+ * @param ctx - The rule context.
+ * @returns The options.
+ */
+export function fileRuleOptions(
+  ctx: Pick<RuleContext, 'config' | 'logger' | 'templateEngine'>,
+): ApplyRulesOptions {
+  return applyRuleOptions(ctx, { extractText: syncExtractText });
 }
 
 /**

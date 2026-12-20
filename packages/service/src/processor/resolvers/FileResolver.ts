@@ -9,9 +9,8 @@ import type { ContentHashCache } from '../../cache';
 import { fileHash } from '../../hash';
 import type { ValuesManager } from '../../values';
 import { buildMergedMetadata } from '../buildMetadata';
-import { syncExtractText } from '../syncExtractText';
 import { updateValues } from '../valuesIndex';
-import { applyRuleOptions, metadataWithRules } from './ruleOptions';
+import { fileRuleOptions, metadataWithRules } from './ruleOptions';
 import type {
   DocumentResolver,
   ResolvedDocument,
@@ -47,7 +46,7 @@ export class FileResolver implements DocumentResolver<string> {
       filePath,
       compiledRules: ctx.compiledRules,
       enrichmentStore: ctx.enrichmentStore,
-      ruleOptions: applyRuleOptions(ctx, { extractText: syncExtractText }),
+      ruleOptions: fileRuleOptions(ctx),
     });
     return {
       ...result,

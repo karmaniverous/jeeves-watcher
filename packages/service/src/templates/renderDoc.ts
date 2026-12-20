@@ -4,10 +4,10 @@
  */
 
 import type Handlebars from 'handlebars';
-import { dump as yamlDump } from 'js-yaml';
 import { get, title } from 'radash';
 
 import type { RenderBodySection, RenderConfig } from '../config/schemas';
+import { stringifyFrontmatter } from '../extractors/frontmatterWriter';
 import { rebaseHeadings } from './rebaseHeadings';
 import { resolveFrontmatterKeys } from './resolveFrontmatterKeys';
 
@@ -129,7 +129,7 @@ export function renderDoc(
 
   if (Object.keys(fmObj).length > 0) {
     parts.push('---');
-    parts.push(yamlDump(fmObj, { skipInvalid: true }).trim());
+    parts.push(stringifyFrontmatter(fmObj).trim());
     parts.push('---');
     parts.push('');
   }

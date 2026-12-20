@@ -180,7 +180,7 @@ Errors use Fastify's standard error body (`{ statusCode, code?, error, message }
 | `400` | `FST_ERR_VALIDATION` | A required parameter is missing or has the wrong type. |
 | `400` | `WATCHER_INVALID_REQUEST` | `/vcs/exclude` refused the pattern (`The exclude glob is refused: <reason>`). |
 | `404` | `WATCHER_NOT_FOUND` | The path or glob is outside every VCS-enabled root; `root` is not a VCS-enabled root; the file does not exist at the commit (`/vcs/show`); the pattern to remove is in neither `.git/info/exclude` nor its 0.20.0 `.gitignore` (`/vcs/exclude`). |
-| `428` | `WATCHER_CONFIRMATION_REQUIRED` | `/vcs/exclude` would untrack more than 100 files and `userConfirmed` is not `true`; nothing of the call's own written (`Nothing was excluded: <n> files would be untracked. Ask the user, then repeat with userConfirmed: true.`). |
+| `428` | `WATCHER_CONFIRMATION_REQUIRED` | `/vcs/exclude` would untrack more than 100 files and `userConfirmed` is not `true`; nothing of the call's own is written (`Nothing was excluded: <n> files would be untracked. Ask the user, then repeat with userConfirmed: true.`). |
 | `503` | `WATCHER_NOT_AVAILABLE` | `/vcs/exclude` waited 30 s for the root lock (`Retry-After: 30`; `Version control is busy on this root; retry after 30 s.`). |
 | `500` | none | An unexpected failure: the masked body, `message: "The server could not complete the request."`, the cause logged. |
 
