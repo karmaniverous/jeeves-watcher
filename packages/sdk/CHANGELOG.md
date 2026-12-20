@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.6.0] - 2026-12-20
+
+### 🚀 Features
+
+- [**breaking**] A refused exclusion is a 428, with userConfirmed and dryRun (0.24.0 P3, #320)
+
+### 💼 Other
+
+- Updated core
+
+### 🚜 Refactor
+
+- Share the exclude untrack request and the departure strip; keep files under 300 lines
+
+### 🧪 Testing
+
+- Pin the SDK refusal's class; docs: a dry run settles an interrupted untrack first
+
+### ⚙️ Miscellaneous Tasks
+
+- Update dependencies to their latest minor and patch versions
 ## [0.5.0] - 2026-12-14
 
 ### 💼 Other
@@ -15,6 +36,10 @@ Claude-Session: https://claude.ai/code/session_01SoSEtXJz3mjyH4eV8FdtP9
 # Conflicts:
 #	packages/core/src/skill.generated.ts
 - Updated core
+
+### ⚙️ Miscellaneous Tasks
+
+- Release @karmaniverous/jeeves-watcher-sdk v0.5.0
 ## [0.4.3] - 2026-12-07
 
 ### 💼 Other
