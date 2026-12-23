@@ -112,11 +112,17 @@ describe('gitignoreFilterFor', () => {
     ]);
   });
 
-  it.each(['node_modules/core', 'node_modules/missing.md'])(
-    'refuses the gitignored target %s with no marked files',
-    async (target) => {
+  it.each([
+    ['node_modules/core', undefined],
+    ['node_modules/missing.md', undefined],
+    ['node_modules/core', false],
+    ['node_modules/missing.md', false],
+  ])(
+    'refuses the gitignored target %s with no marked files (another path: %s)',
+    async (target, respectGitignore) => {
+      const other = { path: `${root}/other/**`, respectGitignore };
       await expect(
-        listed({ paths: [`${root}/**`] }, 'path', [`${root}/${target}`]),
+        listed({ paths: [`${root}/**`, other] }, 'path', [`${root}/${target}`]),
       ).rejects.toBeInstanceOf(PathNotWatched);
     },
   );
