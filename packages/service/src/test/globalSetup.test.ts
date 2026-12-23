@@ -1,6 +1,6 @@
 /**
  * @module test/globalSetup.test
- * Vitest global setup with its Qdrant I/O mocked: a configured QDRANT_URL is probed and guarded; otherwise a throwaway Qdrant is provisioned, guarded and exported; unavailable Qdrant skips or fails under QDRANT_REQUIRED; teardown sweeps this run's collections and stops the throwaway instance.
+ * Vitest global setup with its Qdrant I/O mocked: a configured QDRANT_URL is probed and guarded; otherwise a throwaway Qdrant is provisioned, guarded and exported; unavailable Qdrant skips or fails under QDRANT_REQUIRED, which can also refuse the Docker fallback; teardown sweeps this run's collections and stops the throwaway instance.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -41,10 +41,12 @@ const ENV_KEYS = [
   RUN_ID_ENV,
 ];
 
-function throwaway(): EphemeralQdrant & { stop: ReturnType<typeof vi.fn> } {
+function throwaway(
+  kind: EphemeralQdrant['kind'] = 'binary',
+): EphemeralQdrant & { stop: ReturnType<typeof vi.fn> } {
   return {
     url: THROWAWAY,
-    kind: 'binary',
+    kind,
     detail: 'pid 1',
     stop: vi.fn().mockResolvedValue(undefined),
   };
@@ -119,6 +121,33 @@ describe('globalSetup', () => {
     expect(process.env[GUARDED_URL_ENV]).toBeUndefined();
   });
 
+  it('refuses the Docker fallback when the binary is required', async () => {
+    vi.stubEnv('QDRANT_REQUIRED', 'binary');
+    const docker = throwaway('docker');
+    vi.mocked(provisionEphemeralQdrant).mockResolvedValue({
+      qdrant: docker,
+      failures: ['release binary: digest mismatch'],
+    });
+    await expect(setup()).rejects.toThrow(
+      /came from docker:\n {2}release binary: digest mismatch/,
+    );
+    expect(docker.stop).toHaveBeenCalledOnce();
+    expect(process.env.QDRANT_URL).toBeUndefined();
+  });
+
+  it.each([
+    ['binary', 'binary'],
+    ['true', 'docker'],
+  ] as const)('with QDRANT_REQUIRED=%s, uses %s', async (required, kind) => {
+    vi.stubEnv('QDRANT_REQUIRED', required);
+    vi.mocked(provisionEphemeralQdrant).mockResolvedValue({
+      qdrant: throwaway(kind),
+      failures: [],
+    });
+    await setup();
+    expect(process.env.QDRANT_URL).toBe(THROWAWAY);
+  });
+
   it('stops the throwaway Qdrant and rethrows when the shared-instance guard refuses it', async () => {
     const qdrant = throwaway();
     vi.mocked(provisionEphemeralQdrant).mockResolvedValue({
@@ -142,10 +171,12 @@ describe('globalSetup', () => {
       expect.stringMatching(/binary: no network\n {2}docker: not installed/),
     );
 
-    vi.stubEnv('QDRANT_REQUIRED', 'true');
-    await expect(setup()).rejects.toThrow(
-      /no throwaway Qdrant could be started/,
-    );
+    for (const required of ['true', 'binary']) {
+      vi.stubEnv('QDRANT_REQUIRED', required);
+      await expect(setup()).rejects.toThrow(
+        /no throwaway Qdrant could be started/,
+      );
+    }
   });
 
   it('still stops the throwaway Qdrant when the teardown sweep fails', async () => {

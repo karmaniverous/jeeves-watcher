@@ -31,13 +31,13 @@ jobs:
       # - check:parcel: the parcel change source's native binary loads,
       #   subscribes with the explicit backend and delivers an event (D125).
       # - The build comes before verify, whose plugin tests load the built plugin.
-      # - QDRANT_REQUIRED: the tests start a throwaway Qdrant, and fail rather
-      #   than skip when they can't. integration.yml runs them against a Qdrant
-      #   service container, which this workflow can't start.
+      # - QDRANT_REQUIRED=binary: the tests start a throwaway Qdrant from its
+      #   release binary, and fail when they can't rather than skip the
+      #   integration suites or fall back to Docker.
       package-commands: >-
         [
           "npm run check:parcel -w packages/service",
           "npm run build",
-          "QDRANT_REQUIRED=true npm run verify"
+          "QDRANT_REQUIRED=binary npm run verify"
         ]
       docs-commands: '["npm run build", "npm run docs"]'

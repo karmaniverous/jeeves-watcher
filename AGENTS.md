@@ -15,7 +15,7 @@ npm run build
 npm run verify
 ```
 
-- CI must be green on the pushed head, on Linux and Windows (`ci / Result`), and the integration tests with a Qdrant service (`.github/workflows/integration.yml`).
+- CI must be green on the pushed head, on Linux and Windows (`ci / Result`). That includes the integration tests, against a throwaway Qdrant.
 - **Never** add `eslint-disable` comments, `@ts-ignore`/`@ts-expect-error`, lint `ignores`, or any weakening of a lint, typecheck, knip or coverage rule. Fix the code.
 - No test is skipped silently. A skip must be explicit in code (`it.skipIf(...)`/`it.runIf(...)` with a comment giving the reason) and justified in the PR body.
 

@@ -1,9 +1,7 @@
 /**
  * @module test/qdrant/assets.test
- * Tests for release-asset selection per platform and download URLs; the pinned version matches the CI workflow's Qdrant service image.
+ * Tests for release-asset selection per platform and download URLs.
  */
-
-import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
@@ -41,17 +39,5 @@ describe('qdrantAssetUrl', () => {
     expect(qdrantAssetUrl(asset)).toBe(
       `https://github.com/qdrant/qdrant/releases/download/v${QDRANT_VERSION}/qdrant-x86_64-unknown-linux-musl.tar.gz`,
     );
-  });
-
-  it('pins the version of the CI Qdrant service image', () => {
-    const workflow = readFileSync(
-      new URL(
-        '../../../../../.github/workflows/integration.yml',
-        import.meta.url,
-      ),
-      'utf8',
-    );
-    const image = /image:\s*qdrant\/qdrant:v(\S+)/.exec(workflow);
-    expect(image?.[1]).toBe(QDRANT_VERSION);
   });
 });
