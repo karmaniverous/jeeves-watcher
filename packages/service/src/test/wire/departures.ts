@@ -150,7 +150,8 @@ function restoreCommitMessageModel(value: Json, counter: { n: number }): Json {
  * `reconcileIntervalMs` (B5b, D111, Design 2), `changeSource` (C2, D125,
  * Design 2) and `indexCheckOnStart` (P13a, D197). After 0.21.0 the
  * `vcs.commitMessage.model` default (and its description) changes from the
- * retired `claude-haiku-4-0` to `claude-haiku-5-5` (#308).
+ * retired `claude-haiku-4-0` to `claude-haiku-5-5` (#308), and 0.25.0's
+ * `watch.paths[]` entries gain `respectGitignore` (D225).
  */
 function stripNewConfigKeys(received: WireRecord): {
   record: WireRecord;
@@ -165,29 +166,19 @@ function stripNewConfigKeys(received: WireRecord): {
     counts.push(counter.n - before);
     return out;
   };
-  const watchKey = (key: string) => (value: Json) =>
-    stripSchemaProperty(
-      value,
-      key,
-      (p) => 'stabilityThresholdMs' in p,
-      counter,
+  let body = received.body;
+  /** Each added key, with a sibling that names the object it belongs to. */
+  for (const [key, sibling] of [
+    ['maxFileBytes', 'maxConsecutiveFailures'],
+    ['reconcileIntervalMs', 'stabilityThresholdMs'],
+    ['changeSource', 'stabilityThresholdMs'],
+    ['indexCheckOnStart', 'stabilityThresholdMs'],
+    ['respectGitignore', 'vcs'],
+  ] as const) {
+    body = step(
+      (value) => stripSchemaProperty(value, key, (p) => sibling in p, counter),
+      body,
     );
-  let body = step(
-    (value) =>
-      stripSchemaProperty(
-        value,
-        'maxFileBytes',
-        (p) => 'maxConsecutiveFailures' in p,
-        counter,
-      ),
-    received.body,
-  );
-  for (const key of [
-    'reconcileIntervalMs',
-    'changeSource',
-    'indexCheckOnStart',
-  ]) {
-    body = step(watchKey(key), body);
   }
   body = step((value) => stripTooLargeIssueType(value, counter), body);
   body = step((value) => restoreCommitMessageModel(value, counter), body);
@@ -229,7 +220,7 @@ function stripNewHealthKeys(received: WireRecord): {
 
 const CONFIG_KEYS: WireDeparture = {
   reason:
-    'P5 B2: watch.paths[].vcs gains maxFileBytes (D80 via the D12 per-root override), approved departure D185; P9 B5a: issues[].type gains too_large (D44); P11 B5b: watch gains reconcileIntervalMs (D111); P13 C2: watch gains changeSource (D125); P13a: watch gains indexCheckOnStart (D197), Design 2; #308: vcs.commitMessage.model default claude-haiku-5-5 (claude-haiku-4-0 retired); 0.24.0 Design 5: vcs.commitMessage gains region, inferenceProfileArn, maxTokens, requestFields',
+    'P5 B2: watch.paths[].vcs gains maxFileBytes (D80 via the D12 per-root override), approved departure D185; P9 B5a: issues[].type gains too_large (D44); P11 B5b: watch gains reconcileIntervalMs (D111); P13 C2: watch gains changeSource (D125); P13a: watch gains indexCheckOnStart (D197), Design 2; #308: vcs.commitMessage.model default claude-haiku-5-5 (claude-haiku-4-0 retired); 0.24.0 Design 5: vcs.commitMessage gains region, inferenceProfileArn, maxTokens, requestFields; 0.25.0: watch.paths[] gains respectGitignore (D225)',
   strip: stripNewConfigKeys,
 };
 

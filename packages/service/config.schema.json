@@ -339,7 +339,7 @@
       "items": {
         "$ref": "#/definitions/__schema6"
       },
-      "description": "Paths to watch. Each entry may be a glob string (e.g., \"**/*.md\") or an object with a path and optional per-root VCS and .gitignore overrides. At least one required."
+      "description": "Paths to watch. Each entry may be a glob string (e.g., \"**/*.md\") or an object with a path and optional per-root VCS overrides. At least one required."
     },
     "__schema6": {
       "anyOf": [
@@ -947,7 +947,7 @@
       "type": "boolean"
     },
     "__schema72": {
-      "description": "Skip files ignored by .gitignore in git repositories. Only applies to repos with a .git directory. A watch.paths entry can override it for its own files. Default: true.",
+      "description": "Skip files ignored by .gitignore in git repositories. Only applies to repos with a .git directory. Default: true.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema73"

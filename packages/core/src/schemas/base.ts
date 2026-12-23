@@ -18,7 +18,7 @@ export const watchConfigSchema = z.object({
     .array(watchPathEntrySchema)
     .min(1)
     .describe(
-      'Paths to watch. Each entry may be a glob string (e.g., "**/*.md") or an object with a path and optional per-root VCS and .gitignore overrides. At least one required.',
+      'Paths to watch. Each entry may be a glob string (e.g., "**/*.md") or an object with a path and optional per-root VCS overrides. At least one required.',
     ),
   /** Glob patterns to ignore. */
   ignored: z
@@ -79,7 +79,7 @@ export const watchConfigSchema = z.object({
     .boolean()
     .optional()
     .describe(
-      'Skip files ignored by .gitignore in git repositories. Only applies to repos with a .git directory. A watch.paths entry can override it for its own files. Default: true.',
+      'Skip files ignored by .gitignore in git repositories. Only applies to repos with a .git directory. Default: true.',
     ),
   /** Move detection configuration for correlating unlink+add as file moves. */
   moveDetection: z

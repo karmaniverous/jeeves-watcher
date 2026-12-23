@@ -102,6 +102,16 @@ describe('gitignoreFilterFor', () => {
     ).rejects.toBeInstanceOf(PathNotWatched);
   });
 
+  it("keeps the .gitignore files of a marked path's repository for other paths", () => {
+    // The parent folder is no repository, so only the marked path leads to
+    // this one's .gitignore; tmp.md must stay ignored.
+    const filter = gitignoreFilterFor({
+      paths: [`${dirname(root)}/**/*.md`, guides(false)],
+    });
+    expect(filter?.isIgnored(`${root}/tmp.md`)).toBe(true);
+    expect(filter?.isIgnored(`${root}/${GUIDE}`)).toBe(false);
+  });
+
   it('expands a marked bare directory as the watcher does', () => {
     const filter = gitignoreFilterFor({
       paths: [
