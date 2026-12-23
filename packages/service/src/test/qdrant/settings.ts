@@ -6,12 +6,12 @@
 /**
  * Settings of every throwaway Qdrant: telemetry off, and small collections.
  *
- * By default Qdrant gives a collection one segment per CPU (8 at most) and a
- * write-ahead log of 32 MB files, all created at full length. Measured on 4
- * CPUs with 1.19.1, that is 216 MB in 140 files for a collection with 6
- * payload indexes, against 78 MB in 74 files with these. A suite's setup
- * waits for those files, and on Windows CI, whose disk is slow, that wait has
- * run past the 30 s hook limit.
+ * By default Qdrant gives a collection a segment for every two CPUs (from 2 to
+ * 8) and a write-ahead log of 32 MB files, all created at full length. Measured
+ * on 4 CPUs with 1.19.1, a collection with 6 payload indexes is 216 MB of files
+ * (140 of them, by length; sparse on Linux), and 78 MB (74) with these. Every
+ * suite's setup waits for its collection, and on Windows CI one ran past the
+ * 30 s hook limit, most likely held up by the disk.
  */
 export const TEST_QDRANT_SETTINGS = {
   QDRANT__TELEMETRY_DISABLED: 'true',
