@@ -175,7 +175,7 @@ try {
 
   // Accuracy (D194): approximate against exact counts over each workload's
   // count filter, before timing.
-  const accuracy: Array<{ workload: string; fields: FieldAccuracy[] }> = [];
+  const accuracy: { workload: string; fields: FieldAccuracy[] }[] = [];
   for (const workload of workloads) {
     const body = workload.body as {
       fields: string[];
