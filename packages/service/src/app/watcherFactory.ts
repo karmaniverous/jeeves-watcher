@@ -6,13 +6,13 @@
 
 import {
   type ConfigWatchReindexScope,
-  extractWatchPathStrings,
   WATCH_DEFAULTS,
 } from '@karmaniverous/jeeves-watcher-core';
 import type pino from 'pino';
 
 import type { JeevesWatcherConfig } from '../config/types';
-import { GitignoreFilter } from '../gitignore';
+import type { GitignoreFilter } from '../gitignore';
+import { gitignoreFilterFor } from '../gitignore/watchPathOverrides';
 import type { DocumentProcessorInterface } from '../processor';
 import type { EventQueue } from '../queue';
 import { normalizeError } from '../util/normalizeError';
@@ -69,10 +69,7 @@ export function createWatcher(
   },
   wiring: WatcherWiring = {},
 ): { watcher: FileSystemWatcher; gitignoreFilter?: GitignoreFilter } {
-  const respectGitignore = config.watch.respectGitignore ?? true;
-  const gitignoreFilter = respectGitignore
-    ? new GitignoreFilter(extractWatchPathStrings(config.watch.paths))
-    : undefined;
+  const gitignoreFilter = gitignoreFilterFor(config.watch);
 
   const watcher = factories.createFileSystemWatcher(
     config.watch,

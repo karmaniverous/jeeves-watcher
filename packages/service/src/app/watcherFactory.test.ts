@@ -40,6 +40,14 @@ describe('watchConfigChanged', () => {
     expect(watchConfigChanged(old, next)).toBe(true);
   });
 
+  it("returns true when a path's respectGitignore changes", () => {
+    const old = makeWatchConfig({ paths: [{ path: '**/*.md' }] });
+    const next = makeWatchConfig({
+      paths: [{ path: '**/*.md', respectGitignore: false }],
+    });
+    expect(watchConfigChanged(old, next)).toBe(true);
+  });
+
   it('returns true when moveDetection changes', () => {
     const old = makeWatchConfig({
       moveDetection: { enabled: false },

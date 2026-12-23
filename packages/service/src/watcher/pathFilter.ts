@@ -17,13 +17,15 @@ export class WatchFilter {
    * @param globMatches - Whether a path matches the watch globs.
    * @param roots - The watch roots (for their `.git` directories).
    * @param logger - Logger.
-   * @param gitignoreFilter - Gitignore filter, when `respectGitignore` is on.
+   * @param gitignoreFilter - Gitignore filter, when any path respects `.gitignore`.
+   * @param noteAccepted - Told of each path the gitignore filter lets through.
    */
   constructor(
     readonly globMatches: (path: string) => boolean,
     private readonly roots: WatchRoots,
     private readonly logger: pino.Logger,
     private readonly gitignoreFilter?: GitignoreFilter,
+    private readonly noteAccepted?: (path: string) => void,
   ) {}
 
   /** Whether `path` is under a root's `.git` (D152), whatever the config. */
@@ -33,12 +35,12 @@ export class WatchFilter {
 
   /** Whether `path` is gitignored (and so skipped). */
   isGitignored(path: string): boolean {
-    if (!this.gitignoreFilter) return false;
-    const ignored = this.gitignoreFilter.isIgnored(path);
-    if (ignored) {
+    if (this.gitignoreFilter?.isIgnored(path)) {
       this.logger.debug({ path }, 'Skipping gitignored file');
+      return true;
     }
-    return ignored;
+    this.noteAccepted?.(path);
+    return false;
   }
 
   /**

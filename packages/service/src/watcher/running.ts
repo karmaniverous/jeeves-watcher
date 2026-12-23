@@ -13,6 +13,7 @@ import type { InitialScanTracker } from '../api/InitialScanTracker';
 import type { ContentHashCache } from '../cache';
 import type { WatchConfig } from '../config/types';
 import type { GitignoreFilter } from '../gitignore';
+import { nodeModulesWarning } from '../gitignore/nodeModulesWarning';
 import type { DocumentProcessorInterface } from '../processor';
 import type { EventQueue } from '../queue';
 import { normalizeError } from '../util/normalizeError';
@@ -156,6 +157,7 @@ export function createRunning(context: RunningContext): Running {
     watchRoots,
     logger,
     options.gitignoreFilter,
+    nodeModulesWarning(config.paths, logger),
   );
   const source = createSource({
     config,

@@ -170,6 +170,15 @@ describe('watchPathEntrySchema', () => {
     expect(result.success).toBe(true);
   });
 
+  it('keeps a boolean respectGitignore and rejects any other', () => {
+    const entry = { path: '/docs', respectGitignore: false };
+    expect(watchPathEntrySchema.parse(entry)).toEqual(entry);
+    expect(
+      watchPathEntrySchema.safeParse({ path: '/docs', respectGitignore: 'no' })
+        .success,
+    ).toBe(false);
+  });
+
   it('rejects object without path', () => {
     const result = watchPathEntrySchema.safeParse({ vcs: { enabled: true } });
     expect(result.success).toBe(false);
@@ -193,10 +202,12 @@ describe('normalizeWatchPaths', () => {
     const result = normalizeWatchPaths([
       '**/*.md',
       { path: '/docs', vcs: { remote: 'https://example.com/repo.git' } },
+      { path: '/guides', respectGitignore: false },
     ]);
     expect(result).toEqual([
       { path: '**/*.md' },
       { path: '/docs', vcs: { remote: 'https://example.com/repo.git' } },
+      { path: '/guides', respectGitignore: false },
     ]);
   });
 });

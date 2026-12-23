@@ -155,8 +155,12 @@ export class GitignoreFilter {
    * Create a GitignoreFilter by scanning watched paths for `.gitignore` files.
    *
    * @param watchPaths - Absolute paths being watched (directories or globs resolved to roots).
+   * @param isExempt - Paths no `.gitignore` applies to (none by default).
    */
-  constructor(watchPaths: string[]) {
+  constructor(
+    watchPaths: string[],
+    private readonly isExempt: (filePath: string) => boolean = () => false,
+  ) {
     this.scan(watchPaths);
   }
 
@@ -211,6 +215,7 @@ export class GitignoreFilter {
    * @returns `true` if the file should be ignored.
    */
   isIgnored(filePath: string): boolean {
+    if (this.isExempt(filePath)) return false;
     const absPath = resolve(filePath);
 
     for (const [, repo] of this.repos) {

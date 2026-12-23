@@ -6,6 +6,12 @@ title: Upgrading
 
 What changes for an existing deployment, release by release. The [Changelog](../CHANGELOG.md) lists every commit; this page lists what you may need to act on.
 
+## 0.25.0
+
+Nothing to do: a config without the new key behaves as before. It ships with watcher-core 0.9.0.
+
+- **A watch path can opt out of `.gitignore`.** A `watch.paths` entry takes `respectGitignore`, which overrides `watch.respectGitignore` for the files it matches: `{ "path": "...", "respectGitignore": false }` indexes them although a `.gitignore` excludes them. `watch.ignored` still applies, and the service warns when such a path takes in a `node_modules` folder it does not name. See [Indexing gitignored files](./configuration.md#watch-filesystem-watching). An older service drops the key without an error and keeps skipping the files, so upgrade before you set it.
+
 ## 0.24.0
 
 One breaking change, for callers of `POST /vcs/exclude`; otherwise nothing to do to stay on Gemini. What changes:
