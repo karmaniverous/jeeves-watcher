@@ -12,7 +12,10 @@ import type pino from 'pino';
 import { normalizeSlashes } from '../util/normalizeSlashes';
 import { resolveWatchPaths } from '../watcher/globToDir';
 
-/** How many of a path's (or glob's) segments are `node_modules`. */
+/**
+ * How many of a path's (or glob's) segments are `node_modules`. A glob names
+ * the folder only as a whole segment, not inside braces or an extglob.
+ */
 function countNodeModules(path: string): number {
   return normalizeSlashes(path)
     .split('/')
