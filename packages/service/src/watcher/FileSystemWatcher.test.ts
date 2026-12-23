@@ -122,7 +122,9 @@ describe('FileSystemWatcher (chokidar source, real filesystem)', () => {
     harness = await startWatcherHarness({
       watch: () => ({ stabilityThresholdMs: 0 }),
     });
-    await harness.write('z.md');
+    // Empty: creating a file and writing its content are two changes, and
+    // without a stability wait the second can arrive as a modify.
+    await harness.write('z.md', '');
     await waitFor(() => harness!.seen().includes('create:z.md'));
     expect(harness.seen()).toEqual(['create:z.md']);
   });
