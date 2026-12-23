@@ -1,6 +1,6 @@
 /**
  * @module test/wire/portability
- * Keeps the recording harness loadable in a 0.20.0 checkout, where `scripts/capture-wire-0.20.0.ts` runs it: everything `wireRecord.record.ts` loads from outside this folder must exist at tag `service/0.20.0`. Reads the harness's source files; no git (CI has no tags).
+ * Keeps the recording harness loadable in a 0.20.0 checkout, where `scripts/capture-wire-0.20.0.ts` runs it: every module and package `wireRecord.record.ts` loads from outside this folder must exist at tag `service/0.20.0`. Reads the harness's source files; no git (CI has no tags).
  */
 
 import { readFileSync } from 'node:fs';
@@ -8,17 +8,24 @@ import { posix } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-/** Every service module the harness may load, each present at `service/0.20.0`. */
+/** Every service module and package the harness may load, each present at `service/0.20.0`. */
 const AT_BASELINE = [
   'api/ReindexTracker',
   'api/index',
   'descriptor',
   'embedding/rateLimitError',
+  'node:crypto',
+  'node:fs',
+  'node:fs/promises',
+  'node:os',
+  'node:path',
+  'pino',
   'processor/issueRecording',
   'rules/virtualRules',
   'test/git',
   'test/vcsHandlers',
   'util/normalizeSlashes',
+  'vitest',
 ];
 
 /** Directories imported by name, and the module that loads. */
@@ -30,9 +37,11 @@ const STAND_INS: Record<string, string> = {
 };
 
 const HARNESS = 'test/wire/';
-const RUNTIME_IMPORT = /^(?:import|export)\s(?!type\s)[^;]*?'(\.[^']+)';/gm;
+/** A static import or re-export that isn't type-only, or a dynamic import. */
+const RUNTIME_IMPORT =
+  /(?:^(?:import|export)\s(?!type\s)(?:[^;']*?\sfrom\s)?|\bimport\(\s*)'([^']+)'/gm;
 
-/** The relative modules a harness module loads at run time, from `src/`. */
+/** What a harness module loads at run time: modules from `src/`, and packages by name. */
 const loadedBy = (module: string): string[] => {
   const file = `${STAND_INS[module] ?? module}.ts`;
   const source = readFileSync(
@@ -40,6 +49,7 @@ const loadedBy = (module: string): string[] => {
     'utf8',
   );
   return [...source.matchAll(RUNTIME_IMPORT)].map(([, specifier]) => {
+    if (!specifier.startsWith('.')) return specifier;
     const path = posix.join(posix.dirname(module), specifier);
     return INDEXES[path] ?? path;
   });
