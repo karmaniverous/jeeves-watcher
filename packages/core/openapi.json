@@ -737,7 +737,7 @@
                 "type": "object",
                 "properties": {
                   "config": {
-                    "description": "Partial config merged over the current one; omit to check it.",
+                    "description": "Partial config over the current one: each top-level key replaces the whole section, except inferenceRules, which merge by name. Omit to check the current config.",
                     "type": "object",
                     "propertyNames": {
                       "type": "string"
@@ -1601,7 +1601,7 @@
     "/vcs/status": {
       "get": {
         "operationId": "getVcsStatus",
-        "description": "VCS state for all roots: enabled state, number of commits, last commit, remote status, commit circuit breaker state. Answers 404 `WATCHER_NOT_FOUND` when version control is disabled (`vcs.enabled: false`).",
+        "description": "VCS state for all roots: enabled state, number of commits, last commit, remote status, commit circuit breaker state. With version control disabled (`vcs.enabled: false`), `enabled` is false and `roots` is empty.",
         "security": [
           {
             "bearer": []
@@ -1930,7 +1930,7 @@
     "/vcs/diff": {
       "get": {
         "operationId": "diffVcs",
-        "description": "Show what changed between two versions, or between a version and current. The reply is a unified diff. Answers 404 `WATCHER_NOT_FOUND` when version control is disabled (`vcs.enabled: false`).",
+        "description": "Show what changed between two versions, or between a version and the last commit. The reply is a unified diff. Answers 404 `WATCHER_NOT_FOUND` when version control is disabled (`vcs.enabled: false`).",
         "security": [
           {
             "bearer": []
@@ -3020,7 +3020,7 @@
                   "glob": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Glob of files to restore."
+                    "description": "Path of the file or folder to restore; wildcards are not expanded."
                   },
                   "commit": {
                     "type": "string",

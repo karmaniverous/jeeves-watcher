@@ -250,7 +250,10 @@ export const documentsDeleteRequestSchema = z
  */
 export type DocumentsDeleteRequest =
   | {
-      /** References of the documents to delete; one that is not indexed is ignored. */
+      /**
+       * References of the documents to delete. One that is not indexed does not
+       * count as deleted, but its enrichment and issues are cleared.
+       */
       sources: z.infer<typeof sourceReferenceSchema>[];
       /** Not together with `sources`. */
       filter?: never;

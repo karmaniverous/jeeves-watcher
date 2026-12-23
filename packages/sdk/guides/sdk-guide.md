@@ -63,7 +63,7 @@ Request and response types are inferred from the catalog's schemas, so they alwa
 
 **Responses are parsed** by the entry's response schema; fields a newer service adds are dropped. A new enum value from a newer service fails validation (`invalid_response`) until the SDK is upgraded: upgrade the SDK with the service. `showVcsFile` and `diffVcs` resolve with the raw text.
 
-The VCS methods answer `WATCHER_NOT_FOUND` while version control is off (`vcs.enabled: false`).
+While version control is off (`vcs.enabled: false`), `getVcsStatus` reports `enabled: false` and the other VCS methods answer `WATCHER_NOT_FOUND`.
 
 `excludeVcsPath` resolves with the written exclusion `{ ok, file, action, untracked }`, or with `{ dryRun: true, untracked }` for `dryRun: true`, which writes nothing (service 0.24.0+). When more than 100 files would be untracked and `userConfirmed` is not `true`, it rejects with a `WatcherError` coded `WATCHER_CONFIRMATION_REQUIRED` (status 428), nothing written: ask the user with the count (from the message, or a `dryRun` call), then call again with `userConfirmed: true` only if they agree. Service 0.22.0 and 0.23.0 resolved with `{ confirmRequired: true, untracked }` instead.
 

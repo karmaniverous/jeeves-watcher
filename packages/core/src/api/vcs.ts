@@ -69,18 +69,19 @@ export const vcsStatusResponseSchema = z.object({
         })
         .nullable(),
       /**
-       * Where the root is pushed: the configured remote, else the repository's
-       * `origin`; null with neither.
+       * The configured remote, where commits are pushed; else the repository's
+       * `origin`, which is never pushed to; null with neither.
        */
       remoteUrl: z.string().nullable(),
       /**
-       * ISO 8601 time of the last successful push since the service started, or
-       * null.
+       * ISO 8601 time of the last successful push of commits since the service
+       * started, or null. The force push after a squash does not count.
        */
       lastPush: z.string().nullable(),
       /**
-       * Every failed push since the service started, oldest first; a later
-       * success does not clear it.
+       * Failed pushes of commits since the service started, oldest first; a
+       * later success does not clear them. A failed force push after a squash
+       * is only logged.
        */
       pushErrors: z.array(
         z.object({
@@ -218,7 +219,7 @@ export const vcsRevertRequestSchema = z.object({
    */
   glob: requiredString(
     'Missing required body parameters: glob, commit',
-    'Glob of files to restore.',
+    'Path of the file or folder to restore; wildcards are not expanded.',
   ),
   /** Any revision Git understands. A root that does not have it is skipped. */
   commit: requiredString(

@@ -2096,7 +2096,7 @@ Restore files from a historical commit. Forward-only — writes old content as n
 curl -X POST http://localhost:1936/vcs/revert \
   -H "Content-Type: application/json" \
   -d '{
-    "glob": "d:/documents/projects/**",
+    "glob": "d:/documents/projects",
     "commit": "a1b2c3d",
     "existingOnly": true
   }'
@@ -2106,7 +2106,7 @@ curl -X POST http://localhost:1936/vcs/revert \
 
 ```typescript
 {
-  glob: string;            // Glob pattern for files to revert
+  glob: string;            // File or folder to restore (absolute); wildcards are not expanded
   commit: string;          // Commit hash to revert to
   existingOnly?: boolean;  // Only restore files that currently exist on disk (default: false)
 }

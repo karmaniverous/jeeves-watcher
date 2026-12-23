@@ -165,7 +165,7 @@
       "type": "object",
       "properties": {
         "config": {
-          "description": "Partial config merged over the current one; omit to check it.",
+          "description": "Partial config over the current one: each top-level key replaces the whole section, except inferenceRules, which merge by name. Omit to check the current config.",
           "type": "object",
           "propertyNames": {
             "type": "string"
@@ -410,7 +410,7 @@
   },
   {
     "name": "watcher_diff_vcs",
-    "description": "Show what changed between two versions, or between a version and current",
+    "description": "Show what changed between two versions, or between a version and the last commit",
     "parameters": {
       "type": "object",
       "properties": {
@@ -448,7 +448,7 @@
         "glob": {
           "type": "string",
           "minLength": 1,
-          "description": "Glob of files to restore."
+          "description": "Path of the file or folder to restore; wildcards are not expanded."
         },
         "commit": {
           "type": "string",

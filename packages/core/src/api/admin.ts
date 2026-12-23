@@ -123,8 +123,9 @@ export const rulesReapplyResponseSchema = z.object({
   /** Indexed files the globs match. */
   matched: z.number().int().nonnegative(),
   /**
-   * Files whose metadata was rewritten. Fewer than `matched` when some failed,
-   * which the log explains, or are no longer indexed.
+   * Files the rules were applied to again, whether or not their metadata
+   * changed. Fewer than `matched` when some failed, which the log explains, or
+   * are no longer indexed.
    */
   updated: z.number().int().nonnegative(),
 });

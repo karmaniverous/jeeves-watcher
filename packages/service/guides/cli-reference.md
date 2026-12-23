@@ -328,7 +328,7 @@ jeeves-watcher walk "**/*.md" "docs/**"
 
 ### `jeeves-watcher vcs`
 
-Version history of the watched files (`/vcs/*`). Every subcommand takes `-p, --port`, `-H, --host` and `--api-key`. With version control off (`vcs.enabled: false`), each answers `not_found: ...`. See [Version Control](./version-control.md).
+Version history of the watched files (`/vcs/*`). Every subcommand takes `-p, --port`, `-H, --host` and `--api-key`. With version control off (`vcs.enabled: false`), `vcs status` reports `"enabled": false` and the others answer `not_found: ...`. See [Version Control](./version-control.md).
 
 | Command | Route | Arguments and options | Prints |
 | --- | --- | --- | --- |

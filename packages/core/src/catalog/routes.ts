@@ -3,6 +3,8 @@
  * Shared parts of the watcher catalog entries: the bearer auth every entry but `status` takes, and the `route`/`vcsRoute` helpers giving an entry its name, method, path, description and auth. No I/O.
  */
 
+import type { CatalogEntry } from '@karmaniverous/jeeves/catalog';
+
 /** Bearer-key auth (`api.apiKey`) required by every entry except `status`. */
 export const bearer = {
   /** The accepted ways to send the key: only this one. */
@@ -15,49 +17,19 @@ export const bearer = {
 } as const;
 
 /**
- * What a watcher catalog entry can hold, documented here once for all of
- * them. {@link entries} gives each entry's fields these comments.
- */
-interface EntryFields {
-  /** The operation's one name: the SDK method, the OpenAPI `operationId` and, as `watcher_` plus the name in snake_case, the plugin's tool. */
-  readonly name: unknown;
-  /** HTTP method. */
-  readonly method: unknown;
-  /** Route path, with its parameters as `:name`. */
-  readonly path: unknown;
-  /** What the operation does, for the OpenAPI document and the plugin's tool. */
-  readonly description: unknown;
-  /** Who may call it. */
-  readonly auth: unknown;
-  /** Schema of the path parameters. */
-  readonly params: unknown;
-  /** Schema of the query string, whose values arrive as text. */
-  readonly query: unknown;
-  /** Schema of the JSON request body. */
-  readonly body: unknown;
-  /** Schema of the successful reply; an error replies with the shared error body. */
-  readonly response: unknown;
-  /** Type of a successful reply that is not JSON. */
-  readonly contentType: unknown;
-  /** Whether it only reads, changes state in a way that can be undone or repeated (`write`), or can lose data (`destructive`). */
-  readonly kind: unknown;
-}
-
-/**
- * Give catalog entries the field comments of {@link EntryFields}.
+ * Give catalog entries the field comments of jeeves's `CatalogEntry`, which
+ * object literals would leave undocumented in TypeDoc.
  *
  * @param list - The entries.
  * @returns The same entries, their types unchanged.
  */
-export const entries = <const L extends readonly Partial<EntryFields>[]>(
-  list: L,
-) =>
+export const entries = <const L extends readonly CatalogEntry[]>(list: L) =>
   list as {
     // Not a named type: TypeDoc would show its argument, without the comments.
     readonly [I in keyof L]: {
       readonly [
-        K in keyof EntryFields as K extends keyof L[I] ? K : never
-      ]: K extends keyof L[I] ? L[I][K] : never;
+        K in keyof CatalogEntry as K extends keyof L[I] ? K : never
+      ]-?: K extends keyof L[I] ? L[I][K] : never;
     };
   };
 

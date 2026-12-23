@@ -8,8 +8,8 @@ import { z } from 'zod';
 /** A config location and what is wrong (or notable) there. */
 const configIssueSchema = z.object({
   /**
-   * Where in the config: dotted keys, with a rule named in brackets
-   * (`inferenceRules[notes]`).
+   * Where in the config, as dotted keys. A rule is given by index
+   * (`inferenceRules.0`) or by name (`inferenceRules[notes]`).
    */
   path: z.string(),
   /** What is wrong or worth knowing there, for a person to read. */
@@ -44,7 +44,7 @@ export const matchConfigResponseSchema = z.object({
     z.object({
       /**
        * Names of the configured rules whose `match` accepts the path; a rule
-       * that matches on file content or size may be missing.
+       * that matches on content, size or date may be missing or wrongly listed.
        */
       rules: z.array(z.string()),
       /**
@@ -62,13 +62,15 @@ export type MatchConfigResponse = z.infer<typeof matchConfigResponseSchema>;
 /** Request body of `POST /config/validate`. */
 export const validateConfigRequestSchema = z.object({
   /**
-   * Merged over the running config, so it can hold only the changes; without it
-   * the running config is checked.
+   * Each top-level key replaces the running config's whole section, except
+   * `inferenceRules`, which merge by name. `POST /config/apply` merges deeper.
    */
   config: z
     .record(z.string(), z.unknown())
     .optional()
-    .describe('Partial config merged over the current one; omit to check it.'),
+    .describe(
+      'Partial config over the current one: each top-level key replaces the whole section, except inferenceRules, which merge by name. Omit to check the current config.',
+    ),
   /**
    * Files to read and run through the rules of the candidate. Nothing is
    * indexed.
@@ -97,8 +99,8 @@ export const validateConfigResponseSchema = z.object({
    */
   warnings: z.array(configIssueSchema).optional(),
   /**
-   * One result per test path, in order; absent when none was given or the
-   * config is invalid.
+   * One result per test path, in order; absent when none was given, or the
+   * config is invalid or has no `inferenceRules`.
    */
   testResults: z
     .array(

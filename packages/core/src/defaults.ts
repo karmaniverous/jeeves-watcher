@@ -112,8 +112,8 @@ export const VCS_DEFAULTS = {
     /** Commits older than this are squashed into one baseline. */
     maxAgeDays: 30,
     /**
-     * Most commits kept on the branch, whichever files they touch; older ones
-     * are squashed.
+     * Most commits kept, whichever files they touch; older ones are squashed
+     * into the baseline.
      */
     maxVersions: 100,
     /** When the squash runs: every day at midnight. */
@@ -149,7 +149,7 @@ export const EMBEDDING_DEFAULTS = {
    * Tier 2's 5,000 per minute. The one source of the default.
    */
   rateLimitPerMinute: 4000,
-  /** Files and source documents embedded at once. */
+  /** Files embedded at once, and as many source documents beside them. */
   concurrency: 5,
 };
 

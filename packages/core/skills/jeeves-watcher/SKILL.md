@@ -1069,7 +1069,7 @@ The watcher includes built-in history and undo for your watched files. When enab
 | `watcher_get_vcs_status` | Check version tracking health: enabled state, tracked roots, remote sync status |
 | `watcher_list_vcs_history` | View change history for a file or folder, with optional date range and limit |
 | `watcher_show_vcs_file` | Retrieve the content of a file at a specific past version |
-| `watcher_diff_vcs` | Show what changed between two versions, or between a past version and now |
+| `watcher_diff_vcs` | Show what changed between two versions, or between a past version and the last commit |
 | `watcher_revert_vcs` | Undo changes by restoring files to a specific past version |
 | `watcher_exclude_vcs_path` | Exclude a path from version history (it stays in search), or remove the exclusion; untracks matching files |
 | `watcher_check_vcs_exclusion` | Check whether git ignores a path and why (rule, file, line) |
@@ -1116,7 +1116,7 @@ watcher_check_vcs_exclusion: path="/data/tickets/PROJ-123.json"
 
 Version tracking is controlled by the `vcs.enabled` config setting. When set to `true`, the watcher automatically versions all watched files. No additional setup is required — just enable it and history starts accumulating.
 
-Squash retention activates by default when VCS is enabled, even without explicit `retention` config. The defaults are: 30 days max age, 100 versions max, and a daily midnight cron schedule (`0 0 * * *`). These defaults prevent unbounded commit history growth.
+Squash retention activates by default when VCS is enabled, even without explicit `retention` config. The defaults are: 30 days max age, the 100 newest commits per root, and a daily midnight cron schedule (`0 0 * * *`). These defaults prevent unbounded commit history growth.
 
 ### Excluding Paths
 

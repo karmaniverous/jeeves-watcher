@@ -91,7 +91,7 @@ export function registerVcsCommands(program: Command): void {
       .description(
         'Restore files from a commit, as a new commit (POST /vcs/revert)',
       )
-      .argument('<glob>', 'Path or glob inside a VCS root')
+      .argument('<glob>', 'File or folder to restore (no wildcards)')
       .argument('<commit>', 'Commit to restore from')
       .option('--existing-only', 'Restore only files that exist now'),
   ).action((glob, commit, opts) =>

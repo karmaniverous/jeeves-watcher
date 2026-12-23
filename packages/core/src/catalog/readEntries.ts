@@ -146,11 +146,11 @@ export const READ_ENTRIES = entries([
     kind: 'read',
   },
   {
-    ...vcsRoute(
+    ...route(
       'getVcsStatus',
       'GET',
       '/vcs/status',
-      'VCS state for all roots: enabled state, number of commits, last commit, remote status, commit circuit breaker state.',
+      'VCS state for all roots: enabled state, number of commits, last commit, remote status, commit circuit breaker state. With version control disabled (`vcs.enabled: false`), `enabled` is false and `roots` is empty.',
     ),
     response: vcsStatusResponseSchema,
     kind: 'read',
@@ -183,7 +183,7 @@ export const READ_ENTRIES = entries([
       'diffVcs',
       'GET',
       '/vcs/diff',
-      'Show what changed between two versions, or between a version and current. The reply is a unified diff.',
+      'Show what changed between two versions, or between a version and the last commit. The reply is a unified diff.',
     ),
     query: vcsDiffQuerySchema,
     response: vcsDiffResponseSchema,
