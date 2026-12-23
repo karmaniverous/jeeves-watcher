@@ -66,7 +66,7 @@ Titles containing `%s`, `%i` or `%j` are `it.each` templates, quoted as written 
 | R2 Machine-readable code on every HTTP error body; the SDK maps it. | Row 34; SDK: `sdk/src/createWatcherClient.test.ts` › "keeps the server code, status, message and details of an error body", "maps a code-less error body to http_<status>"; `core/src/api/common.test.ts` › "apiErrorBodySchema extends apiErrorResponseSchema with code". (0.22.0: see the error-contract note above.) |
 | R3 Local tests provision a throwaway Qdrant; never touch a shared instance. | Row 38 and Test hygiene below. |
 | R4 Typedoc covers core, sdk and service; no docs warnings. | `typedoc.json` `entryPoints` lists `packages/core`, `packages/sdk`, `packages/service` (and `packages/openclaw`); the release gate `npm run docs` runs with zero warnings (no automated test). |
-| R5 CI warnings fixed (Node 24 action versions, pinned runner image). | No automated test. `.github/workflows/integration.yml` pins `runs-on: ubuntu-24.04` and uses `actions/checkout@v7` and `actions/setup-node@v7` in both jobs; the docs, linux-compat and npm-pack-check workflows call reusable workflows from the shared `karmaniverous/gha-workflows` repository. Checked on the pull request: no warning annotations on its check runs. |
+| R5 CI warnings fixed (Node 24 action versions, pinned runner image). | No automated test. `.github/workflows/integration.yml` pins `runs-on: ubuntu-24.04` and uses `actions/checkout@v7` and `actions/setup-node@v7` in both jobs; every other check runs in the shared `karmaniverous/ci` workflow (`.github/workflows/ci.yml`). Checked on the pull request: no warning annotations on its check runs. |
 
 ## Review fixes (Decision 19)
 
