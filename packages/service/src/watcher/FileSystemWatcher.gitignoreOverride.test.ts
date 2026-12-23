@@ -89,8 +89,12 @@ describe.each(['chokidar', 'parcel'] as const)(
         () => !h.watcher.getWatchedFiles().some((f) => f.endsWith('a.md')),
       );
       expect(
-        h.watcher.getWatchedFiles().map((f) => normalizeSlashes(f)),
-      ).toContain(`${normalizeSlashes(h.root)}/${GUIDES}/config.md`);
+        h.watcher
+          .getWatchedFiles()
+          .map((f) => normalizeSlashes(f).toLowerCase()),
+      ).toContain(
+        `${normalizeSlashes(h.root)}/${GUIDES}/config.md`.toLowerCase(),
+      );
     });
 
     it('warns when the marked path takes in a node_modules it does not name', async () => {
