@@ -112,7 +112,7 @@ The response is cached for `api.cacheTtlMs` (default 30 seconds), so progress co
 
 ## GET /openapi.json
 
-**Unreleased.** The OpenAPI 3.1 document of every catalog route (all routes but this one): request and response schemas, field descriptions, error responses and the bearer security scheme. The description of each `/vcs/*` operation notes its [gated](#api-reference) `404`.
+**Unreleased.** The OpenAPI 3.1 document of every catalog route (all routes but this one): request and response schemas, field descriptions, error responses and the bearer security scheme. The description of each `/vcs/*` operation except `GET /vcs/status` notes its [gated](#api-reference) `404`.
 
 ```bash
 curl http://localhost:1936/openapi.json
@@ -1892,10 +1892,10 @@ Missing or empty `globs`, or an empty or non-string entry, is the request-valida
 
 ### Response Schema
 
-| Field     | Type     | Description                                        |
-| --------- | -------- | -------------------------------------------------- |
+| Field | Type | Description |
+| --- | --- | --- |
 | `matched` | `number` | Distinct indexed files matching the glob patterns. |
-| `updated` | `number` | Files whose points were updated.                   |
+| `updated` | `number` | Files the rules were applied to again, changed or not. |
 
 ### Behavior
 
@@ -2096,7 +2096,7 @@ Restore files from a historical commit. Forward-only — writes old content as n
 curl -X POST http://localhost:1936/vcs/revert \
   -H "Content-Type: application/json" \
   -d '{
-    "glob": "d:/documents/projects/**",
+    "glob": "d:/documents/projects",
     "commit": "a1b2c3d",
     "existingOnly": true
   }'
@@ -2106,7 +2106,7 @@ curl -X POST http://localhost:1936/vcs/revert \
 
 ```typescript
 {
-  glob: string;            // Glob pattern for files to revert
+  glob: string;            // File or folder to restore (absolute); wildcards are not expanded
   commit: string;          // Commit hash to revert to
   existingOnly?: boolean;  // Only restore files that currently exist on disk (default: false)
 }

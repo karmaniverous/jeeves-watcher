@@ -3,8 +3,36 @@
  * Shared parts of the watcher catalog entries: the bearer auth every entry but `status` takes, and the `route`/`vcsRoute` helpers giving an entry its name, method, path, description and auth. No I/O.
  */
 
+import type { CatalogEntry } from '@karmaniverous/jeeves/catalog';
+
 /** Bearer-key auth (`api.apiKey`) required by every entry except `status`. */
-export const bearer = { schemes: [{ in: 'bearer' }] } as const;
+export const bearer = {
+  /** The accepted ways to send the key: only this one. */
+  schemes: [
+    {
+      /** In the `Authorization: Bearer` header. */
+      in: 'bearer',
+    },
+  ],
+} as const;
+
+/**
+ * Give catalog entries the field comments of jeeves's `CatalogEntry`, which
+ * object literals would leave undocumented in TypeDoc. An entry must hold
+ * its fields outright: an optional one would come back as required.
+ *
+ * @param list - The entries.
+ * @returns The same entries, their types unchanged.
+ */
+export const entries = <const L extends readonly CatalogEntry[]>(list: L) =>
+  list as {
+    // Not a named type: TypeDoc would show its argument, without the comments.
+    readonly [I in keyof L]: {
+      readonly [
+        K in keyof CatalogEntry as K extends keyof L[I] ? K : never
+      ]-?: K extends keyof L[I] ? L[I][K] : never;
+    };
+  };
 
 /**
  * Name, method, path, description and auth of a bearer-protected entry.

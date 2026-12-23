@@ -26,12 +26,12 @@ export const embeddingConfigSchema = z.object({
     .describe(
       `Embedding model identifier for the provider: for "bedrock", a Bedrock model id or system inference profile id (e.g. "cohere.embed-v4:0", "us.cohere.embed-v4:0"), which must be set. Recorded on the collection. Default: "${EMBEDDING_DEFAULTS.model}".`,
     ),
-  /** Maximum tokens per chunk for splitting. */
+  /** Longest chunk, in characters. */
   chunkSize: z
     .number()
     .optional()
     .describe('Maximum chunk size in characters for text splitting.'),
-  /** Overlap between chunks in tokens. */
+  /** Characters a chunk repeats from the end of the one before it. */
   chunkOverlap: z
     .number()
     .optional()

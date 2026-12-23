@@ -328,14 +328,14 @@ jeeves-watcher walk "**/*.md" "docs/**"
 
 ### `jeeves-watcher vcs`
 
-Version history of the watched files (`/vcs/*`). Every subcommand takes `-p, --port`, `-H, --host` and `--api-key`. With version control off (`vcs.enabled: false`), each answers `not_found: ...`. See [Version Control](./version-control.md).
+Version history of the watched files (`/vcs/*`). Every subcommand takes `-p, --port`, `-H, --host` and `--api-key`. With version control off (`vcs.enabled: false`), `vcs status` reports `"enabled": false` and the others answer `not_found: ...`. See [Version Control](./version-control.md).
 
 | Command | Route | Arguments and options | Prints |
 | --- | --- | --- | --- |
 | `vcs status` | `GET /vcs/status` | none | JSON |
 | `vcs history <glob>` | `GET /vcs/history` | `--since <date>`, `--until <date>`, `--limit <n>` | JSON |
 | `vcs show <path> <commit>` | `GET /vcs/show` | none | the file content, raw |
-| `vcs diff <glob> <commit>` | `GET /vcs/diff` | `--to <commit>` (default: the working tree) | the unified diff, raw |
+| `vcs diff <glob> <commit>` | `GET /vcs/diff` | `--to <commit>` (default: the last commit) | the unified diff, raw |
 | `vcs revert <glob> <commit>` | `POST /vcs/revert` | `--existing-only` | JSON |
 | `vcs check <path>` | `GET /vcs/check-exclusion` | none | JSON |
 | `vcs exclude <glob>` | `POST /vcs/exclude` | `--remove`, `--root <root>`, `--confirm`, `--dry-run` | JSON |

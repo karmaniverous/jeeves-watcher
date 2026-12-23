@@ -346,7 +346,7 @@ This repo includes an OpenClaw plugin (`packages/openclaw`) that exposes the jee
 | `watcher_get_vcs_status` | Version tracking state for every root |
 | `watcher_list_vcs_history` | Change history by path or glob, optional date range |
 | `watcher_show_vcs_file` | File content at a specific version |
-| `watcher_diff_vcs` | Changes between two versions, or a version and current |
+| `watcher_diff_vcs` | Changes between two versions, or a version and the last commit |
 | `watcher_revert_vcs` | Restore files from a historical version |
 | `watcher_exclude_vcs_path` | Exclude or re-include paths from version tracking |
 | `watcher_check_vcs_exclusion` | Whether a path is excluded from version tracking, and why |

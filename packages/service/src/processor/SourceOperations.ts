@@ -42,9 +42,22 @@ export interface SourceOperationsContext {
 
 /** Outcome of rendering a source document (`POST /render { source }`). */
 export type SourceRenderOutcome =
-  | { kind: 'rendered'; result: RenderResult }
-  | { kind: 'gone' }
-  | { kind: 'failed'; error: DocumentFailure };
+  | {
+      /** The document was retrieved and its rule applied. */
+      kind: 'rendered';
+      /** What indexing would embed and store. */
+      result: RenderResult;
+    }
+  | {
+      /** The source no longer has the document. */
+      kind: 'gone';
+    }
+  | {
+      /** Retrieval or the rule failed. */
+      kind: 'failed';
+      /** The issue that indexing would record. */
+      error: DocumentFailure;
+    };
 
 /** Source-document operations used by the API. */
 export interface SourceOperationsInterface {

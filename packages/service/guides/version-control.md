@@ -581,7 +581,7 @@ Push failures are **non-blocking**: the commit succeeds locally regardless. Erro
 
 ## Squash Retention
 
-The VCS subsystem periodically squashes old commits to prevent unbounded history growth. Retention defaults apply automatically when `vcs.enabled` is `true`, even if the `retention` block is omitted from config. The defaults are: 30 days max age, 100 versions max, daily midnight cron schedule.
+The VCS subsystem periodically squashes old commits to prevent unbounded history growth. Retention defaults apply automatically when `vcs.enabled` is `true`, even if the `retention` block is omitted from config. The defaults are: 30 days max age, 100 commits max, daily midnight cron schedule.
 
 ### Retention Rules
 

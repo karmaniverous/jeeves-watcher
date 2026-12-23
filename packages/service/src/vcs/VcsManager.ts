@@ -44,8 +44,11 @@ export interface VcsManagerOptions {
  * root's {@link RootGitLock}; failed batches are always retained (#249).
  */
 export class VcsManager {
+  /** The root's settings: `vcs` with the overrides of its watch path. */
   readonly config: VcsConfig;
+  /** Absolute path of the watch root, the working tree of the repository. */
   readonly rootPath: string;
+  /** Where commits are pushed; undefined keeps them local. */
   readonly remoteUrl: string | undefined;
   /** Serialises this root's git work (D66, D81). */
   readonly lock: RootGitLock;

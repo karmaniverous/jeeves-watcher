@@ -23,7 +23,7 @@ const SCROLL_PAGE_SIZE = 256;
 export interface ReapplyOutcome {
   /** Distinct indexed files whose path matched. */
   matched: number;
-  /** Files whose points were updated. */
+  /** Files the rules were applied to again, changed or not. */
   updated: number;
 }
 

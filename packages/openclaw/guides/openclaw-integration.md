@@ -182,13 +182,13 @@ Retrieve file content at a specific version (`GET /vcs/show`). Returns the file'
 
 #### `watcher_diff_vcs`
 
-Show what changed between two versions, or between a version and current (`GET /vcs/diff`).
+Show what changed between two versions, or between a version and the last commit (`GET /vcs/diff`).
 
 **Parameters:**
 
 - `glob` (string, required) — path or glob pattern to diff
 - `commit` (string, required) — start version identifier
-- `commitEnd` (string) — end version identifier (defaults to current if omitted)
+- `commitEnd` (string) — end version identifier (defaults to the last commit; changes not committed yet are left out)
 
 #### `watcher_revert_vcs`
 
@@ -196,7 +196,7 @@ Undo changes by restoring files to a specific version (`POST /vcs/revert`).
 
 **Parameters:**
 
-- `glob` (string, required) — path or glob pattern to revert
+- `glob` (string, required) — path of the file or folder to restore; wildcards are not expanded
 - `commit` (string, required) — version to restore files to
 - `existingOnly` (boolean) — when true, only revert files that currently exist (skip deleted files)
 

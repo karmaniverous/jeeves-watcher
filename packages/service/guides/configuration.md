@@ -938,7 +938,7 @@ The call is Bedrock `Converse` (system prompt, one user message, `inferenceConfi
 | Claude Opus 5.5 | `us.anthropic.claude-opus-5-5` | `{ "thinking": { "type": "adaptive" }, "output_config": { "effort": "low" } }`: Opus rejects `"disabled"` with a `400`. |
 | OpenAI GPT 6.2 Sol | `us.openai.gpt-6.2-sol` | `{ "reasoning": { "effort": "low" } }`. Slower than Claude; keep `maxTokens` at 1024 or more. |
 
-Retention defaults (30 days, 100 versions, daily midnight cron) apply automatically when `vcs.enabled` is `true`, even if the `retention` block is omitted.
+Retention defaults (30 days, 100 commits, daily midnight cron) apply automatically when `vcs.enabled` is `true`, even if the `retention` block is omitted.
 
 Per-root overrides (including `remote` and `accessToken`) are configured via `watch.paths` object entries. A per-root `vcs` block takes the schema defaults for omitted keys (notably `enabled: false`), not the root-level values; see [Per-Root Overrides](./version-control.md#per-root-overrides). The root-level `vcs` block is never returned by `GET /config`. See [Version Control (VCS) Guide](./version-control.md) for full details on configuration, API endpoints, squash retention, and remote push.
 

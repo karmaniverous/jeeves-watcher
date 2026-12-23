@@ -32,12 +32,25 @@ export type ListFacetsQuery = z.infer<typeof listFacetsQuerySchema>;
 
 /** Response body for `GET /search/facets`: the facetable fields and their values. */
 export const listFacetsResponseSchema = z.object({
+  /** One entry per field; a field that several rules declare is listed once. */
   facets: z.array(
     z.object({
+      /** Payload field to filter by. */
       field: z.string(),
+      /**
+       * JSON Schema type of the field (`string` when the schema gives none).
+       */
       type: z.string(),
+      /**
+       * Suggested input control, from the schema or by default for an `enum`.
+       */
       uiHint: z.string(),
+      /**
+       * The values of the `enum`, else those recorded for the documents; empty
+       * for a field that takes free-form input.
+       */
       values: z.array(z.unknown()),
+      /** Names of the rules that declare the field. */
       rules: z.array(z.string()),
     }),
   ),

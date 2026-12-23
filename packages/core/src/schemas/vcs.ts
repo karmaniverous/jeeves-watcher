@@ -24,13 +24,15 @@ export const vcsRetentionConfigSchema = z.object({
     .min(1)
     .default(30)
     .describe('Maximum age in days for retained versions. Default: 30.'),
-  /** Maximum number of versions to retain per file. */
+  /** Most commits to retain per root, whichever files they touch. */
   maxVersions: z
     .number()
     .int()
     .min(1)
     .default(100)
-    .describe('Maximum number of versions to retain per file. Default: 100.'),
+    .describe(
+      'Maximum number of commits to retain per root; older ones are squashed. Default: 100.',
+    ),
   /** Cron expression for squash schedule. */
   squashCron: z
     .string()

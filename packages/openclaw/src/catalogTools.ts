@@ -114,7 +114,7 @@ export const WATCHER_TOOL_SELECTION = {
   showVcsFile: { description: 'Retrieve file content at a specific version' },
   diffVcs: {
     description:
-      'Show what changed between two versions, or between a version and current',
+      'Show what changed between two versions, or between a version and the last commit',
   },
   revertVcs: {
     description: 'Undo changes by restoring files to a specific version',

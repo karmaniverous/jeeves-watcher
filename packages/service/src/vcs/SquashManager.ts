@@ -35,9 +35,16 @@ export type { CommitInfo };
 
 /** Result of a squash operation. */
 export interface SquashResult {
+  /** Whether the branch was rewritten. */
   squashed: boolean;
+  /** Old commits replaced by one baseline commit; set only when `squashed`. */
   commitsRemoved?: number;
+  /** Newer commits kept as they were; set only when `squashed`. */
   commitsRetained?: number;
+  /**
+   * Why the squash was skipped or stopped; absent when it succeeded or nothing
+   * was old enough.
+   */
   error?: string;
 }
 

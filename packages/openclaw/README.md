@@ -78,7 +78,7 @@ The plugin builds on [`@karmaniverous/jeeves`](https://www.npmjs.com/package/@ka
 | `watcher_get_vcs_status` | Version tracking health: enabled state, tracked roots, remote status |
 | `watcher_list_vcs_history` | Query change history by path or glob with optional date range |
 | `watcher_show_vcs_file` | Retrieve file content at a specific version |
-| `watcher_diff_vcs` | Show changes between two versions, or between a version and current |
+| `watcher_diff_vcs` | Show changes between two versions, or between a version and the last commit |
 | `watcher_revert_vcs` | Undo changes by restoring files to a specific version |
 | `watcher_exclude_vcs_path` | Exclude or re-include paths from version tracking |
 | `watcher_check_vcs_exclusion` | Check whether a path is excluded from version tracking and why |

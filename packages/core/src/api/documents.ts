@@ -249,8 +249,21 @@ export const documentsDeleteRequestSchema = z
  * handler casts its validated body to this type.
  */
 export type DocumentsDeleteRequest =
-  | { sources: z.infer<typeof sourceReferenceSchema>[]; filter?: never }
-  | { filter: z.infer<typeof nonEmptyQdrantFilterSchema>; sources?: never };
+  | {
+      /**
+       * References of the documents to delete. One that is not indexed does not
+       * count as deleted, but its enrichment and issues are cleared.
+       */
+      sources: z.infer<typeof sourceReferenceSchema>[];
+      /** Not together with `sources`. */
+      filter?: never;
+    }
+  | {
+      /** Selects source documents by payload; it never deletes file documents. */
+      filter: z.infer<typeof nonEmptyQdrantFilterSchema>;
+      /** Not together with `filter`. */
+      sources?: never;
+    };
 
 /** Response body for `POST /documents/delete`. */
 export const documentsDeleteResponseSchema = z.object({

@@ -151,7 +151,18 @@ export function requireExactlyOneTarget(
 
 /** A parsed single-document target: exactly one of a file path or a source reference. */
 export type DocumentTarget =
-  { kind: 'path'; path: string } | { kind: 'source'; source: string };
+  | {
+      /** A file document. */
+      kind: 'path';
+      /** The file's path, as the caller wrote it. */
+      path: string;
+    }
+  | {
+      /** A source document. */
+      kind: 'source';
+      /** Its reference, `<name>://<id>`. */
+      source: string;
+    };
 
 /**
  * Narrow a body validated with `requireExactlyOneTarget` to its target.

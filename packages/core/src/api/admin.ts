@@ -31,6 +31,10 @@ export const rulesRegisterRequestSchema = z.object({
   rules: z.array(
     z.looseObject(
       {
+        /**
+         * Unique among the rules of the request; facets and `rules` filters
+         * refer to the rule by it.
+         */
         name: z
           .string({ error: RULE_NAME_REQUIRED })
           .min(1, { error: RULE_NAME_REQUIRED }),
@@ -72,6 +76,7 @@ export type RulesReapplyRequest = z.infer<typeof rulesReapplyRequestSchema>;
 
 /** POST /points/delete response body: how many points were deleted. */
 export const pointsDeleteResponseSchema = z.object({
+  /** Points, not documents: a document has one point per chunk. */
   deleted: z.number().int().nonnegative(),
 });
 
@@ -80,8 +85,11 @@ export type PointsDeleteResponse = z.infer<typeof pointsDeleteResponseSchema>;
 
 /** POST /rules/register response body. */
 export const rulesRegisterResponseSchema = z.object({
+  /** The source, as submitted. */
   source: z.string(),
+  /** Rules the source now has; they replaced all it had before. */
   registered: z.number().int().nonnegative(),
+  /** Registered rules of every source, without the configured ones. */
   totalVirtualRules: z.number().int().nonnegative(),
 });
 
@@ -90,7 +98,9 @@ export type RulesRegisterResponse = z.infer<typeof rulesRegisterResponseSchema>;
 
 /** Response body of both rule unregister routes. */
 export const rulesUnregisterResponseSchema = z.object({
+  /** The source, as submitted. */
   source: z.string(),
+  /** False when the source had no rules, which is not an error. */
   removed: z.boolean(),
 });
 
@@ -101,6 +111,7 @@ export type RulesUnregisterResponse = z.infer<
 
 /** Path parameters of DELETE /rules/unregister/:source. */
 export const rulesUnregisterParamsSchema = z.object({
+  /** Source whose rules are removed; URL-encoded in the path. */
   source: ruleSourceSchema,
 });
 
@@ -109,7 +120,13 @@ export type RulesUnregisterParams = z.infer<typeof rulesUnregisterParamsSchema>;
 
 /** POST /rules/reapply response body. */
 export const rulesReapplyResponseSchema = z.object({
+  /** Indexed files the globs match. */
   matched: z.number().int().nonnegative(),
+  /**
+   * Files the rules were applied to again, whether or not their metadata
+   * changed. Fewer than `matched` when some failed, which the log explains, or
+   * are no longer indexed.
+   */
   updated: z.number().int().nonnegative(),
 });
 
@@ -125,7 +142,10 @@ export type RebuildMetadataRequest = z.infer<
 >;
 
 /** POST /rebuild-metadata response body. */
-export const rebuildMetadataResponseSchema = z.object({ ok: z.literal(true) });
+export const rebuildMetadataResponseSchema = z.object({
+  /** The rebuild is finished: the route answers only then. */
+  ok: z.literal(true),
+});
 
 /** POST /rebuild-metadata response body. */
 export type RebuildMetadataResponse = z.infer<

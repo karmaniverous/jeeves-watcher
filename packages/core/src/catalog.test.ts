@@ -179,20 +179,20 @@ describe('WATCHER_CATALOG', () => {
     }
   });
 
-  it('ends the description of every /vcs/ entry, and only those, with the VCS-off note', () => {
+  it('ends the description of every /vcs/ entry but the status, and only those, with the VCS-off note', () => {
     const noted = WATCHER_CATALOG.entries
       .filter((e) => e.description.endsWith(` ${VCS_DISABLED_NOTE}`))
       .map((e) => e.name);
     const vcs = WATCHER_CATALOG.entries
-      .filter((e) => e.path.startsWith('/vcs/'))
+      .filter((e) => e.path.startsWith('/vcs/') && e.name !== 'getVcsStatus')
       .map((e) => e.name);
-    expect(vcs).toHaveLength(7);
+    expect(vcs).toHaveLength(6);
     expect(noted).toEqual(vcs);
   });
 
   it('keeps the extra text of showVcsFile and diffVcs before the VCS-off note', () => {
     expect(WATCHER_CATALOG.byName('diffVcs').description).toBe(
-      `Show what changed between two versions, or between a version and current. The reply is a unified diff. ${VCS_DISABLED_NOTE}`,
+      `Show what changed between two versions, or between a version and the last commit. The reply is a unified diff. ${VCS_DISABLED_NOTE}`,
     );
   });
 

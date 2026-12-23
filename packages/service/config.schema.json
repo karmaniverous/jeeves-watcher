@@ -719,7 +719,7 @@
         },
         "maxVersions": {
           "default": 100,
-          "description": "Maximum number of versions to retain per file. Default: 100.",
+          "description": "Maximum number of commits to retain per root; older ones are squashed. Default: 100.",
           "allOf": [
             {
               "$ref": "#/definitions/__schema39"
