@@ -28,6 +28,12 @@ import {
 
 const AT = new Date('2026-11-05T16:00:00.000Z');
 
+/**
+ * The graceful stop's deadline (ms). Beyond how long a test waits, so the exit
+ * a test waits for is the one after the stop, not the deadline's.
+ */
+const DEADLINE_MS = 60_000;
+
 describe('process restarter (D196)', () => {
   let stateDir: string;
   let logger: ReturnType<typeof createMockLogger>;
@@ -53,7 +59,7 @@ describe('process restarter (D196)', () => {
         stateDir,
         logger: () => logger as never,
         stop,
-        deadlineMs: 1_000,
+        deadlineMs: DEADLINE_MS,
         exit,
         now: () => AT,
       }),
@@ -128,12 +134,12 @@ describe('process restarter (D196)', () => {
       () => new Promise<void>((resolve) => (finishStop = resolve)),
     );
     r.restart({ cause: 'root-gone' });
-    await vi.advanceTimersByTimeAsync(999);
+    await vi.advanceTimersByTimeAsync(DEADLINE_MS - 1);
     expect(exit).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(exit).toHaveBeenCalledExactlyOnceWith(RESTART_EXIT_CODE);
     expect(logger.error).toHaveBeenCalledWith(
-      { deadlineMs: 1_000 },
+      { deadlineMs: DEADLINE_MS },
       expect.stringContaining('did not finish in time'),
     );
     finishStop();
@@ -163,7 +169,7 @@ describe('process restarter (D196)', () => {
       stateDir: file,
       logger: () => logger as never,
       stop: () => Promise.resolve(),
-      deadlineMs: 1_000,
+      deadlineMs: DEADLINE_MS,
       exit,
     }).restart({ cause: 'root-gone' });
     const early = vi.fn();
@@ -171,7 +177,7 @@ describe('process restarter (D196)', () => {
       stateDir,
       logger: () => undefined,
       stop: () => Promise.resolve(),
-      deadlineMs: 1_000,
+      deadlineMs: DEADLINE_MS,
       exit: early,
     }).restart({ cause: 'root-gone' });
     await eventually(() => {

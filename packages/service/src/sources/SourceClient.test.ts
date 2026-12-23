@@ -233,13 +233,17 @@ describe('SourceClient concurrency', () => {
     };
   }
 
+  // Beyond how long a test waits: a held request that timed out would free its
+  // place for the next one, whatever the limit is.
+  const timeoutMs = 60_000;
+
   const xRequests = () => stub.requests.filter((r) => r.path === '/t/x');
 
   it('caps parallel callbacks per source', async () => {
     const { response, release } = held({ ok: true });
     stub.route('/t/x', response);
     stub.route('/o/y', { body: { ok: true } });
-    const sources = client({ concurrency: 2 });
+    const sources = client({ concurrency: 2, timeoutMs });
 
     const pending = Array.from({ length: 5 }, () =>
       sources.retrieve('app://x'),
@@ -262,7 +266,7 @@ describe('SourceClient concurrency', () => {
     const { response, release } = held({});
     stub.route('/t/x', response);
     stub.route('/o/y', { body: {} });
-    const sources = client();
+    const sources = client({ timeoutMs });
 
     const pending = Array.from({ length: 10 }, () =>
       sources.retrieve('app://x'),

@@ -130,7 +130,5 @@ describe('SquashManager.runSquash', () => {
       expect.objectContaining({ root: tempDir }),
       'Squash force push failed',
     );
-    // Real git subprocesses: same budget as the force-push test above (the
-    // default 5s timed out under full-suite load on Windows).
   });
 });
