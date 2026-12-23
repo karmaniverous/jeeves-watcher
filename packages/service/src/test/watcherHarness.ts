@@ -15,6 +15,7 @@ import type { DocumentProcessorInterface } from '../processor';
 import type { EventQueue, WatchEvent } from '../queue';
 import { normalizeSlashes } from '../util/normalizeSlashes';
 import { FileSystemWatcher, type FileSystemWatcherOptions } from '../watcher';
+import { waitFor } from './waitFor';
 
 /** A started watcher harness. */
 export interface WatcherHarness {
@@ -54,23 +55,6 @@ export interface WatcherHarnessOptions {
   logger?: pino.Logger;
   /** Wait for the initial scan to finish (default true). */
   awaitReady?: boolean;
-}
-
-/**
- * Poll until `condition` holds.
- *
- * @param condition - The condition.
- * @param timeoutMs - Give up after this long (default 10 s).
- */
-export async function waitFor(
-  condition: () => boolean | Promise<boolean>,
-  timeoutMs = 10_000,
-): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (!(await condition())) {
-    if (Date.now() > deadline) throw new Error('waitFor timed out');
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
 }
 
 /** A queue that records what is enqueued and never runs it. */

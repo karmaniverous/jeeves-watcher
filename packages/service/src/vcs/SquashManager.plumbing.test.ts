@@ -111,7 +111,7 @@ describe('SquashManager plumbing rewrite (D166)', () => {
       'newest \u00e9 bytes',
     );
     expect(await git('status', '--porcelain', '--ignored')).toBe(statusBefore);
-  }, 30000);
+  });
 
   it.each([
     ['with a trailing newline', 'subject\n\nbody line\n'],
@@ -151,7 +151,6 @@ describe('SquashManager plumbing rewrite (D166)', () => {
       expect(after.committer).toEqual(before.committer);
       expect(after.tree).toBe(before.tree);
     },
-    30000,
   );
 
   it('records the squash in the reflog', async () => {
@@ -162,7 +161,7 @@ describe('SquashManager plumbing rewrite (D166)', () => {
     expect(await git('reflog', '-1', '--format=%gs', 'master')).toBe(
       'jeeves-watcher squash',
     );
-  }, 30000);
+  });
 
   it('uses first-parent order when author dates are skewed', async () => {
     await createCommit(tempDir, 'a.txt', 'a', daysAgo(60));
@@ -184,7 +183,7 @@ describe('SquashManager plumbing rewrite (D166)', () => {
       commitsRetained: 3,
     });
     expect(await git('rev-parse', 'HEAD^{tree}')).toBe(treeBefore);
-  }, 30000);
+  });
 
   it('completes when update-ref fails but the branch is already at the rebuilt tip', async () => {
     await createSquashableHistory(tempDir);
@@ -205,7 +204,7 @@ describe('SquashManager plumbing rewrite (D166)', () => {
 
     expect(result.squashed).toBe(true);
     expect(await git('rev-parse', 'master')).toBe(rebuilt);
-  }, 30000);
+  });
 
   it('reports a failed update-ref as an error when the branch did not move', async () => {
     await createSquashableHistory(tempDir);
@@ -231,7 +230,7 @@ describe('SquashManager plumbing rewrite (D166)', () => {
     expect(countCalls(error, 'Squash operation failed')).toBe(1);
     expect(warn).not.toHaveBeenCalled();
     expect(await git('rev-parse', 'master')).toBe(before);
-  }, 30000);
+  });
   it('changes nothing when a foreign commit moves the branch mid-squash', async () => {
     await createSquashableHistory(tempDir);
     let foreign = '';
@@ -250,7 +249,7 @@ describe('SquashManager plumbing rewrite (D166)', () => {
       error: 'Squash skipped: the branch moved during the squash',
     });
     expect(await git('rev-parse', 'master')).toBe(foreign);
-  }, 30000);
+  });
 
   it('moves no ref when the tree check fails', async () => {
     await createSquashableHistory(tempDir);
@@ -266,7 +265,7 @@ describe('SquashManager plumbing rewrite (D166)', () => {
       error: 'Squash stopped: rebuilt tree differs from the branch tip',
     });
     expect(await git('rev-parse', 'master')).toBe(tip);
-  }, 30000);
+  });
 
   it('commits pending changes before rewriting, so continuous writes are never lost', async () => {
     await createSquashableHistory(tempDir);
@@ -293,7 +292,7 @@ describe('SquashManager plumbing rewrite (D166)', () => {
     expect(result?.squashed).toBe(true);
     expect(await git('show', 'HEAD:written-during.txt')).toBe('pending');
     expect(await git('status', '--porcelain')).toBe('');
-  }, 30000);
+  });
 });
 
 describe('SquashManager plumbing rewrite: non-UTF-8 commits', () => {
@@ -335,7 +334,7 @@ describe('SquashManager plumbing rewrite: non-UTF-8 commits', () => {
     expect(after.encoding).toBe('ISO-8859-1');
     expect(after.author).toMatchObject({ name: 'Ren\u00e9', date: when });
     expect(after.committer).toMatchObject({ name: 'Ren\u00e9', date: when });
-  }, 30000);
+  });
 });
 
 describe('reparentRawCommit', () => {

@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createMockLogger } from '../test/parcelStub';
+import { eventually } from '../test/waitFor';
 import { RESTART_EXIT_CODE } from '../watcher/changeSource/restart';
 import {
   clearRestartRecord,
@@ -89,7 +90,7 @@ describe('process restarter (D196)', () => {
     });
     expect(exit).not.toHaveBeenCalled();
     finishStop();
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(exit).toHaveBeenCalledExactlyOnceWith(RESTART_EXIT_CODE);
     });
     expect(order).toEqual(['stop', 'exit']);
@@ -145,7 +146,7 @@ describe('process restarter (D196)', () => {
       Promise.reject(new Error('stuck')),
     );
     r.restart({ cause: 'subscription-error' });
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(exit).toHaveBeenCalledWith(RESTART_EXIT_CODE);
     });
     expect(logger.error).toHaveBeenCalledWith(
@@ -173,7 +174,7 @@ describe('process restarter (D196)', () => {
       deadlineMs: 1_000,
       exit: early,
     }).restart({ cause: 'root-gone' });
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(exit).toHaveBeenCalledWith(RESTART_EXIT_CODE);
       expect(early).toHaveBeenCalledWith(RESTART_EXIT_CODE);
     });

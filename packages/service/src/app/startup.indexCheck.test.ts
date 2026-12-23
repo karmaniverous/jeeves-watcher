@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiServerOptions } from '../api';
 import type { JeevesWatcherConfig } from '../config/types';
 import { createTestConfig } from '../test/helpers';
+import { eventually } from '../test/waitFor';
 import { normalizeSlashes } from '../util/normalizeSlashes';
 import type { FileSystemWatcherOptions } from '../watcher';
 import type { IndexCheckView } from '../watcher/indexCheck/view';
@@ -135,7 +136,7 @@ describe('JeevesWatcher startup: index check at start', () => {
       const health = captured.apiOptions?.indexCheckHealth;
       expect(health?.snapshot().state).toBe('pending');
       scanDone(captured);
-      await vi.waitFor(() => {
+      await eventually(() => {
         expect(health?.snapshot().state).toBe('done');
       });
       expect(captured.deleteFile).toHaveBeenCalledWith(`${root}/gone.md`);

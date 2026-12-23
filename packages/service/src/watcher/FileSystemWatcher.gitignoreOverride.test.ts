@@ -11,10 +11,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { WatchConfig } from '../config/types';
 import { gitignoreFilterFor } from '../gitignore/watchPathOverrides';
+import { waitFor } from '../test/waitFor';
 import {
   eventsOf,
   startWatcherHarness,
-  waitFor,
   type WatcherHarness,
 } from '../test/watcherHarness';
 import { normalizeSlashes } from '../util/normalizeSlashes';

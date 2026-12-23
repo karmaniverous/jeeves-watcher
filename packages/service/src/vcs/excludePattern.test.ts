@@ -75,7 +75,7 @@ afterEach(async () => {
   }
 });
 
-describe('runExclude', { timeout: 20_000 }, () => {
+describe('runExclude', () => {
   it('pushes the untrack commit in the same hold', async () => {
     const bare = normalizeSlashes(
       await mkdtemp(join(tmpdir(), 'exclude-bare-')),

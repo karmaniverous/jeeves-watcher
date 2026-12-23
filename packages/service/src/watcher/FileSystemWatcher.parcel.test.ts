@@ -10,11 +10,11 @@ import { join } from 'node:path';
 import pino from 'pino';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { waitFor } from '../test/waitFor';
 import {
   eventsOf as of,
   fileTree as tree,
   startWatcherHarness,
-  waitFor,
   type WatcherHarness,
 } from '../test/watcherHarness';
 import { normalizeSlashes } from '../util/normalizeSlashes';

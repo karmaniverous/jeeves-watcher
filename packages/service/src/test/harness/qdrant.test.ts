@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { qdrantHeaders } from '../qdrant/http';
+import { eventually } from '../waitFor';
 import {
   assertTestCollection,
   assertTestQdrantUrl,
@@ -136,7 +137,7 @@ describe('ensureSettledCollection', () => {
     const pending = ensureSettledCollection(store).then(() => {
       done = true;
     });
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(calls).toEqual(['ensure', 'settled']);
     });
     expect(done).toBe(false);

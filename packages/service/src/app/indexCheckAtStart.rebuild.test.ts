@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import pino from 'pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { eventually } from '../test/waitFor';
 import { normalizeSlashes } from '../util/normalizeSlashes';
 import type { IndexCheckView } from '../watcher/indexCheck/view';
 import { IndexCheckAtStart, type IndexCheckHost } from './indexCheckAtStart';
@@ -67,7 +68,7 @@ function rebuildable(root: string, options: { shutdownTimeoutMs?: number }) {
     releaseFirst: () => releaseFirst?.(),
     /** Wait until the first run is listing. */
     listing: () =>
-      vi.waitFor(() => {
+      eventually(() => {
         expect(scrollPage).toHaveBeenCalledTimes(1);
       }),
     scrollPage,
@@ -95,7 +96,7 @@ describe('IndexCheckAtStart across a watcher rebuild', () => {
     r.rebuild();
     r.scan();
     r.releaseFirst();
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(r.check.snapshot().state).toBe('done');
     });
     expect(r.scrollPage).toHaveBeenCalledTimes(2);
@@ -110,12 +111,12 @@ describe('IndexCheckAtStart across a watcher rebuild', () => {
     await r.listing();
     r.rebuild();
     r.releaseFirst();
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(r.check.snapshot().state).toBe('failed');
     });
     expect(r.deleteFile).not.toHaveBeenCalled();
     r.scan();
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(r.check.snapshot().state).toBe('done');
     });
     expect(r.deleteFile).toHaveBeenCalledTimes(1);
@@ -135,7 +136,7 @@ describe('IndexCheckAtStart across a watcher rebuild', () => {
     // Rebuilt again before the stale run ends: its scan is not done yet.
     r.rebuild();
     r.releaseFirst();
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(r.check.snapshot().state).toBe('failed');
     });
     expect(r.scrollPage).toHaveBeenCalledTimes(1);
@@ -146,7 +147,7 @@ describe('IndexCheckAtStart across a watcher rebuild', () => {
       ).length;
     expect(interrupted()).toBe(1);
     r.scan();
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(r.check.snapshot().state).toBe('done');
     });
     expect(r.scrollPage).toHaveBeenCalledTimes(2);
@@ -182,7 +183,7 @@ describe('IndexCheckAtStart across a watcher rebuild', () => {
     r.rebuild();
     r.scan();
     r.releaseFirst();
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(stopped).toBeDefined();
     });
     expect(await stopped).toBe(true);

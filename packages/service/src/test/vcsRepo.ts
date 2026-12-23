@@ -87,19 +87,6 @@ export async function fixCommits(cwd: string): Promise<void> {
   await git(cwd, 'config', 'commit.gpgSign', 'false');
 }
 
-/** Poll until `check` returns true or the timeout elapses. */
-export async function waitFor(
-  check: () => Promise<boolean> | boolean,
-  timeoutMs = 10000,
-): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (await check()) return;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error('waitFor timed out');
-}
-
 /** The part of a vitest logger-method spy that assertions read. */
 export interface LogSpy {
   mock: { calls: unknown[][] };

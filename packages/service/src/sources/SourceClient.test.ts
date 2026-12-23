@@ -4,13 +4,14 @@
  */
 
 import { sourcesConfigSchema } from '@karmaniverous/jeeves-watcher-core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   startStubSourceServer,
   type StubResponse,
   type StubSourceServer,
 } from '../test/harness/stubSource';
+import { eventually } from '../test/waitFor';
 import { SourceClient } from './SourceClient';
 import { SourceReferenceError, type SourceRetrievalResult } from './types';
 
@@ -243,7 +244,7 @@ describe('SourceClient concurrency', () => {
     const pending = Array.from({ length: 5 }, () =>
       sources.retrieve('app://x'),
     );
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(xRequests()).toHaveLength(2);
     });
     // Another source has its own limit and is not blocked; after its round
@@ -266,7 +267,7 @@ describe('SourceClient concurrency', () => {
     const pending = Array.from({ length: 10 }, () =>
       sources.retrieve('app://x'),
     );
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(xRequests()).toHaveLength(8);
     });
     await sources.retrieve('other://y');

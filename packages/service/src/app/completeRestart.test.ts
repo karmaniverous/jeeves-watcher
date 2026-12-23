@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createMockLogger } from '../test/parcelStub';
+import { eventually } from '../test/waitFor';
 import { completeRestart } from './completeRestart';
 import { RESTART_RECORD_FILE } from './processRestarter';
 import { runRestartFollowUp } from './restartFollowUp';
@@ -53,14 +54,14 @@ describe('completeRestart', () => {
     expect(runRestartFollowUp).toHaveBeenCalledExactlyOnceWith(record, deps);
     expect(existsSync(recordPath())).toBe(true);
     finish(true);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(existsSync(recordPath())).toBe(false);
     });
 
     vi.mocked(runRestartFollowUp).mockResolvedValueOnce(false);
     writeFileSync(recordPath(), JSON.stringify(record));
     completeRestart(stateDir, record, deps);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(logger.info).toHaveBeenCalledWith(
         expect.stringContaining('the next start resumes it'),
       );
@@ -69,7 +70,7 @@ describe('completeRestart', () => {
 
     vi.mocked(runRestartFollowUp).mockRejectedValueOnce(new Error('boom'));
     completeRestart(stateDir, record, deps);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(logger.error).toHaveBeenCalledWith(
         expect.anything(),
         'Deferred restart work failed; the next start resumes it',

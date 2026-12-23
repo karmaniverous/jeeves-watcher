@@ -184,13 +184,6 @@ export async function dropCollection(name: string): Promise<void> {
 }
 
 /**
- * Timeout for a test that creates a collection (or starts a service
- * harness) in its own body: the hook budget (`hookTimeout`, vitest config)
- * rather than the 5 s test default, since that body does setup work.
- */
-export const SETUP_IN_TEST_TIMEOUT_MS = 30_000;
-
-/**
  * Delete every point of a harness collection, keeping the collection and
  * its payload indexes, on this run's guarded Qdrant. Resetting this way
  * between tests is far cheaper than a drop and re-create, which rebuilds

@@ -26,11 +26,12 @@ import { promisify } from 'node:util';
 /**
  * Kill timeout (ms) for git children spawned by tests.
  *
- * Below the `io` project's 30 s test timeout, so a stuck child is killed (and
- * its error reported) before the test is abandoned and its temp directory
- * is removed. Well above what git needs: on a slow Windows runner a plain
- * `git commit` and a `git add` of 101 files each passed 4 s, and the killed
- * git left its `index.lock` behind.
+ * Below the 30 s test timeout of the shared preset, so a stuck child is
+ * killed (and its error reported) before the test is abandoned and its temp
+ * directory is removed. On Windows the kill may stop only Git's launcher, not
+ * the git it started. Well above what git needs: on a slow Windows runner a
+ * plain `git commit` and a `git add` of 101 files each passed 4 s, and the
+ * killed git left its `index.lock` behind.
  */
 export const TEST_GIT_TIMEOUT_MS = 15_000;
 

@@ -94,7 +94,7 @@ describe('VcsManager instance', () => {
 
       // Clean up
       await rm(lockPath, { force: true });
-    }, 30000);
+    });
 
     it('re-queues files on commit failure so next flush retries', async () => {
       const logger = pino({ level: 'silent' });
@@ -130,7 +130,7 @@ describe('VcsManager instance', () => {
         { cwd: tempDir },
       );
       expect(stdout).toContain('1 files');
-    }, 30000);
+    });
   });
 
   describe('stale lock detection', () => {
@@ -189,6 +189,6 @@ describe('VcsManager instance', () => {
       );
 
       await rm(lockPath, { force: true });
-    }, 30000);
+    });
   });
 });

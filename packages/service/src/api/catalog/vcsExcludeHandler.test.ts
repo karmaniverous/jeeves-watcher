@@ -15,7 +15,7 @@ import {
   serveVcsCatalog,
 } from '../../test/vcsHandlers';
 
-describe('POST /vcs/exclude', { timeout: 20_000 }, () => {
+describe('POST /vcs/exclude', () => {
   let rootA: string;
   let app: FastifyInstance;
   const excludeFile = () => join(rootA, '.git', 'info', 'exclude');

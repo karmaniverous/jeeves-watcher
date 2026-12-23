@@ -22,8 +22,8 @@ import {
   type LogSpy,
   makeTempRepo,
   makeVcsConfig,
-  waitFor,
 } from '../test/vcsRepo';
+import { waitFor } from '../test/waitFor';
 import { VcsManager } from './VcsManager';
 
 describe('VcsManager failure handling (#249)', () => {
@@ -96,7 +96,7 @@ describe('VcsManager failure handling (#249)', () => {
 
       expect(await commitCount(tempDir)).toBe(1);
       expect(manager?.breakerState.pendingCount).toBe(0);
-    }, 30000);
+    });
   });
 
   describe('batching and retention', () => {
@@ -125,7 +125,7 @@ describe('VcsManager failure handling (#249)', () => {
         sizes.push(files.trim().split('\n').length);
       }
       expect(sizes).toEqual([3, 3, 1]);
-    }, 30000);
+    });
 
     it('retains every file of every failed chunk (no re-queue cap)', async () => {
       await breakCommits(tempDir);
@@ -151,7 +151,7 @@ describe('VcsManager failure handling (#249)', () => {
         (await git(tempDir, 'ls-files')).trim().split('\n').sort(),
       ).toEqual(names);
       expect(manager?.breakerState.pendingCount).toBe(0);
-    }, 30000);
+    });
   });
 
   describe('circuit breaker', () => {
@@ -196,7 +196,7 @@ describe('VcsManager failure handling (#249)', () => {
       expect(
         (await git(tempDir, 'ls-files')).trim().split('\n').sort(),
       ).toEqual(['cb.txt', 'late.txt']);
-    }, 30000);
+    });
 
     it('re-arms after a failed half-open attempt (one attempt per cooldown)', async () => {
       await breakCommits(tempDir);
@@ -224,7 +224,7 @@ describe('VcsManager failure handling (#249)', () => {
       // No second attempt inside the new cooldown window.
       await new Promise((r) => setTimeout(r, 300));
       expect(countCalls(spies.error, 'VCS commit failed')).toBe(3);
-    }, 30000);
+    });
 
     it('retains a large backlog while cooling down and commits all of it on recovery', async () => {
       await breakCommits(tempDir);
@@ -252,6 +252,6 @@ describe('VcsManager failure handling (#249)', () => {
       expect(
         (await git(tempDir, 'ls-files')).trim().split('\n').sort(),
       ).toEqual(['f0.txt', ...names]);
-    }, 30000);
+    });
   });
 });

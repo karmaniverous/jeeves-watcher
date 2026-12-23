@@ -11,6 +11,7 @@ import { createNotifyQueue, withoutSourceSupport } from '../../app/sources';
 import type { JeevesWatcherConfig } from '../../config/types';
 import type { IssueRecord } from '../../issues/types';
 import { registerCatalogEntries } from '../../test/catalogRoutes';
+import { eventually } from '../../test/waitFor';
 import type { VectorStoreClient } from '../../vectorStore';
 import { registerApiHooks } from '../apiHooks';
 import { reportReindexCompletion } from '../reindexCallback';
@@ -94,7 +95,7 @@ function build(points: Record<string, unknown>[]) {
 
 /** The completion callback body, once the fire-and-forget run has finished. */
 async function callbackBody(): Promise<Record<string, unknown>> {
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(reportReindexCompletion).toHaveBeenCalledOnce();
   });
   return vi.mocked(reportReindexCompletion).mock.calls[0][1];

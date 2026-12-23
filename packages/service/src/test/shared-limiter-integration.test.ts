@@ -14,6 +14,7 @@ import {
   startStubSourceServer,
   type StubSourceServer,
 } from './harness/stubSource';
+import { waitFor } from './waitFor';
 
 const RULE = 'chat-thread';
 const A = 'app://chat/thread/a';
@@ -30,23 +31,6 @@ const PAUSE_MS = 1500;
 const SLACK_MS = 25;
 
 const thread = (userId: string, text: string) => ({ body: { userId, text } });
-
-/**
- * Poll until a condition holds.
- *
- * @param condition - Async condition.
- * @param timeoutMs - Give up after this long.
- */
-async function waitFor(
-  condition: () => Promise<boolean> | boolean,
-  timeoutMs = 15000,
-): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (!(await condition())) {
-    if (Date.now() > deadline) throw new Error('waitFor timed out');
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-}
 
 describe.skipIf(!qdrantAvailable())(
   'Service integration: one shared embedding limiter (requires Qdrant)',

@@ -17,11 +17,7 @@ import { IndexCheckHealthTracker } from '../watcher/indexCheck/IndexCheckHealthT
 import { runIndexCheck } from '../watcher/indexCheck/runIndexCheck';
 import type { IndexCheckView } from '../watcher/indexCheck/view';
 import { Inventory } from '../watcher/inventory/Inventory';
-import {
-  clearCollection,
-  qdrantAvailable,
-  SETUP_IN_TEST_TIMEOUT_MS,
-} from './harness/qdrant';
+import { clearCollection, qdrantAvailable } from './harness/qdrant';
 import {
   HARNESS_DIMENSIONS,
   type ServiceHarness,
@@ -87,7 +83,7 @@ describe.skipIf(!qdrantAvailable())(
         label: 'index_check',
         config: { watch: { paths: [join(root, '**/*')], ignored: [] } },
       });
-    }, SETUP_IN_TEST_TIMEOUT_MS);
+    });
 
     afterAll(async () => {
       await harness.close();

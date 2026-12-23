@@ -10,10 +10,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { waitFor } from '../test/waitFor';
 import {
   eventsOf as of,
   startWatcherHarness,
-  waitFor,
   type WatcherHarness,
 } from '../test/watcherHarness';
 import { ChangeSourceHealthTracker } from './ChangeSourceHealthTracker';
@@ -98,11 +98,8 @@ describe.runIf(windows)(
       // Well past the stability window, before the first periodic run.
       await sleep(1_500);
       expect(of(h, 'create')).toEqual([]);
-      await waitFor(
-        () => of(h, 'create').includes(`${dir}/${file}`),
-        intervalMs + 10_000,
-      );
+      await waitFor(() => of(h, 'create').includes(`${dir}/${file}`));
       expect(changeSourceHealth.snapshot().reconcileEvents).toBeGreaterThan(0);
-    }, 30_000);
+    });
   },
 );

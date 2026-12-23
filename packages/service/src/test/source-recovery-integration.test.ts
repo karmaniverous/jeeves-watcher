@@ -12,27 +12,11 @@ import {
   startStubSourceServer,
   type StubSourceServer,
 } from './harness/stubSource';
+import { waitFor } from './waitFor';
 
 const RULE = 'chat-thread';
 const REF = 'app://chat/thread/r';
 const PATH = '/threads/chat/thread/r';
-
-/**
- * Poll until a condition holds.
- *
- * @param condition - Async condition.
- * @param timeoutMs - Give up after this long.
- */
-async function waitFor(
-  condition: () => Promise<boolean> | boolean,
-  timeoutMs = 15000,
-): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (!(await condition())) {
-    if (Date.now() > deadline) throw new Error('waitFor timed out');
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-}
 
 describe.skipIf(!qdrantAvailable())(
   'Service integration: issues reindex recovers never-indexed sources (requires Qdrant)',

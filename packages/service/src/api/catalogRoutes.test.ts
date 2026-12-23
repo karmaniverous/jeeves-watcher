@@ -51,7 +51,7 @@ let wire: WireApp;
 
 beforeAll(async () => {
   wire = await startWireApp();
-}, 30_000);
+});
 
 afterAll(async () => {
   await wire.close();

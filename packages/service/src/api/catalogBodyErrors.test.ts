@@ -13,7 +13,7 @@ const captured = captureLogger();
 
 beforeAll(async () => {
   wire = await startWireApp(captured.logger);
-}, 30_000);
+});
 
 afterAll(async () => {
   await wire.close();
