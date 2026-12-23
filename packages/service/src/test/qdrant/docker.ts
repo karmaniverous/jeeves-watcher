@@ -16,7 +16,7 @@ import { waitForQdrantReady } from './readiness';
 
 const execFileAsync = promisify(execFile);
 
-/** Image used for the fallback; matches the CI service container. */
+/** Image used for the fallback; the same version as the release binary. */
 export const QDRANT_IMAGE = `qdrant/qdrant:v${QDRANT_VERSION}`;
 
 /** Label marking a test container; its value is the owner `host:pid`. */

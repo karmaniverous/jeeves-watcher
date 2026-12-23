@@ -1,7 +1,7 @@
 /**
  * @module test/globalSetup
  * Vitest global setup: without `QDRANT_URL`, start a throwaway Qdrant (release binary, else Docker) and export its URL; with it, probe and guard that instance. Sets QDRANT_AVAILABLE.
- * Either is checked by the shared-instance guard and exported as the run's guarded URL. Unavailable Qdrant skips integration suites unless QDRANT_REQUIRED=true.
+ * Either is checked by the shared-instance guard and exported as the run's guarded URL. Unavailable Qdrant skips integration suites unless QDRANT_REQUIRED=true; QDRANT_REQUIRED=binary also refuses the Docker fallback.
  * Teardown sweeps this run's `jeeves_watcher_it_*` collections (never another run's) and stops the throwaway instance.
  */
 
@@ -20,10 +20,13 @@ import { assertNotSharedQdrant } from './qdrant/sharedGuard';
 
 let ephemeral: EphemeralQdrant | undefined;
 
+/** `QDRANT_REQUIRED` value that accepts no throwaway but the release binary. */
+const REQUIRE_BINARY = 'binary';
+
 /** Mark Qdrant unavailable: fail when required, otherwise warn and skip. */
 function unavailable(reason: string): void {
   process.env.QDRANT_AVAILABLE = 'false';
-  if (process.env.QDRANT_REQUIRED === 'true') {
+  if (['true', REQUIRE_BINARY].includes(process.env.QDRANT_REQUIRED ?? '')) {
     throw new Error(`[globalSetup] QDRANT_REQUIRED is set but ${reason}`);
   }
   console.warn(
@@ -31,7 +34,7 @@ function unavailable(reason: string): void {
   );
 }
 
-/** Use the Qdrant named by `QDRANT_URL` (CI service container or opt-in). */
+/** Use the Qdrant named by `QDRANT_URL` (opt-in). */
 async function useConfigured(url: string): Promise<void> {
   if (!(await probeQdrant(`${url}/healthz`))) {
     unavailable(`Qdrant is not reachable at ${url}`);
@@ -50,6 +53,16 @@ async function useEphemeral(): Promise<void> {
       `no throwaway Qdrant could be started (set QDRANT_URL to use an existing one):\n  ${failures.join('\n  ')}`,
     );
     return;
+  }
+  if (
+    process.env.QDRANT_REQUIRED === REQUIRE_BINARY &&
+    qdrant.kind !== 'binary'
+  ) {
+    // The fallback would hide a broken download or verification.
+    await qdrant.stop();
+    throw new Error(
+      `[globalSetup] QDRANT_REQUIRED=${REQUIRE_BINARY} but the throwaway Qdrant came from ${qdrant.kind}:\n  ${failures.join('\n  ')}`,
+    );
   }
   try {
     // A fresh instance holds nothing; guard anyway (e.g. a reused port).

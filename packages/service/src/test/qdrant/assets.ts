@@ -4,7 +4,7 @@
  * No I/O; {@link selectQdrantAsset} maps `process.platform`/`process.arch` to an asset (or `undefined` when unsupported).
  */
 
-/** Qdrant version provisioned for tests; matches the CI service container image. */
+/** Qdrant version provisioned for tests. */
 export const QDRANT_VERSION = '1.19.1';
 
 /** A downloadable Qdrant release archive. */
