@@ -14,6 +14,7 @@ import {
   QDRANT_IMAGE,
   staleContainers,
 } from './docker';
+import { TEST_QDRANT_SETTINGS } from './settings';
 
 describe('qdrantChildEnv', () => {
   const dir = join('tmp', 'q');
@@ -25,12 +26,15 @@ describe('qdrantChildEnv', () => {
     expect(env.QDRANT__SERVICE__GRPC_PORT).toBe('51001');
   });
 
-  it('keeps all state inside the temp dir and disables telemetry', () => {
+  it('keeps all state inside the temp dir', () => {
     const inDir = (leaf: string) => toNamespacedPath(join(dir, leaf));
     expect(env.QDRANT__STORAGE__STORAGE_PATH).toBe(inDir('storage'));
     expect(env.QDRANT__STORAGE__SNAPSHOTS_PATH).toBe(inDir('snapshots'));
     expect(env.QDRANT__STORAGE__TEMP_PATH).toBe(inDir('tmp'));
-    expect(env.QDRANT__TELEMETRY_DISABLED).toBe('true');
+  });
+
+  it('gives Qdrant the shared test settings', () => {
+    expect(env).toMatchObject(TEST_QDRANT_SETTINGS);
   });
 
   it('drops inherited QDRANT__* settings but keeps the rest', () => {
@@ -59,6 +63,13 @@ describe('qdrantChildEnv', () => {
 });
 
 describe('dockerRunArgs', () => {
+  it('gives Qdrant the shared test settings', () => {
+    const args = dockerRunArgs();
+    for (const [name, value] of Object.entries(TEST_QDRANT_SETTINGS)) {
+      expect(args[args.indexOf(`${name}=${value}`) - 1]).toBe('-e');
+    }
+  });
+
   it('runs the pinned image detached, removed, on a random loopback port', () => {
     expect(QDRANT_IMAGE).toBe('qdrant/qdrant:v1.19.1');
     const args = dockerRunArgs();

@@ -13,6 +13,7 @@ import type { EphemeralQdrant } from './ephemeralQdrant';
 import { registerExitCleanup } from './exitCleanup';
 import { findFreePort } from './ports';
 import { waitForQdrantReady } from './readiness';
+import { TEST_QDRANT_SETTINGS } from './settings';
 
 /** Keep the last few KB of Qdrant output for error messages. */
 const LOG_TAIL_BYTES = 4_096;
@@ -46,7 +47,7 @@ export function withoutQdrantSettings(
 
 /**
  * Environment for the Qdrant child: loopback only, given ports, all state
- * under `dir` (long-path safe on Windows), telemetry off. Inherited
+ * under `dir` (long-path safe on Windows), {@link TEST_QDRANT_SETTINGS}. Inherited
  * `QDRANT__*` variables are dropped.
  *
  * @param dir - Fresh temp directory.
@@ -63,13 +64,13 @@ export function qdrantChildEnv(
 ): NodeJS.ProcessEnv {
   return {
     ...withoutQdrantSettings(env),
+    ...TEST_QDRANT_SETTINGS,
     QDRANT__SERVICE__HOST: '127.0.0.1',
     QDRANT__SERVICE__HTTP_PORT: String(httpPort),
     QDRANT__SERVICE__GRPC_PORT: String(grpcPort),
     QDRANT__STORAGE__STORAGE_PATH: storagePath(dir, 'storage'),
     QDRANT__STORAGE__SNAPSHOTS_PATH: storagePath(dir, 'snapshots'),
     QDRANT__STORAGE__TEMP_PATH: storagePath(dir, 'tmp'),
-    QDRANT__TELEMETRY_DISABLED: 'true',
     QDRANT__LOG_LEVEL: 'WARN',
   };
 }
