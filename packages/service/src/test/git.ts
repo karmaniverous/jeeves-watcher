@@ -26,11 +26,13 @@ import { promisify } from 'node:util';
 /**
  * Kill timeout (ms) for git children spawned by tests.
  *
- * Below vitest's default 5 s test timeout, so a stuck child is killed (and
+ * Below the `io` project's 30 s test timeout, so a stuck child is killed (and
  * its error reported) before the test is abandoned and its temp directory
- * is removed.
+ * is removed. Well above what git needs: on a slow Windows runner a plain
+ * `git commit` and a `git add` of 101 files each passed 4 s, and the killed
+ * git left its `index.lock` behind.
  */
-export const TEST_GIT_TIMEOUT_MS = 4_000;
+export const TEST_GIT_TIMEOUT_MS = 15_000;
 
 /**
  * Global config path that reads as an empty file on every platform (Git for

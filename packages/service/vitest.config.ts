@@ -75,7 +75,7 @@ export default createVitestConfig({
     setupFiles: ['./src/test/setup.ts'],
     // Integration suites start a whole service (collection, indexes, API) in
     // beforeAll. On windows-latest that can exceed vitest's 10 s default
-    // (seen in CI 2026-11-03), so hooks get 30 s; test timeouts are unchanged.
+    // (seen in CI 2026-11-03), so hooks get 30 s.
     hookTimeout: 30_000,
     projects: [
       {
@@ -94,6 +94,10 @@ export default createVitestConfig({
           include: IO_TESTS,
           exclude: HEAVY_TESTS,
           maxWorkers: IO_MAX_WORKERS,
+          // Git and Qdrant are slow on some Windows runners, where single git
+          // calls passed 4 s (seen in CI 2026-12-23). Keep this above
+          // TEST_GIT_TIMEOUT_MS (src/test/git.ts).
+          testTimeout: 30_000,
           // A plain `vitest run` (all projects) also runs unit, io, heavy in turn.
           sequence: { groupOrder: 1 },
         },
