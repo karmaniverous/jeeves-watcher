@@ -66,9 +66,7 @@ describe('assertNotSharedQdrant', () => {
   /** Stub fetch to answer `/collections` with `names`. */
   function stubCollections(names: string[], status = 200) {
     const fetchMock = vi.fn(
-      (input: string | URL | Request, init?: RequestInit) => {
-        input;
-        init;
+      (_input: string | URL | Request, _init?: RequestInit) => {
         return Promise.resolve(
           Response.json(
             { result: { collections: names.map((name) => ({ name })) } },

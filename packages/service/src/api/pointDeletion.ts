@@ -31,10 +31,10 @@ export async function deletePointsByFilter(
   vectorStore: Pick<VectorStore, 'scrollPage' | 'delete'>,
   filter: Record<string, unknown>,
   options: DeletePointsOptions = {},
-): Promise<Array<Record<string, unknown>>> {
+): Promise<Record<string, unknown>[]> {
   const { fields = [], select } = options;
   const ids: string[] = [];
-  const payloads: Array<Record<string, unknown>> = [];
+  const payloads: Record<string, unknown>[] = [];
   let cursor: string | number | undefined;
   do {
     const page = await vectorStore.scrollPage(

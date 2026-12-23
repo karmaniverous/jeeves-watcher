@@ -29,7 +29,7 @@ const UNPROVISIONED_QDRANT_URL = 'http://127.0.0.1:9';
  * @returns `QDRANT_URL`, or a refused loopback URL when unset.
  */
 export function qdrantUrl(): string {
-  return process.env['QDRANT_URL'] ?? UNPROVISIONED_QDRANT_URL;
+  return process.env.QDRANT_URL ?? UNPROVISIONED_QDRANT_URL;
 }
 
 /** Prefix of every collection created by the harness; nothing else is touched. */
@@ -42,7 +42,7 @@ export const TEST_COLLECTION_PREFIX = 'jeeves_watcher_it_';
  * @returns `true` when `QDRANT_AVAILABLE` is `'true'`.
  */
 export function qdrantAvailable(): boolean {
-  return process.env['QDRANT_AVAILABLE'] === 'true';
+  return process.env.QDRANT_AVAILABLE === 'true';
 }
 
 /**
@@ -72,7 +72,7 @@ export function currentRunId(): string {
  * @returns A name starting with {@link TEST_COLLECTION_PREFIX}.
  */
 export function uniqueCollectionName(label: string): string {
-  const worker = String(process.env['VITEST_WORKER_ID'] ?? process.pid);
+  const worker = String(process.env.VITEST_WORKER_ID ?? process.pid);
   const nonce = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   return `${TEST_COLLECTION_PREFIX}${label}_${currentRunId()}_${worker}_${nonce}`;
 }

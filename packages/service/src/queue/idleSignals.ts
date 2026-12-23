@@ -9,8 +9,8 @@
  * whenever its state may have changed.
  */
 export class IdleSignals {
-  private drainWaiters: Array<() => void> = [];
-  private idleWaiters: Array<() => void> = [];
+  private drainWaiters: (() => void)[] = [];
+  private idleWaiters: (() => void)[] = [];
 
   /**
    * Resolve once no work is in flight.

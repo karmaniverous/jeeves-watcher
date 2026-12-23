@@ -39,7 +39,7 @@ describe.skipIf(!qdrantAvailable())(
         const oldId = pointId(filePath, 0);
         const oldPayload = await vectorStore.getPayload(oldId);
         expect(oldPayload).not.toBeNull();
-        const oldHash = oldPayload!['content_hash'];
+        const oldHash = oldPayload!.content_hash;
 
         // Read old point with vectors to compare after move
         const oldPoints = await vectorStore.getPointsWithVectors([oldId]);
@@ -59,8 +59,8 @@ describe.skipIf(!qdrantAvailable())(
         const newId = pointId(newPath, 0);
         const newPayload = await vectorStore.getPayload(newId);
         expect(newPayload).not.toBeNull();
-        expect(newPayload!['file_path']).toBe(newPath.replace(/\\/g, '/'));
-        expect(newPayload!['content_hash']).toBe(oldHash);
+        expect(newPayload!.file_path).toBe(newPath.replace(/\\/g, '/'));
+        expect(newPayload!.content_hash).toBe(oldHash);
 
         // Vector should be identical (no re-embedding)
         const newPoints = await vectorStore.getPointsWithVectors([newId]);
@@ -89,8 +89,8 @@ describe.skipIf(!qdrantAvailable())(
         // Enrichment should be at new path
         const movedEnrichment = enrichmentStore.get(newPath);
         expect(movedEnrichment).not.toBeNull();
-        expect(movedEnrichment!['category']).toBe('important');
-        expect(movedEnrichment!['tags']).toEqual(['review']);
+        expect(movedEnrichment!.category).toBe('important');
+        expect(movedEnrichment!.tags).toEqual(['review']);
 
         // Old path enrichment should be gone
         expect(enrichmentStore.get(filePath)).toBeNull();
@@ -122,7 +122,7 @@ describe.skipIf(!qdrantAvailable())(
         const payload = await vectorStore.getPayload(id);
         expect(payload).not.toBeNull();
         // Enrichment should have been merged back in from SQLite
-        expect(payload!['resonant']).toBe(true);
+        expect(payload!.resonant).toBe(true);
       });
     });
   },

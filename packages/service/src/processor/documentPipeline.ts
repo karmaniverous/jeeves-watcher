@@ -122,7 +122,7 @@ export async function indexDocument(
   const existing = await ctx.vectorStore.getPayload(
     documentPointId(identity, 0),
   );
-  if (!options.force && existing && existing[FIELD_CONTENT_HASH] === hash) {
+  if (!options.force && existing?.[FIELD_CONTENT_HASH] === hash) {
     const refreshed =
       document.onUnchanged === 'refresh'
         ? await refreshMetadata(ctx.vectorStore, document, existing)

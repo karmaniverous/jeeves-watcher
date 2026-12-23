@@ -27,7 +27,7 @@ async function validate(config: Record<string, unknown>) {
   );
   return result.body as {
     valid: boolean;
-    warnings?: Array<{ path: string; message: string }>;
+    warnings?: { path: string; message: string }[];
   };
 }
 

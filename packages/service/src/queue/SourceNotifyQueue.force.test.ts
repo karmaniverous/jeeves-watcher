@@ -13,7 +13,7 @@ import { SourceNotifyQueue } from './SourceNotifyQueue';
 const RUN_MS = 100;
 
 function createProcessor() {
-  const calls: Array<{ ref: string; rule: string; force?: boolean }> = [];
+  const calls: { ref: string; rule: string; force?: boolean }[] = [];
   const processor: SourceProcess = {
     process: (ref, rule, options) => {
       calls.push({ ref, rule, force: options?.force });

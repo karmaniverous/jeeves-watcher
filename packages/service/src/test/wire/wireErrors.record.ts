@@ -40,5 +40,5 @@ it('records the error overlay', async () => {
       OVERLAY_DEPARTURES[scenario.name],
     ).record;
   }
-  writeFileSync(out as string, JSON.stringify(records, null, 2) + '\n');
+  writeFileSync(out!, JSON.stringify(records, null, 2) + '\n');
 }, 300_000);

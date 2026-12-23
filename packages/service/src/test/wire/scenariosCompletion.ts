@@ -1,6 +1,6 @@
 /**
  * @module test/wire/scenariosCompletion
- * Wire scenarios for the 22 routes the catalog completion (Dev Plan P4, spec A1) switches: every outcome a route has, one unknown-key request per route that takes a body or query, query-string variants of the not-found answers, and each `/vcs/*` route with VCS off. Recorded from tag `service/0.20.0` by `scripts/capture-wire-0.20.0.mjs`. No I/O.
+ * Wire scenarios for the 22 routes the catalog completion (Dev Plan P4, spec A1) switches: every outcome a route has, one unknown-key request per route that takes a body or query, query-string variants of the not-found answers, and each `/vcs/*` route with VCS off. Recorded from tag `service/0.20.0` by `scripts/capture-wire-0.20.0.ts`. No I/O.
  */
 
 import type { WireScenario } from './scenarios';

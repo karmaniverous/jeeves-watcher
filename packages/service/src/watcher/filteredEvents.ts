@@ -98,9 +98,8 @@ export class FilteredEvents {
     const settled = this.syntheticAdds.get(key);
     this.syntheticAdds.delete(key);
     if (
-      settled &&
       stats &&
-      settled.size === stats.size &&
+      settled?.size === stats.size &&
       settled.mtimeMs === stats.mtimeMs
     ) {
       this.deps.logger.debug({ path }, 'Add already reconciled; dropped');

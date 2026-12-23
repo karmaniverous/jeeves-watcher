@@ -157,13 +157,13 @@ describe('DocumentProcessor.moveFile', () => {
 
     // Upsert called with 2 new points
     expect(vectorStore.upsert).toHaveBeenCalledOnce();
-    const newPoints = vectorStore.upsert.mock.calls[0][0] as Array<{
+    const newPoints = vectorStore.upsert.mock.calls[0][0] as {
       payload: Record<string, unknown>;
       vector: number[];
-    }>;
+    }[];
     expect(newPoints).toHaveLength(2);
-    expect(newPoints[0].payload['file_path']).toBe('/new.txt');
-    expect(newPoints[1].payload['file_path']).toBe('/new.txt');
+    expect(newPoints[0].payload.file_path).toBe('/new.txt');
+    expect(newPoints[1].payload.file_path).toBe('/new.txt');
     // Vectors preserved
     expect(newPoints[0].vector).toEqual([0.1, 0.2, 0.3]);
     expect(newPoints[1].vector).toEqual([0.4, 0.5, 0.6]);
@@ -235,11 +235,11 @@ describe('DocumentProcessor.moveFile', () => {
     });
     await processor.moveFile('/old.txt', '/new.txt');
 
-    const newPoints = vectorStore.upsert.mock.calls[0][0] as Array<{
+    const newPoints = vectorStore.upsert.mock.calls[0][0] as {
       payload: Record<string, unknown>;
-    }>;
-    expect(newPoints[0].payload['domain']).toBe('new-domain');
-    expect(newPoints[0].payload['category']).toBe('docs');
+    }[];
+    expect(newPoints[0].payload.domain).toBe('new-domain');
+    expect(newPoints[0].payload.category).toBe('docs');
   });
 
   it('indexes the new path as a create when the old path has no points, dropping its issue (#305)', async () => {
@@ -279,11 +279,11 @@ describe('DocumentProcessor.moveFile', () => {
     expect(enrichmentStore.move).toHaveBeenCalledWith('/old.txt', '/new.txt');
     expect(embed).toHaveBeenCalled();
     expect(vectorStore.upsert).toHaveBeenCalledOnce();
-    const created = vectorStore.upsert.mock.calls[0][0] as Array<{
+    const created = vectorStore.upsert.mock.calls[0][0] as {
       payload: Record<string, unknown>;
       vector: number[];
-    }>;
-    expect(created[0].payload['file_path']).toBe('/new.txt');
+    }[];
+    expect(created[0].payload.file_path).toBe('/new.txt');
     expect(created[0].vector).toEqual([0.7, 0.8, 0.9]);
     // Nothing at the old path was deleted: there was nothing there.
     const [oldChunk] = documentChunkIds(

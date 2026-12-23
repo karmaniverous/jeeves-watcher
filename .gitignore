@@ -1,16 +1,16 @@
+# --- repo-tools: managed block start (do not edit) ---
 .nyc_output/
 .rollup.cache/
-*.tsbuildinfo
+.tsbuildinfo
 *.local
 local/
 coverage/
 dist/
+docs/
 esm/
 node_modules/
 context/
-
-# Generated docs
-docs/
+# --- repo-tools: managed block end ---
 
 # Build artifact: content/ copied from @karmaniverous/jeeves
 packages/openclaw/content/

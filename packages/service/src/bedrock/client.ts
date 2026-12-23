@@ -62,7 +62,7 @@ export function resolveBedrockRegion(
     );
   }
   const fromEnv = env.AWS_REGION ? undefined : env.AWS_DEFAULT_REGION;
-  return location.region ?? fromArn ?? (fromEnv || undefined);
+  return location.region ?? fromArn ?? (fromEnv === '' ? undefined : fromEnv);
 }
 
 const clients = new Map<string, BedrockRuntimeClient>();

@@ -62,7 +62,7 @@ function defaultDeps(): DownloadDeps {
  */
 export function qdrantCacheDir(env: NodeJS.ProcessEnv = process.env): string {
   const root =
-    env['QDRANT_CACHE_DIR'] ??
+    env.QDRANT_CACHE_DIR ??
     join(process.cwd(), 'node_modules', '.cache', 'qdrant');
   return join(root, QDRANT_VERSION);
 }
@@ -107,11 +107,7 @@ export async function verifyBinaryDigest(
  */
 function tarCommand(): string {
   if (process.platform !== 'win32') return 'tar';
-  return join(
-    process.env['SystemRoot'] ?? 'C:\\Windows',
-    'System32',
-    'tar.exe',
-  );
+  return join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe');
 }
 
 /**

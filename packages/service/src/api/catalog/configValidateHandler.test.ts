@@ -44,12 +44,12 @@ function createDeps(
 
 interface ValidateBody {
   valid: boolean;
-  errors?: Array<{ path: string; message: string }>;
-  testResults?: Array<{
+  errors?: { path: string; message: string }[];
+  testResults?: {
     path: string;
     matchedRules: string[];
     error?: string;
-  }>;
+  }[];
 }
 
 async function validate(

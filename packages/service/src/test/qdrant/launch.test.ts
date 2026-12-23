@@ -20,17 +20,17 @@ describe('qdrantChildEnv', () => {
   const env = qdrantChildEnv(dir, 51000, 51001);
 
   it('binds loopback on the given ports', () => {
-    expect(env['QDRANT__SERVICE__HOST']).toBe('127.0.0.1');
-    expect(env['QDRANT__SERVICE__HTTP_PORT']).toBe('51000');
-    expect(env['QDRANT__SERVICE__GRPC_PORT']).toBe('51001');
+    expect(env.QDRANT__SERVICE__HOST).toBe('127.0.0.1');
+    expect(env.QDRANT__SERVICE__HTTP_PORT).toBe('51000');
+    expect(env.QDRANT__SERVICE__GRPC_PORT).toBe('51001');
   });
 
   it('keeps all state inside the temp dir and disables telemetry', () => {
     const inDir = (leaf: string) => toNamespacedPath(join(dir, leaf));
-    expect(env['QDRANT__STORAGE__STORAGE_PATH']).toBe(inDir('storage'));
-    expect(env['QDRANT__STORAGE__SNAPSHOTS_PATH']).toBe(inDir('snapshots'));
-    expect(env['QDRANT__STORAGE__TEMP_PATH']).toBe(inDir('tmp'));
-    expect(env['QDRANT__TELEMETRY_DISABLED']).toBe('true');
+    expect(env.QDRANT__STORAGE__STORAGE_PATH).toBe(inDir('storage'));
+    expect(env.QDRANT__STORAGE__SNAPSHOTS_PATH).toBe(inDir('snapshots'));
+    expect(env.QDRANT__STORAGE__TEMP_PATH).toBe(inDir('tmp'));
+    expect(env.QDRANT__TELEMETRY_DISABLED).toBe('true');
   });
 
   it('drops inherited QDRANT__* settings but keeps the rest', () => {
@@ -40,10 +40,10 @@ describe('qdrantChildEnv', () => {
       qdrant__storage__wal__wal_capacity_mb: '1',
       QDRANT__STORAGE__STORAGE_PATH: '/var/lib/qdrant',
     });
-    expect(inherited['PATH']).toBe('/bin');
-    expect(inherited['QDRANT__SERVICE__API_KEY']).toBeUndefined();
-    expect(inherited['qdrant__storage__wal__wal_capacity_mb']).toBeUndefined();
-    expect(inherited['QDRANT__STORAGE__STORAGE_PATH']).toBe(
+    expect(inherited.PATH).toBe('/bin');
+    expect(inherited.QDRANT__SERVICE__API_KEY).toBeUndefined();
+    expect(inherited.qdrant__storage__wal__wal_capacity_mb).toBeUndefined();
+    expect(inherited.QDRANT__STORAGE__STORAGE_PATH).toBe(
       toNamespacedPath(join(dir, 'storage')),
     );
   });
@@ -51,7 +51,7 @@ describe('qdrantChildEnv', () => {
   it.runIf(process.platform === 'win32')(
     'uses long-path-safe (namespaced) storage paths on Windows',
     () => {
-      expect(env['QDRANT__STORAGE__STORAGE_PATH']).toBe(
+      expect(env.QDRANT__STORAGE__STORAGE_PATH).toBe(
         `\\\\?\\${resolve(dir, 'storage')}`,
       );
     },

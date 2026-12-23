@@ -83,7 +83,7 @@ describe.skipIf(!qdrantAvailable())(
     const issues = async () => {
       const res = await harness.app.inject({ url: '/issues' });
       return res.json<{
-        issues: Record<string, Array<{ type: string; rule?: string }>>;
+        issues: Record<string, { type: string; rule?: string }[]>;
       }>().issues;
     };
 
@@ -93,7 +93,7 @@ describe.skipIf(!qdrantAvailable())(
         url: '/documents?wait=true',
         payload: { documents: [{ source: REF, rule: RULE }] },
       });
-      expect(res.json<{ results: Array<{ status: string }> }>()).toMatchObject({
+      expect(res.json<{ results: { status: string }[] }>()).toMatchObject({
         results: [{ status: 'failed' }],
       });
       expect(

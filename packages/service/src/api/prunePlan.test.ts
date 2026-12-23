@@ -34,7 +34,7 @@ beforeEach(() => {
   );
 });
 
-function makeDeps(points: Array<{ id: string; payload: object }>) {
+function makeDeps(points: { id: string; payload: object }[]) {
   const scrollPage = vi
     .fn()
     .mockResolvedValueOnce({ points, nextCursor: undefined });

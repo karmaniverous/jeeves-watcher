@@ -29,7 +29,7 @@ function docker(replies: Partial<Record<string, Reply>>): string[][] {
     (
       _file: string,
       args: string[],
-      ...rest: Array<(error: Error | null, out?: unknown) => void>
+      ...rest: ((error: Error | null, out?: unknown) => void)[]
     ) => {
       calls.push(args);
       const callback = rest[rest.length - 1];

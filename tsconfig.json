@@ -1,16 +1,8 @@
 {
+  "extends": ["@karmaniverous/repo-tools/tsconfig/base.json"],
   "compilerOptions": {
-    "esModuleInterop": true,
-    "forceConsistentCasingInFileNames": true,
-    "isolatedModules": true,
-    "lib": ["ES2022"],
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "noEmit": true,
-    "resolveJsonModule": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "target": "ES2022"
+    "tsBuildInfoFile": "./.tsbuildinfo"
   },
-  "exclude": ["coverage", "dist", "docs", "node_modules", ".rollup.cache"]
+  "exclude": ["coverage", "dist", "docs", "node_modules", "packages"],
+  "include": ["**/*"]
 }

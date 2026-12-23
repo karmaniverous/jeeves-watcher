@@ -16,7 +16,7 @@ const RUN_MS = 100;
 
 /** A processor whose runs each finish after {@link RUN_MS}, recording calls. */
 function createProcessor() {
-  const calls: Array<{ ref: string; rule: string }> = [];
+  const calls: { ref: string; rule: string }[] = [];
   const processor: SourceProcess = {
     process: (ref, rule) => {
       calls.push({ ref, rule });

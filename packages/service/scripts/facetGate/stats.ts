@@ -131,8 +131,8 @@ export interface CpuTimes {
  * @returns Busy percent over all cores, rounded to 1, or null when no time passed.
  */
 export function cpuBusyPercent(
-  before: ReadonlyArray<{ times: CpuTimes }>,
-  after: ReadonlyArray<{ times: CpuTimes }>,
+  before: readonly { times: CpuTimes }[],
+  after: readonly { times: CpuTimes }[],
 ): number | null {
   let busy = 0;
   let total = 0;

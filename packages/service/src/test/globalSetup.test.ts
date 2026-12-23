@@ -75,7 +75,7 @@ describe('globalSetup', () => {
     expect(assertNotSharedQdrant).toHaveBeenCalledWith(CONFIGURED);
     expect(provisionEphemeralQdrant).not.toHaveBeenCalled();
     expect(process.env[GUARDED_URL_ENV]).toBe(CONFIGURED);
-    expect(process.env['QDRANT_AVAILABLE']).toBe('true');
+    expect(process.env.QDRANT_AVAILABLE).toBe('true');
     expect(process.env[RUN_ID_ENV]).toMatch(/^r[a-z0-9]{8}$/);
   });
 
@@ -83,7 +83,7 @@ describe('globalSetup', () => {
     vi.stubEnv('QDRANT_URL', CONFIGURED);
     vi.mocked(probeQdrant).mockResolvedValue(false);
     await setup();
-    expect(process.env['QDRANT_AVAILABLE']).toBe('false');
+    expect(process.env.QDRANT_AVAILABLE).toBe('false');
     expect(process.env[GUARDED_URL_ENV]).toBeUndefined();
     expect(assertNotSharedQdrant).not.toHaveBeenCalled();
     expect(console.warn).toHaveBeenCalledWith(
@@ -105,9 +105,9 @@ describe('globalSetup', () => {
     vi.mocked(dropLeftoverTestCollections).mockResolvedValue(['left_over']);
     await setup();
     expect(assertNotSharedQdrant).toHaveBeenCalledWith(THROWAWAY);
-    expect(process.env['QDRANT_URL']).toBe(THROWAWAY);
+    expect(process.env.QDRANT_URL).toBe(THROWAWAY);
     expect(process.env[GUARDED_URL_ENV]).toBe(THROWAWAY);
-    expect(process.env['QDRANT_AVAILABLE']).toBe('true');
+    expect(process.env.QDRANT_AVAILABLE).toBe('true');
 
     await teardown();
     expect(dropLeftoverTestCollections).toHaveBeenCalledOnce();
@@ -115,7 +115,7 @@ describe('globalSetup', () => {
       '[globalSetup] dropped leftover test collections: left_over',
     );
     expect(qdrant.stop).toHaveBeenCalledOnce();
-    expect(process.env['QDRANT_URL']).toBeUndefined();
+    expect(process.env.QDRANT_URL).toBeUndefined();
     expect(process.env[GUARDED_URL_ENV]).toBeUndefined();
   });
 
@@ -128,8 +128,8 @@ describe('globalSetup', () => {
     vi.mocked(assertNotSharedQdrant).mockRejectedValue(new Error('shared!'));
     await expect(setup()).rejects.toThrow('shared!');
     expect(qdrant.stop).toHaveBeenCalledOnce();
-    expect(process.env['QDRANT_URL']).toBeUndefined();
-    expect(process.env['QDRANT_AVAILABLE']).toBeUndefined();
+    expect(process.env.QDRANT_URL).toBeUndefined();
+    expect(process.env.QDRANT_AVAILABLE).toBeUndefined();
   });
 
   it('reports every provisioning failure, and fails when required', async () => {
@@ -137,7 +137,7 @@ describe('globalSetup', () => {
       failures: ['binary: no network', 'docker: not installed'],
     });
     await setup();
-    expect(process.env['QDRANT_AVAILABLE']).toBe('false');
+    expect(process.env.QDRANT_AVAILABLE).toBe('false');
     expect(console.warn).toHaveBeenCalledWith(
       expect.stringMatching(/binary: no network\n {2}docker: not installed/),
     );

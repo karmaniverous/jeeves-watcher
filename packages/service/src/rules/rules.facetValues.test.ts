@@ -136,7 +136,7 @@ describe('array set elements (D209 parts 1 and 3)', () => {
         },
       }),
     ]);
-    expect(result.metadata['people']).toEqual(['Ann']);
+    expect(result.metadata.people).toEqual(['Ann']);
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
@@ -146,14 +146,14 @@ describe('array set elements (D209 parts 1 and 3)', () => {
         names: { type: 'array', set: ['{{json.participantNames}}'] },
       }),
     ]);
-    expect(result.metadata['names']).toEqual(['Ann,Bo']);
+    expect(result.metadata.names).toEqual(['Ann,Bo']);
   });
 
   it('drops an element that renders empty', async () => {
     const { result } = await apply([
       rule('thread', { tags: { type: 'array', set: ['{{json.title}}', 'x'] } }),
     ]);
-    expect(result.metadata['tags']).toEqual(['x']);
+    expect(result.metadata.tags).toEqual(['x']);
   });
 
   it('leaves the field unset when every element is dropped', async () => {
@@ -172,8 +172,8 @@ describe('array set elements (D209 parts 1 and 3)', () => {
         nums: { type: 'array', set: [1, '{{json.participantNames.[1]}}'] },
       }),
     ]);
-    expect(result.metadata['none']).toEqual([]);
-    expect(result.metadata['nums']).toEqual([1, 'Bo']);
+    expect(result.metadata.none).toEqual([]);
+    expect(result.metadata.nums).toEqual([1, 'Bo']);
   });
 });
 
@@ -182,7 +182,7 @@ describe('legacy ${…} sets (D209 part 2)', () => {
     const { result } = await apply([
       rule('thread', { from: { type: 'string', set: '${json.title}' } }),
     ]);
-    expect(result.metadata['from']).toBe('${json.title}');
+    expect(result.metadata.from).toBe('${json.title}');
   });
 });
 
@@ -236,7 +236,7 @@ describe('ruleFields (D209 part 4)', () => {
       },
     ]);
     expect(result.ruleFields).toEqual({ mapped: Object.keys(result.metadata) });
-    expect(result.ruleFields['mapped']).toContain('first');
+    expect(result.ruleFields.mapped).toContain('first');
   });
 
   it('lists a matched rule with no fields as empty', async () => {

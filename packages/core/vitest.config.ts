@@ -1,9 +1,9 @@
-import { defineConfig } from 'vitest/config';
+/**
+ * Vitest config: the shared preset from `@karmaniverous/repo-tools`, for the
+ * kinds this package has. Seeded once; this file is the repo's to change.
+ *
+ * @module
+ */
+import { createVitestConfig } from '@karmaniverous/repo-tools/vitest';
 
-export default defineConfig({
-  test: {
-    globals: true,
-    environment: 'node',
-    exclude: ['**/node_modules/**', '**/dist/**'],
-  },
-});
+export default createVitestConfig({ root: import.meta.dirname });

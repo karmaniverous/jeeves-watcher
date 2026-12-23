@@ -26,7 +26,7 @@ function memoryStore(initial: Record<string, Record<string, unknown>> = {}) {
     calls,
     store: {
       upsert: vi.fn(
-        (batch: Array<{ id: string; payload: Record<string, unknown> }>) => {
+        (batch: { id: string; payload: Record<string, unknown> }[]) => {
           calls.push(`upsert:${String(batch.length)}`);
           for (const p of batch) points.set(p.id, { payload: p.payload });
           return Promise.resolve();
@@ -183,7 +183,7 @@ describe('embedAndUpsertDocument streamed write (D87)', () => {
 
   it('writes chunk 0 with the claim and the other chunks with the hash and new count', async () => {
     const mem = memoryStore();
-    const upserts: Array<Array<{ payload: Record<string, unknown> }>> = [];
+    const upserts: { payload: Record<string, unknown> }[][] = [];
     mem.store.upsert.mockImplementation((batch) => {
       upserts.push(batch);
       return Promise.resolve();

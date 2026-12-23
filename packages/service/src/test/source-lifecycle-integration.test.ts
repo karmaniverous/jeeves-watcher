@@ -150,9 +150,9 @@ describe.skipIf(!qdrantAvailable())(
       expect(now).toMatchObject({
         chunk_text: 'hello\n\nsecond message',
         total_chunks: 1,
-        created_at: old?.['created_at'],
+        created_at: old?.created_at,
       });
-      expect(now?.['content_hash']).not.toBe(old?.['content_hash']);
+      expect(now?.content_hash).not.toBe(old?.content_hash);
       expect(await countOf(REF)).toBe(1);
     });
 
@@ -167,8 +167,8 @@ describe.skipIf(!qdrantAvailable())(
       expect(harness.embeddings.calls).toBe(before);
       expect(await payloadOf(REF)).toMatchObject({
         topic: 'shipping',
-        chunk_text: old?.['chunk_text'],
-        content_hash: old?.['content_hash'],
+        chunk_text: old?.chunk_text,
+        content_hash: old?.content_hash,
         source: REF,
       });
     });

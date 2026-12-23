@@ -140,7 +140,7 @@ describe('plugin bearer key', () => {
     async (name, text) => {
       stubFetch(401);
       const spies = (['log', 'warn', 'error', 'info', 'debug'] as const).map(
-        (level) => vi.spyOn(console, level).mockImplementation(() => {}),
+        (level) => vi.spyOn(console, level).mockImplementation(() => undefined),
       );
       const { tools, logger } = setUp({ pluginConfig: { apiKey: KEY } });
       const result = await tools.get(name)!.execute('1', paramsFor(name));

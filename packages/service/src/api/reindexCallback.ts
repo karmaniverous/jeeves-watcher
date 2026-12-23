@@ -27,6 +27,6 @@ export async function reportReindexCompletion(
   if (!url) return;
   await postWithRetry(url, payload, logger, {
     label: 'Reindex callback',
-    logFields: { scope: payload['scope'] },
+    logFields: { scope: payload.scope },
   });
 }

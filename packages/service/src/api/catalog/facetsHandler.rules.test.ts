@@ -45,7 +45,7 @@ const deps = makeDeps({
   }),
 });
 
-const fieldsOf = (body: { facets: Array<{ field: string }> }) =>
+const fieldsOf = (body: { facets: { field: string }[] }) =>
   body.facets.map((f) => f.field);
 
 describe('createFacetsLister with rules', () => {

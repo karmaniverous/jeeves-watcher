@@ -50,7 +50,7 @@ const send = (
   });
 
 /** One request per gated route (and some malformed ones). */
-const GATED: Array<[Method, string, (string | object)?]> = [
+const GATED: [Method, string, (string | object)?][] = [
   ['GET', '/vcs/status'],
   ['GET', '/vcs/history?glob=a.md&limit=2'],
   ['GET', '/vcs/history'],

@@ -160,9 +160,9 @@ describe('embedAndUpsertDocument — content hash', () => {
 
     expect(await embedFile(deps, 'test/hash.md', null, 'given-hash')).toBe(2);
 
-    const points = upsertMock.mock.calls[0][0] as Array<{
+    const points = upsertMock.mock.calls[0][0] as {
       payload: Record<string, unknown>;
-    }>;
+    }[];
     // Chunk 0 is written as a claim, then finalised with the hash.
     expect(points.map((pt) => pt.payload.content_hash)).toEqual([
       undefined,
@@ -240,7 +240,7 @@ describe('embedAndUpsertDocument — embedding batch splitting (#186)', () => {
 
     // Verify all 150 points were upserted with correctly ordered vectors
     const allPoints = upsertMock.mock.calls.flatMap(
-      (call) => call[0] as Array<{ vector: number[] }>,
+      (call) => call[0] as { vector: number[] }[],
     );
     expect(allPoints).toHaveLength(150);
     // First point vector should be [0], 100th should be [99], 101st should be [100]

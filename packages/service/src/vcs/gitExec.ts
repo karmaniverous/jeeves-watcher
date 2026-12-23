@@ -75,8 +75,8 @@ export function getExecErrorFields(error: unknown): {
     return { message: String(error), stderr: '', stdout: '' };
   }
   const rec = error as unknown as Record<string, unknown>;
-  const stderr = typeof rec['stderr'] === 'string' ? rec['stderr'] : '';
-  const stdout = typeof rec['stdout'] === 'string' ? rec['stdout'] : '';
+  const stderr = typeof rec.stderr === 'string' ? rec.stderr : '';
+  const stdout = typeof rec.stdout === 'string' ? rec.stdout : '';
   return { message: error.message || '', stderr, stdout };
 }
 

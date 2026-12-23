@@ -1,17 +1,12 @@
 {
-  "extends": "../../tsconfig.json",
+  "extends": ["@karmaniverous/repo-tools/tsconfig/base.json"],
   "compilerOptions": {
+    "tsBuildInfoFile": "./.tsbuildinfo",
     "paths": {
       "@karmaniverous/jeeves-watcher-core": ["../core/src/index.ts"],
       "@karmaniverous/jeeves-watcher-sdk": ["../sdk/src/index.ts"]
-    },
-    "types": ["node"]
+    }
   },
-  "include": [
-    "src/**/*",
-    "scripts/**/*",
-    "rollup.config.ts",
-    "vitest.config.ts"
-  ],
-  "exclude": ["dist", "node_modules"]
+  "exclude": ["coverage", "dist", "docs", "node_modules"],
+  "include": ["**/*", ".release-it.ts"]
 }

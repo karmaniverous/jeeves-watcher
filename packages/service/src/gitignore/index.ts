@@ -149,7 +149,7 @@ export function createIsGitignored(
  * `.gitignore` chain in git repositories.
  */
 export class GitignoreFilter {
-  private repos: Map<string, RepoInfo> = new Map();
+  private repos = new Map<string, RepoInfo>();
 
   /**
    * Create a GitignoreFilter by scanning watched paths for `.gitignore` files.

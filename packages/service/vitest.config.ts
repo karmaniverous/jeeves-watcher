@@ -1,6 +1,12 @@
+/**
+ * Vitest config: the shared preset from `@karmaniverous/repo-tools`, testing
+ * against the other packages' source, with the service's test projects.
+ *
+ * @module
+ */
 import { fileURLToPath } from 'node:url';
 
-import { defineConfig } from 'vitest/config';
+import { createVitestConfig } from '@karmaniverous/repo-tools/vitest';
 
 /*
  * Test projects. `npm test` runs `unit`, then `io`, then `heavy`.
@@ -50,7 +56,8 @@ export const IO_TESTS = [
  */
 const IO_MAX_WORKERS = 4;
 
-export default defineConfig({
+export default createVitestConfig({
+  root: import.meta.dirname,
   resolve: {
     // Test against workspace source, never build output (dist/).
     alias: {
@@ -66,27 +73,18 @@ export default defineConfig({
     },
   },
   test: {
-    globals: true,
-    environment: 'node',
     globalSetup: ['./src/test/globalSetup.ts'],
     setupFiles: ['./src/test/setup.ts'],
     // Integration suites start a whole service (collection, indexes, API) in
     // beforeAll. On windows-latest that can exceed vitest's 10 s default
     // (seen in CI 2026-11-03), so hooks get 30 s; test timeouts are unchanged.
     hookTimeout: 30_000,
-    exclude: ['**/node_modules/**', '**/dist/**', '**/.rollup.cache/**'],
     projects: [
       {
         extends: true,
         test: {
           name: 'unit',
-          exclude: [
-            '**/node_modules/**',
-            '**/dist/**',
-            '**/.rollup.cache/**',
-            ...HEAVY_TESTS,
-            ...IO_TESTS,
-          ],
+          exclude: [...HEAVY_TESTS, ...IO_TESTS],
         },
       },
       {
@@ -96,12 +94,7 @@ export default defineConfig({
         test: {
           name: 'io',
           include: IO_TESTS,
-          exclude: [
-            '**/node_modules/**',
-            '**/dist/**',
-            '**/.rollup.cache/**',
-            ...HEAVY_TESTS,
-          ],
+          exclude: HEAVY_TESTS,
           maxWorkers: IO_MAX_WORKERS,
           // A plain `vitest run` (all projects) also runs unit, io, heavy in turn.
           sequence: { groupOrder: 1 },
@@ -121,9 +114,8 @@ export default defineConfig({
         },
       },
     ],
-    coverage: {
-      provider: 'v8',
-      reporter: ['text', 'lcov'],
-    },
+    // Off by default: `npm test` runs one project at a time, so each run would
+    // report the coverage of a part. For the whole, run `npx vitest run --coverage`.
+    coverage: { enabled: false },
   },
 });

@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Capture the 0.20.0 wire baseline (spec Design 2, D143).
  *
@@ -8,7 +7,7 @@
  * the records to `src/test/wire/wire-0.20.0.json`. The worktree is removed
  * afterwards, whether or not the capture succeeds.
  *
- * Usage (from packages/service): node scripts/capture-wire-0.20.0.mjs [--tag <tag>] [--out <path>]
+ * Usage (from packages/service): node scripts/capture-wire-0.20.0.ts [--tag <tag>] [--out <path>]
  *
  * The harness must stay portable to the tag: it may only import service
  * modules that already exist there.
@@ -24,8 +23,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -46,12 +45,17 @@ const out = resolve(values.out);
 /**
  * Run a command, inheriting stdio; `shell` lets npm/npx resolve on Windows.
  *
- * @param {string} cmd - Executable.
- * @param {string[]} args - Arguments.
- * @param {string} cwd - Working directory.
- * @param {Record<string, string>} [env] - Extra environment variables.
+ * @param cmd - Executable.
+ * @param args - Arguments.
+ * @param cwd - Working directory.
+ * @param env - Extra environment variables.
  */
-const run = (cmd, args, cwd, env = {}) =>
+const run = (
+  cmd: string,
+  args: string[],
+  cwd: string,
+  env: Record<string, string> = {},
+): Buffer =>
   execFileSync(cmd, args, {
     cwd,
     stdio: 'inherit',
@@ -86,9 +90,9 @@ try {
     join(worktree, 'packages', 'service'),
     { WIRE_RECORD: out, QDRANT_URL: '' },
   );
-  const records = JSON.parse(readFileSync(out, 'utf8'));
+  const records = JSON.parse(readFileSync(out, 'utf8')) as object;
   process.stdout.write(
-    `capture: wrote ${Object.keys(records).length} records\n`,
+    `capture: wrote ${String(Object.keys(records).length)} records\n`,
   );
 } finally {
   run('git', ['worktree', 'remove', '--force', worktree], repo);

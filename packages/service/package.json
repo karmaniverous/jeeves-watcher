@@ -44,29 +44,8 @@
   },
   "description": "Filesystem watcher that keeps a Qdrant vector store in sync with document changes",
   "devDependencies": {
-    "@dotenvx/dotenvx": "^2.38.2",
-    "@rollup/plugin-alias": "^6.1.0",
-    "@rollup/plugin-commonjs": "^29.1.2",
-    "@rollup/plugin-json": "^6.2.0",
-    "@rollup/plugin-node-resolve": "^16.1.0",
-    "@rollup/plugin-typescript": "^12.4.0",
-    "@types/fs-extra": "^11.0.4",
-    "@types/node": "^26.6.12",
     "@types/picomatch": "^4.0.3",
-    "@vitest/coverage-v8": "^5.1.2",
-    "cross-env": "^10.1.0",
-    "fs-extra": "^11.4.1",
-    "happy-dom": "^21.0.4",
-    "js-yaml": "^5.6.1",
-    "knip": "^6.57.0",
-    "release-it": "^21.3.0",
-    "rollup": "^4.71.1",
-    "rollup-plugin-dts": "^6.5.1",
-    "tslib": "^2.9.1",
-    "typedoc": "^0.28.20",
-    "typedoc-plugin-mdn-links": "^5.1.1",
-    "typedoc-plugin-replace-text": "^4.2.0",
-    "vitest": "^5.1.2"
+    "js-yaml": "^5.6.1"
   },
   "engines": {
     "node": ">=24.22.2"
@@ -102,65 +81,26 @@
   "publishConfig": {
     "access": "public"
   },
-  "release-it": {
-    "git": {
-      "changelog": "npx git-cliff --unreleased --strip header",
-      "commitMessage": "chore: release @karmaniverous/jeeves-watcher v${version}",
-      "requireBranch": "main",
-      "tagName": "service/${version}"
-    },
-    "github": {
-      "release": true,
-      "releaseName": "${name.split('/').pop()}@${version}",
-      "releaseNotes": "npx git-cliff --tag service/${version} --unreleased --strip header"
-    },
-    "hooks": {
-      "before:init": [
-        "node ../../scripts/check-core-range.mjs"
-      ],
-      "after:bump": [
-        "npm install --package-lock-only --ignore-scripts",
-        "git add ../../package-lock.json"
-      ],
-      "after:init": [
-        "npm run lint",
-        "npm run typecheck",
-        "npm run test",
-        "npm run build"
-      ],
-      "after:release": [
-        "git switch -c release/service/${version}",
-        "git push -u origin release/service/${version}",
-        "git switch ${branchName}"
-      ],
-      "before:npm:release": [
-        "npx git-cliff --tag service/${version} -o CHANGELOG.md",
-        "git add -A"
-      ]
-    },
-    "npm": {
-      "publish": true
-    }
-  },
   "repository": {
     "directory": "packages/service",
     "type": "git",
     "url": "git+https://github.com/karmaniverous/jeeves-watcher.git"
   },
   "scripts": {
-    "build": "npm run generate:schema && rimraf dist && cross-env NO_COLOR=1 rollup --config rollup.config.ts --configPlugin \"@rollup/plugin-typescript={paths:{}}\"",
-    "changelog": "git-cliff -o CHANGELOG.md",
+    "build": "npm run generate:schema && rimraf dist && rollup --config rollup.config.ts --configPlugin \"typescript={incremental:false,outputToFilesystem:false}\"",
     "check:parcel": "tsx scripts/check-parcel-binary.ts",
     "diagrams": "cd diagrams && plantuml -tpng -o ../assets -r .",
     "facet:gate": "tsx scripts/facet-gate.ts",
     "index-check:cost": "tsx scripts/index-check-cost.ts",
     "generate:schema": "tsx src/config/generate-schema.ts",
+    "test": "vitest run --project unit && vitest run --project io && vitest run --project heavy",
+    "wire:capture": "node scripts/capture-wire-0.20.0.ts",
     "lint": "eslint .",
     "lint:fix": "eslint --fix .",
-    "release": "dotenvx run -f .env.local -- release-it",
-    "release:pre": "dotenvx run -f .env.local -- release-it --no-git.requireBranch --github.preRelease --preRelease",
-    "test": "vitest run --project unit && vitest run --project io && vitest run --project heavy",
-    "wire:capture": "node scripts/capture-wire-0.20.0.mjs",
+    "verify": "npm run lint && npm run typecheck && npm run test && npm run build --if-present",
+    "changelog": "repo-tools changelog",
+    "release": "dotenvx run -f ../../.env.local -- release-it",
+    "release:pre": "dotenvx run -f ../../.env.local -- release-it --github.preRelease --preRelease --no-git.requireBranch",
     "typecheck": "tsc"
   },
   "type": "module",

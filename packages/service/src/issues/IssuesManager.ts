@@ -50,9 +50,7 @@ export class IssuesManager extends JsonFileStore<IssuesFile> {
     };
 
     // Append to or create the issues array for this document
-    if (!issues[key]) {
-      issues[key] = [];
-    }
+    issues[key] ??= [];
     issues[key].push(newIssue);
 
     this.save();

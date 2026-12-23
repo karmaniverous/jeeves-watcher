@@ -51,7 +51,7 @@ describe('createCatalogStatusSource', () => {
 
     const result = await source();
 
-    expect(result.body.health['initialScan']).toEqual({ running: true });
+    expect(result.body.health.initialScan).toEqual({ running: true });
   });
 
   it('reports degraded status when the vector store read fails', async () => {
@@ -66,7 +66,7 @@ describe('createCatalogStatusSource', () => {
     const result = await source();
 
     expect(result.body.status).toBe('degraded');
-    expect(result.body.health['error']).toBe('The health check failed.');
+    expect(result.body.health.error).toBe('The health check failed.');
   });
 });
 
@@ -97,7 +97,7 @@ describe('GET /status with a slow vector store (#317)', () => {
     const stale = await source(); // starts the hanging refresh
     expect(performance.now() - started).toBeLessThan(300);
     expect(stale.body.status).toBe('healthy');
-    expect(stale.body.health['collection']).toMatchObject({
+    expect(stale.body.health.collection).toMatchObject({
       pointCount: 7,
       ageMs: 5_000,
     });
@@ -105,7 +105,7 @@ describe('GET /status with a slow vector store (#317)', () => {
     now = 8_000;
     const slow = await source();
     expect(slow.body.status).toBe('degraded');
-    expect(slow.body.health['collection']).toMatchObject({
+    expect(slow.body.health.collection).toMatchObject({
       pointCount: 7,
       error: expect.stringContaining('taken over') as unknown,
     });
@@ -132,7 +132,7 @@ describe('GET /status with a slow vector store (#317)', () => {
     now = 5_000;
     const down = await source();
     expect(down.body.status).toBe('degraded');
-    expect(down.body.health['collection']).toMatchObject({
+    expect(down.body.health.collection).toMatchObject({
       pointCount: 7,
       error: COLLECTION_READ_FAILED,
     });
