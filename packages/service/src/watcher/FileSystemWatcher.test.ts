@@ -20,6 +20,21 @@ import type { IndexCheckView } from './indexCheck/view';
 
 let harness: WatcherHarness | undefined;
 
+/** The chokidar instance behind a started harness. */
+const chokidarOf = ({ watcher }: WatcherHarness) =>
+  (
+    watcher as unknown as {
+      running: {
+        source: {
+          watcher: {
+            emit: (event: string, error: unknown) => void;
+            options: { awaitWriteFinish: unknown };
+          };
+        };
+      };
+    }
+  ).running.source.watcher;
+
 afterEach(async () => {
   await harness?.close();
   harness = undefined;
@@ -122,6 +137,7 @@ describe('FileSystemWatcher (chokidar source, real filesystem)', () => {
     harness = await startWatcherHarness({
       watch: () => ({ stabilityThresholdMs: 0 }),
     });
+    expect(chokidarOf(harness).options.awaitWriteFinish).toBe(false);
     // Empty: creating a file and writing its content are two changes, and
     // without a stability wait the second can arrive as a modify.
     await harness.write('z.md', '');
@@ -150,14 +166,7 @@ describe('FileSystemWatcher (chokidar source, real filesystem)', () => {
 
   it('records a change-source error as a system failure', async () => {
     harness = await startWatcherHarness();
-    const source = (
-      harness.watcher as unknown as {
-        running: {
-          source: { watcher: { emit: (e: string, x: unknown) => void } };
-        };
-      }
-    ).running.source;
-    source.watcher.emit('error', new Error('EPERM'));
+    chokidarOf(harness).emit('error', new Error('EPERM'));
     expect(harness.watcher.systemHealth.currentBackoffMs).toBeGreaterThan(0);
   });
 
