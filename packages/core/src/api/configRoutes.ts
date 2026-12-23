@@ -99,8 +99,9 @@ export const validateConfigResponseSchema = z.object({
    */
   warnings: z.array(configIssueSchema).optional(),
   /**
-   * One result per test path, in order; absent when none was given, or the
-   * config is invalid or has no `inferenceRules`.
+   * One result per test path, in order. Absent when none was given or the
+   * config is invalid, and when `config` is omitted and the running config has
+   * no `inferenceRules`.
    */
   testResults: z
     .array(

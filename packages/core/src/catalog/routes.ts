@@ -18,7 +18,8 @@ export const bearer = {
 
 /**
  * Give catalog entries the field comments of jeeves's `CatalogEntry`, which
- * object literals would leave undocumented in TypeDoc.
+ * object literals would leave undocumented in TypeDoc. An entry must hold
+ * its fields outright: an optional one would come back as required.
  *
  * @param list - The entries.
  * @returns The same entries, their types unchanged.
