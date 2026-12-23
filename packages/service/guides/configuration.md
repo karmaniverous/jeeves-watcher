@@ -149,7 +149,7 @@ See [Inference Rules Guide](./inference-rules.md) for merge semantics and usage 
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `paths` | `(string \| { path, vcs? })[]` | **Required** | Glob patterns for files to watch (at least one). Supports picomatch syntax. An entry may be an object with a `path` glob and per-root `vcs` overrides (see [Version Control](./version-control.md#per-root-overrides)). |
+| `paths` | `(string \| { path, vcs?, respectGitignore? })[]` | **Required** | Glob patterns for files to watch (at least one). Supports picomatch syntax. An entry may be an object with a `path` glob and per-root `vcs` overrides (see [Version Control](./version-control.md#per-root-overrides)) or its own `respectGitignore` (see **Indexing gitignored files** below). |
 | `ignored` | `string[]` | `["**/node_modules/**"]` | Glob patterns to exclude from watching. Setting the key replaces the default, so list `**/node_modules/**` again if you need it. Change events under each watch root's own `.git` folder are always dropped, whatever this key says, so the watcher's VCS commits never become events. |
 | `debounceMs` | `number` | `300` | Events for the same file are collapsed until this long has passed since the last one (prevents re-embedding during rapid edits). |
 | `stabilityThresholdMs` | `number` | `500` | File must be stable (no size changes) for this long before processing. `0` processes at once. Files that reconciliation finds wait the same way, on one shared ticker. |
@@ -158,11 +158,35 @@ See [Inference Rules Guide](./inference-rules.md) for merge semantics and usage 
 | `changeSource` | `'parcel' \| 'chokidar'` | `parcel` | The local change source: `parcel` (`@parcel/watcher`, one native subscription per watch root) or `chokidar` (the manual switch, and the source when `usePolling` is on). There is no automatic fallback: if `@parcel/watcher` cannot load, the service refuses to start (or a reload refuses the rebuild and the running watcher stays) and the error names this switch. |
 | `reconcileIntervalMs` | `integer` | `900000` | How often (ms) each watch root is walked and compared with the watcher's inventory, to recover events the change source missed; `0` turns it off. Roots are staggered across the interval. A 110,000-file root walks in about 0.6 to 2.3 s; every walk shares one limit of 8 filesystem calls in flight (the service runs with `UV_THREADPOOL_SIZE` 16 unless set). |
 | `indexCheckOnStart` | `boolean` | `true` | After the start walk, delete the indexed documents of files gone from disk (deleted or moved away while the service was down); see **Index check at start** below. Read at start. |
-| `respectGitignore` | `boolean` | `true` | Skip files ignored by `.gitignore` in git repositories. Nested `.gitignore` files are respected within their subtree. Only applies to repos with a `.git` directory. |
+| `respectGitignore` | `boolean` | `true` | Skip files ignored by `.gitignore` in git repositories. Nested `.gitignore` files are respected within their subtree. Only applies to repos with a `.git` directory. A `paths` entry can override it for the files it matches; see **Indexing gitignored files** below. |
 | `moveDetection.enabled` | `boolean` | `true` | Treat an unlink followed by an add of the same content as a move: the points are re-keyed to the new path without re-embedding. Under parcel it also pairs a directory delete with a directory create (either order, within `bufferMs`) when at least 90% of the old subtree's files reappear at the same relative path and size: a renamed directory becomes one move per file. |
 | `moveDetection.bufferMs` | `integer` | `2000` | How long (ms, min 100) an unlink is held while waiting for a matching add before it is treated as a delete. |
 
 A config reload that changes `paths`, `ignored`, `moveDetection`, `respectGitignore`, `usePolling`, `pollIntervalMs`, `stabilityThresholdMs` or `changeSource` rebuilds the filesystem watcher with the new `watch` settings (values are compared after defaults, so writing a default out is no change). A rebuild walks every root again for its initial scan, so switching `changeSource` costs one full initial scan. Under parcel on Windows a rebuild is a restart: the service exits with code 75 and its service manager starts it with the new config (see [Deployment](./deployment.md#windows-nssm)). `reconcileIntervalMs` takes effect at once without a rebuild: a changed interval restarts the staggered schedule, an unchanged one leaves it running. `debounceMs` belongs to the file event queue and is read at startup only.
+
+**Indexing gitignored files (v0.25.0+).** To index files a `.gitignore` excludes, mark the path that matches them with `respectGitignore: false`; every other gitignored file stays out. For example, to index one installed package's guides beside a content folder:
+
+```json
+{
+  "watch": {
+    "paths": [
+      "/data/content/**/*.md",
+      {
+        "path": "/data/app/node_modules/@org/pkg/guides/**/*.md",
+        "respectGitignore": false,
+        "vcs": { "enabled": false }
+      }
+    ],
+    "ignored": ["/data/content/**/node_modules/**"]
+  }
+}
+```
+
+- `watch.ignored` always wins. Its default, `**/node_modules/**`, would exclude the path above, so the example sets a narrower list.
+- The override covers only the files the marked path matches. A file that several paths match is skipped as gitignored only if every one of them respects `.gitignore`.
+- An entry without the key takes `watch.respectGitignore`. An entry can also set `true` under `watch.respectGitignore: false`.
+- Keep the path narrow. The service logs one warning per path marked `false` that takes in files under a `node_modules` folder the path does not name (`/data/app/**/*.md`, or a `node_modules` nested in the one it names), with an example file. Narrow the path or add the folder to `watch.ignored`.
+- It changes indexing only; version control still follows git's own ignore rules. With `vcs.enabled` on, a marked path is a version-control root like any other, so the watcher would create a git repository in its folder: set `vcs.enabled: false` on the entry, as above, when that folder belongs to an installed package.
 
 **Reconciliation.** The watcher keeps an inventory of the files that pass its filters. A reconcile walks a directory and compares it with that inventory: a file missing from the inventory goes through the stability wait and is then added; an inventory file that `lstat` confirms gone is deleted; a file now filtered out but still on disk is left alone. A failed walk, an unreachable root, or a root walk that finds no files while the inventory holds some emits nothing, so an unmounted share never deletes its points (a subdirectory already gone is no failure: its files are checked one by one). Symlinked directories are not walked, so a missed event below one is not recovered. A file that both a reconcile and the change source report is enqueued once. Reconciles run periodically (`reconcileIntervalMs`) and for every directory created after the initial scan. Events under each root's own `.git` are always dropped, whatever `ignored` says. Under parcel on Linux each periodic reconcile first renews the root's subscription, which repairs the dead watches inotify leaves after a directory rename; with `reconcileIntervalMs: 0` that renewal is off too, and the service warns at start. `GET /status` reports the counts under `health.changeSource`.
 

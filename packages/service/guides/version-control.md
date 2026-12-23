@@ -35,7 +35,7 @@ Reverting a file restores its content from a historical commit via `git show`, t
 
 ### What Gets Versioned
 
-VCS receives the same file events as the embedding pipeline: files that match `watch.paths`, are not excluded by `watch.ignored` and (with the default `watch.respectGitignore: true`) are not git-ignored. Events reach VCS before extraction, so a file the watcher cannot embed (e.g. a binary or unsupported format matched by a watch glob) is still versioned. Version history and the vector index keep separate state.
+VCS receives the same file events as the embedding pipeline: files that match `watch.paths`, are not excluded by `watch.ignored` and (with the default `watch.respectGitignore: true`) are not git-ignored, unless their watch path [opts out](./configuration.md#watch-filesystem-watching) with its own `respectGitignore: false`. Events reach VCS before extraction, so a file the watcher cannot embed (e.g. a binary or unsupported format matched by a watch glob) is still versioned. Version history and the vector index keep separate state.
 
 An ignored path never fails a batch. Each batch is split by one tracked check (`git ls-files`): files git already tracks stage with `git add -u`, which records their changes even under an ignored folder (#279); new files are filtered by `git check-ignore` first, so a git-ignored new file is simply not added. Paths always reach git literally, so `a[1].md` never stands for `a1.md`.
 
@@ -697,11 +697,11 @@ Every git invocation made by the VCS subsystem passes `-c core.longpaths=true` (
 
 These are separate settings:
 
-- **`.gitignore`:** controls what git tracks and, with the default `watch.respectGitignore: true`, what the watcher indexes. Edit it yourself; the API no longer writes it (apart from the always-on entries below).
+- **`.gitignore`:** controls what git tracks and, with the default `watch.respectGitignore: true`, what the watcher indexes (a watch path can opt out). Edit it yourself; the API no longer writes it (apart from the always-on entries below).
 - **`.git/info/exclude`:** controls only what git tracks. Managed via `POST /vcs/exclude`.
 - **`watch.ignored`:** controls what the watcher monitors at all (for both embedding and versioning). Set in config.
 
-With the default `watch.respectGitignore: true`, the watcher skips `.gitignore`d files entirely, so such a file is neither embedded nor versioned. With `respectGitignore: false`, `.gitignore`d files are embedded, but see the [caution above](#what-gets-versioned) about versioning them.
+With the default `watch.respectGitignore: true`, the watcher skips `.gitignore`d files entirely, so such a file is neither embedded nor versioned. With `respectGitignore: false`, for the whole config or on the watch path that matches them, `.gitignore`d files are embedded, but see the [caution above](#what-gets-versioned) about versioning them.
 
 ### Always-On Entries
 

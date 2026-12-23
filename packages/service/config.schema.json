@@ -25,34 +25,34 @@
           "$ref": "#/definitions/__schema5"
         },
         "ignored": {
-          "$ref": "#/definitions/__schema55"
+          "$ref": "#/definitions/__schema56"
         },
         "pollIntervalMs": {
-          "$ref": "#/definitions/__schema57"
+          "$ref": "#/definitions/__schema58"
         },
         "usePolling": {
-          "$ref": "#/definitions/__schema59"
+          "$ref": "#/definitions/__schema60"
         },
         "changeSource": {
-          "$ref": "#/definitions/__schema61"
+          "$ref": "#/definitions/__schema62"
         },
         "debounceMs": {
-          "$ref": "#/definitions/__schema63"
+          "$ref": "#/definitions/__schema64"
         },
         "stabilityThresholdMs": {
-          "$ref": "#/definitions/__schema65"
+          "$ref": "#/definitions/__schema66"
         },
         "reconcileIntervalMs": {
-          "$ref": "#/definitions/__schema67"
+          "$ref": "#/definitions/__schema68"
         },
         "indexCheckOnStart": {
-          "$ref": "#/definitions/__schema69"
+          "$ref": "#/definitions/__schema70"
         },
         "respectGitignore": {
-          "$ref": "#/definitions/__schema71"
+          "$ref": "#/definitions/__schema72"
         },
         "moveDetection": {
-          "$ref": "#/definitions/__schema73"
+          "$ref": "#/definitions/__schema74"
         }
       },
       "required": [
@@ -64,7 +64,7 @@
       "description": "Configuration file watch settings.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema77"
+          "$ref": "#/definitions/__schema78"
         }
       ]
     },
@@ -72,46 +72,46 @@
       "type": "object",
       "properties": {
         "provider": {
-          "$ref": "#/definitions/__schema81"
+          "$ref": "#/definitions/__schema82"
         },
         "model": {
-          "$ref": "#/definitions/__schema83"
+          "$ref": "#/definitions/__schema84"
         },
         "chunkSize": {
-          "$ref": "#/definitions/__schema85"
+          "$ref": "#/definitions/__schema86"
         },
         "chunkOverlap": {
-          "$ref": "#/definitions/__schema87"
+          "$ref": "#/definitions/__schema88"
         },
         "dimensions": {
-          "$ref": "#/definitions/__schema89"
+          "$ref": "#/definitions/__schema90"
         },
         "region": {
-          "$ref": "#/definitions/__schema91"
+          "$ref": "#/definitions/__schema92"
         },
         "inferenceProfileArn": {
-          "$ref": "#/definitions/__schema93"
+          "$ref": "#/definitions/__schema94"
         },
         "format": {
-          "$ref": "#/definitions/__schema95"
+          "$ref": "#/definitions/__schema96"
         },
         "batchSize": {
-          "$ref": "#/definitions/__schema97"
+          "$ref": "#/definitions/__schema98"
         },
         "apiKey": {
-          "$ref": "#/definitions/__schema99"
+          "$ref": "#/definitions/__schema100"
         },
         "rateLimitPerMinute": {
-          "$ref": "#/definitions/__schema101"
+          "$ref": "#/definitions/__schema102"
         },
         "tokensPerMinute": {
-          "$ref": "#/definitions/__schema103"
+          "$ref": "#/definitions/__schema104"
         },
         "concurrency": {
-          "$ref": "#/definitions/__schema105"
+          "$ref": "#/definitions/__schema106"
         },
         "alertUrl": {
-          "$ref": "#/definitions/__schema107"
+          "$ref": "#/definitions/__schema108"
         }
       },
       "description": "Embedding model configuration."
@@ -120,16 +120,16 @@
       "type": "object",
       "properties": {
         "url": {
-          "$ref": "#/definitions/__schema109"
-        },
-        "collectionName": {
           "$ref": "#/definitions/__schema110"
         },
-        "apiKey": {
+        "collectionName": {
           "$ref": "#/definitions/__schema111"
         },
+        "apiKey": {
+          "$ref": "#/definitions/__schema112"
+        },
         "payloadIndexes": {
-          "$ref": "#/definitions/__schema113"
+          "$ref": "#/definitions/__schema114"
         }
       },
       "required": [
@@ -142,7 +142,7 @@
       "description": "API server configuration.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema122"
+          "$ref": "#/definitions/__schema123"
         }
       ]
     },
@@ -150,7 +150,7 @@
       "description": "Directory for persistent state files (issues.json, values.v8, enrichments.sqlite). Defaults to .jeeves-metadata.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema127"
+          "$ref": "#/definitions/__schema128"
         }
       ]
     },
@@ -158,7 +158,7 @@
       "description": "Rules for inferring metadata from file attributes. Each entry may be an inline rule object or a file path to a JSON rule file (resolved relative to config directory).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema128"
+          "$ref": "#/definitions/__schema129"
         }
       ]
     },
@@ -166,7 +166,7 @@
       "description": "Reusable named JsonMap transformations (inline definition or .json file path resolved relative to config directory).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema155"
+          "$ref": "#/definitions/__schema156"
         }
       ]
     },
@@ -174,7 +174,7 @@
       "description": "Named reusable Handlebars templates (inline strings or .hbs/.handlebars file paths).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema156"
+          "$ref": "#/definitions/__schema157"
         }
       ]
     },
@@ -182,7 +182,7 @@
       "description": "Custom Handlebars helper registration.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema157"
+          "$ref": "#/definitions/__schema158"
         }
       ]
     },
@@ -190,7 +190,7 @@
       "description": "Custom JsonMap lib function registration.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema158"
+          "$ref": "#/definitions/__schema159"
         }
       ]
     },
@@ -198,7 +198,7 @@
       "description": "Reindex configuration.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema159"
+          "$ref": "#/definitions/__schema160"
         }
       ]
     },
@@ -206,7 +206,7 @@
       "description": "Search configuration including score thresholds and hybrid search.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema161"
+          "$ref": "#/definitions/__schema162"
         }
       ]
     },
@@ -214,7 +214,7 @@
       "description": "VCS configuration for git-backed version control of watched content.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema162"
+          "$ref": "#/definitions/__schema163"
         }
       ]
     },
@@ -222,17 +222,17 @@
       "description": "Processing ceilings: a document over one has its points deleted and a too_large issue recorded. Read per document.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema163"
+          "$ref": "#/definitions/__schema164"
         }
       ]
     },
     "sources": {
       "type": "object",
       "propertyNames": {
-        "$ref": "#/definitions/__schema165"
+        "$ref": "#/definitions/__schema166"
       },
       "additionalProperties": {
-        "$ref": "#/definitions/__schema166"
+        "$ref": "#/definitions/__schema167"
       },
       "description": "Named sources for non-file documents, retrieved by callback. Keys are source names used in <name>://<id> references. Read at startup only."
     },
@@ -240,7 +240,7 @@
       "description": "Logging configuration.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema170"
+          "$ref": "#/definitions/__schema171"
         }
       ]
     },
@@ -248,7 +248,7 @@
       "description": "Timeout in milliseconds for graceful shutdown.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema176"
+          "$ref": "#/definitions/__schema177"
         }
       ]
     },
@@ -256,7 +256,7 @@
       "description": "Maximum consecutive system-level failures before triggering fatal error. Default: Infinity.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema177"
+          "$ref": "#/definitions/__schema178"
         }
       ]
     },
@@ -264,7 +264,7 @@
       "description": "Maximum backoff delay in milliseconds for system errors. Default: 60000. Embedding 429s: max(maxBackoffMs, 65000) caps the computed backoff and is the longest requested delay waited for; a longer one fails fast.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema178"
+          "$ref": "#/definitions/__schema179"
         }
       ]
     }
@@ -359,6 +359,14 @@
               "allOf": [
                 {
                   "$ref": "#/definitions/__schema7"
+                }
+              ]
+            },
+            "respectGitignore": {
+              "description": "Override of watch.respectGitignore for the files this path matches: false indexes them even when a .gitignore excludes them. watch.ignored still applies. A file several paths match is skipped as gitignored only if every one of them respects .gitignore. Default: watch.respectGitignore.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema55"
                 }
               ]
             }
@@ -836,125 +844,128 @@
       "type": "string"
     },
     "__schema55": {
+      "type": "boolean"
+    },
+    "__schema56": {
       "default": [
         "**/node_modules/**"
       ],
       "description": "Glob patterns to exclude from watching (e.g., \"**/node_modules/**\").",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema56"
+          "$ref": "#/definitions/__schema57"
         }
       ]
     },
-    "__schema56": {
+    "__schema57": {
       "type": "array",
       "items": {
         "type": "string"
       }
     },
-    "__schema57": {
+    "__schema58": {
       "description": "Polling interval in milliseconds when usePolling is enabled.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema58"
+          "$ref": "#/definitions/__schema59"
         }
       ]
     },
-    "__schema58": {
+    "__schema59": {
       "type": "number"
     },
-    "__schema59": {
+    "__schema60": {
       "description": "Use polling instead of native file system events (for network drives).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema60"
+          "$ref": "#/definitions/__schema61"
         }
       ]
     },
-    "__schema60": {
+    "__schema61": {
       "type": "boolean"
     },
-    "__schema61": {
+    "__schema62": {
       "description": "Local change source: \"parcel\" (@parcel/watcher, one native subscription per watch root; the default) or \"chokidar\" (the manual switch). usePolling: true forces chokidar. A reload that changes it rebuilds the watcher; if @parcel/watcher cannot load, the service refuses to start (or a reload refuses the rebuild) naming this switch.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema62"
+          "$ref": "#/definitions/__schema63"
         }
       ]
     },
-    "__schema62": {
+    "__schema63": {
       "type": "string",
       "enum": [
         "parcel",
         "chokidar"
       ]
     },
-    "__schema63": {
+    "__schema64": {
       "description": "Debounce delay in milliseconds for file change events.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema64"
+          "$ref": "#/definitions/__schema65"
         }
       ]
     },
-    "__schema64": {
+    "__schema65": {
       "type": "number"
     },
-    "__schema65": {
+    "__schema66": {
       "description": "Time in milliseconds a file must remain unchanged before processing.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema66"
+          "$ref": "#/definitions/__schema67"
         }
       ]
     },
-    "__schema66": {
+    "__schema67": {
       "type": "number"
     },
-    "__schema67": {
+    "__schema68": {
       "description": "Interval in milliseconds between periodic reconciliations of each watch root against the inventory (default 900000, 15 minutes); 0 disables them. A reload changes it without rebuilding the watcher.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema68"
+          "$ref": "#/definitions/__schema69"
         }
       ]
     },
-    "__schema68": {
+    "__schema69": {
       "type": "integer",
       "minimum": 0,
       "maximum": 9007199254740991
     },
-    "__schema69": {
+    "__schema70": {
       "description": "After the start walk, delete the indexed file documents under each available watch root whose files are gone (deleted or moved away while the service was down). Default: true. A root where more than 10% of its indexed documents (once more than 20 are missing) or more than 1,000 are missing is left alone (run reindex prune deliberately). Read at start.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema70"
+          "$ref": "#/definitions/__schema71"
         }
       ]
     },
-    "__schema70": {
+    "__schema71": {
       "type": "boolean"
     },
-    "__schema71": {
+    "__schema72": {
       "description": "Skip files ignored by .gitignore in git repositories. Only applies to repos with a .git directory. Default: true.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema72"
+          "$ref": "#/definitions/__schema73"
         }
       ]
     },
-    "__schema72": {
+    "__schema73": {
       "type": "boolean"
     },
-    "__schema73": {
+    "__schema74": {
       "description": "Move detection: correlate unlink+add events as file moves to avoid re-embedding.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema74"
+          "$ref": "#/definitions/__schema75"
         }
       ]
     },
-    "__schema74": {
+    "__schema75": {
       "type": "object",
       "properties": {
         "enabled": {
@@ -962,7 +973,7 @@
           "description": "Enable move detection via content hash correlation.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema75"
+              "$ref": "#/definitions/__schema76"
             }
           ]
         },
@@ -971,28 +982,28 @@
           "description": "How long (ms) to buffer unlink events before treating as deletes.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema76"
+              "$ref": "#/definitions/__schema77"
             }
           ]
         }
       }
     },
-    "__schema75": {
+    "__schema76": {
       "type": "boolean"
     },
-    "__schema76": {
+    "__schema77": {
       "type": "integer",
       "minimum": 100,
       "maximum": 9007199254740991
     },
-    "__schema77": {
+    "__schema78": {
       "type": "object",
       "properties": {
         "enabled": {
           "description": "Enable automatic reloading when config file changes.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema78"
+              "$ref": "#/definitions/__schema79"
             }
           ]
         },
@@ -1000,7 +1011,7 @@
           "description": "Debounce delay in milliseconds for config file change detection.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema79"
+              "$ref": "#/definitions/__schema80"
             }
           ]
         },
@@ -1008,19 +1019,19 @@
           "description": "Reindex scope triggered on config change. Default: issues.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema80"
+              "$ref": "#/definitions/__schema81"
             }
           ]
         }
       }
     },
-    "__schema78": {
+    "__schema79": {
       "type": "boolean"
     },
-    "__schema79": {
+    "__schema80": {
       "type": "number"
     },
-    "__schema80": {
+    "__schema81": {
       "type": "string",
       "enum": [
         "issues",
@@ -1028,219 +1039,219 @@
         "rules"
       ]
     },
-    "__schema81": {
+    "__schema82": {
       "default": "gemini",
       "description": "Embedding provider name: \"gemini\" or \"bedrock\" (Amazon Bedrock, through the AWS credential chain). Default: \"gemini\".",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema82"
+          "$ref": "#/definitions/__schema83"
         }
       ]
     },
-    "__schema82": {
+    "__schema83": {
       "type": "string"
     },
-    "__schema83": {
+    "__schema84": {
       "default": "gemini-embedding-001",
       "description": "Embedding model identifier for the provider: for \"bedrock\", a Bedrock model id or system inference profile id (e.g. \"cohere.embed-v4:0\", \"us.cohere.embed-v4:0\"), which must be set. Recorded on the collection. Default: \"gemini-embedding-001\".",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema84"
+          "$ref": "#/definitions/__schema85"
         }
       ]
     },
-    "__schema84": {
+    "__schema85": {
       "type": "string"
     },
-    "__schema85": {
+    "__schema86": {
       "description": "Maximum chunk size in characters for text splitting.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema86"
+          "$ref": "#/definitions/__schema87"
         }
       ]
     },
-    "__schema86": {
+    "__schema87": {
       "type": "number"
     },
-    "__schema87": {
+    "__schema88": {
       "description": "Character overlap between consecutive chunks.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema88"
+          "$ref": "#/definitions/__schema89"
         }
       ]
     },
-    "__schema88": {
+    "__schema89": {
       "type": "number"
     },
-    "__schema89": {
+    "__schema90": {
       "description": "Embedding vector dimensions (must match model output). Default: 3072; 1536 for provider \"bedrock\".",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema90"
+          "$ref": "#/definitions/__schema91"
         }
       ]
     },
-    "__schema90": {
+    "__schema91": {
       "type": "number"
     },
-    "__schema91": {
+    "__schema92": {
       "description": "AWS region of the Bedrock endpoint (provider \"bedrock\" only). Default: the region in inferenceProfileArn, else AWS_REGION, else AWS_DEFAULT_REGION, else the AWS profile's region, else (on EC2) the instance's region. Must agree with inferenceProfileArn when both are set.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema92"
+          "$ref": "#/definitions/__schema93"
         }
       ]
     },
-    "__schema92": {
+    "__schema93": {
       "type": "string",
       "minLength": 1
     },
-    "__schema93": {
+    "__schema94": {
       "description": "Bedrock inference profile ARN (provider \"bedrock\" only). When set, every request is sent to it instead of to model, so spend is metered by the profile's tags; model still names the model recorded on the collection.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema94"
+          "$ref": "#/definitions/__schema95"
         }
       ]
     },
-    "__schema94": {
+    "__schema95": {
       "type": "string",
       "pattern": "^arn:aws[\\w-]*:bedrock:[a-z0-9-]+:\\d{12}:"
     },
-    "__schema95": {
+    "__schema96": {
       "description": "Request and response shape of the Bedrock embedding model (provider \"bedrock\" only). \"cohere\": Cohere Embed v4. Default: \"cohere\" when model contains \"cohere.embed\"; otherwise required.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema96"
+          "$ref": "#/definitions/__schema97"
         }
       ]
     },
-    "__schema96": {
+    "__schema97": {
       "type": "string",
       "enum": [
         "cohere"
       ]
     },
-    "__schema97": {
+    "__schema98": {
       "description": "Most texts sent in one Bedrock request (provider \"bedrock\" only); a larger call is sent as several requests in order. Default: 96, Cohere Embed v4's limit.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema98"
+          "$ref": "#/definitions/__schema99"
         }
       ]
     },
-    "__schema98": {
+    "__schema99": {
       "type": "integer",
       "exclusiveMinimum": 0,
       "maximum": 9007199254740991
     },
-    "__schema99": {
+    "__schema100": {
       "description": "API key for embedding provider (supports ${ENV_VAR} substitution).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema100"
+          "$ref": "#/definitions/__schema101"
         }
       ]
     },
-    "__schema100": {
+    "__schema101": {
       "type": "string"
     },
-    "__schema101": {
+    "__schema102": {
       "description": "Maximum embeddings (items: texts embedded, not HTTP requests) per minute, shared by every caller; no 60 s span holds more, and a larger batch is split. Set a little under the provider's per-minute embedding quota. 0 disables the limit. Changes apply on reload without a restart. Default: 4000.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema102"
+          "$ref": "#/definitions/__schema103"
         }
       ]
     },
-    "__schema102": {
+    "__schema103": {
       "type": "number"
     },
-    "__schema103": {
+    "__schema104": {
       "description": "Maximum input tokens embedded per minute, shared by every caller; no 60 s span holds more, and a larger batch is split. A request's tokens are estimated at 4 characters a token, then replaced by the count the provider reports (Bedrock). Set a little under this instance's share of the provider's tokens-per-minute quota. Changes apply on reload without a restart. Default: unset (no token limit).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema104"
+          "$ref": "#/definitions/__schema105"
         }
       ]
     },
-    "__schema104": {
+    "__schema105": {
       "type": "integer",
       "exclusiveMinimum": 0,
       "maximum": 9007199254740991
     },
-    "__schema105": {
+    "__schema106": {
       "description": "Maximum concurrent embedding requests (files and source documents in flight at once). Changes apply on reload without a restart.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema106"
+          "$ref": "#/definitions/__schema107"
         }
       ]
     },
-    "__schema106": {
+    "__schema107": {
       "type": "number"
     },
-    "__schema107": {
+    "__schema108": {
       "description": "URL that receives a POST when embedding health turns failing (embedding_failed) or recovers (embedding_recovered). The body is unsigned and sent without credentials: use a private endpoint. Read at each transition.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema108"
+          "$ref": "#/definitions/__schema109"
         }
       ]
-    },
-    "__schema108": {
-      "type": "string",
-      "format": "uri"
     },
     "__schema109": {
       "type": "string",
-      "description": "Qdrant server URL (e.g., \"http://localhost:6333\")."
+      "format": "uri"
     },
     "__schema110": {
       "type": "string",
-      "description": "Qdrant collection name for vector storage."
+      "description": "Qdrant server URL (e.g., \"http://localhost:6333\")."
     },
     "__schema111": {
+      "type": "string",
+      "description": "Qdrant collection name for vector storage."
+    },
+    "__schema112": {
       "description": "Qdrant API key for authentication (supports ${ENV_VAR} substitution).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema112"
+          "$ref": "#/definitions/__schema113"
         }
       ]
     },
-    "__schema112": {
+    "__schema113": {
       "type": "string"
     },
-    "__schema113": {
+    "__schema114": {
       "description": "Qdrant payload indexes created at startup when missing (never dropped). Each field at most once; source and source_rule are always indexed and cannot be listed. Default: none.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema114"
+          "$ref": "#/definitions/__schema115"
         }
       ]
     },
-    "__schema114": {
+    "__schema115": {
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema115"
+        "$ref": "#/definitions/__schema116"
       }
     },
-    "__schema115": {
+    "__schema116": {
       "type": "object",
       "properties": {
         "field": {
-          "$ref": "#/definitions/__schema116"
-        },
-        "type": {
           "$ref": "#/definitions/__schema117"
         },
-        "isTenant": {
+        "type": {
           "$ref": "#/definitions/__schema118"
         },
+        "isTenant": {
+          "$ref": "#/definitions/__schema119"
+        },
         "isPrincipal": {
-          "$ref": "#/definitions/__schema120"
+          "$ref": "#/definitions/__schema121"
         }
       },
       "required": [
@@ -1248,12 +1259,12 @@
         "type"
       ]
     },
-    "__schema116": {
+    "__schema117": {
       "type": "string",
       "minLength": 1,
       "description": "Payload field name to index."
     },
-    "__schema117": {
+    "__schema118": {
       "type": "string",
       "enum": [
         "keyword",
@@ -1266,36 +1277,36 @@
       ],
       "description": "Qdrant payload index type."
     },
-    "__schema118": {
+    "__schema119": {
       "description": "Qdrant is_tenant: optimise storage for per-tenant filtering (keyword/uuid only).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema119"
+          "$ref": "#/definitions/__schema120"
         }
       ]
     },
-    "__schema119": {
+    "__schema120": {
       "type": "boolean"
     },
-    "__schema120": {
+    "__schema121": {
       "description": "Qdrant is_principal: optimise storage for range filtering (integer/float/datetime only).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema121"
+          "$ref": "#/definitions/__schema122"
         }
       ]
     },
-    "__schema121": {
+    "__schema122": {
       "type": "boolean"
     },
-    "__schema122": {
+    "__schema123": {
       "type": "object",
       "properties": {
         "host": {
           "description": "Host address for API server (e.g., \"127.0.0.1\", \"0.0.0.0\").",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema123"
+              "$ref": "#/definitions/__schema124"
             }
           ]
         },
@@ -1303,7 +1314,7 @@
           "description": "Port for API server (e.g., 1936).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema124"
+              "$ref": "#/definitions/__schema125"
             }
           ]
         },
@@ -1311,7 +1322,7 @@
           "description": "TTL in milliseconds for caching read-heavy endpoints (e.g., /status, /config). Default: 30000.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema125"
+              "$ref": "#/definitions/__schema126"
             }
           ]
         },
@@ -1319,29 +1330,29 @@
           "description": "Bearer API key required on every route except GET /status (supports ${ENV_VAR} substitution). Must be non-empty. Unset: no authentication. Read at startup only.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema126"
+              "$ref": "#/definitions/__schema127"
             }
           ]
         }
       }
     },
-    "__schema123": {
-      "type": "string"
-    },
     "__schema124": {
-      "type": "number"
+      "type": "string"
     },
     "__schema125": {
       "type": "number"
     },
     "__schema126": {
+      "type": "number"
+    },
+    "__schema127": {
       "type": "string",
       "minLength": 1
     },
-    "__schema127": {
+    "__schema128": {
       "type": "string"
     },
-    "__schema128": {
+    "__schema129": {
       "type": "array",
       "items": {
         "anyOf": [
@@ -1349,28 +1360,28 @@
             "type": "object",
             "properties": {
               "name": {
-                "$ref": "#/definitions/__schema129"
-              },
-              "description": {
                 "$ref": "#/definitions/__schema130"
               },
-              "match": {
+              "description": {
                 "$ref": "#/definitions/__schema131"
               },
+              "match": {
+                "$ref": "#/definitions/__schema132"
+              },
               "schema": {
-                "$ref": "#/definitions/__schema134"
+                "$ref": "#/definitions/__schema135"
               },
               "map": {
-                "$ref": "#/definitions/__schema136"
+                "$ref": "#/definitions/__schema137"
               },
               "template": {
-                "$ref": "#/definitions/__schema140"
+                "$ref": "#/definitions/__schema141"
               },
               "render": {
-                "$ref": "#/definitions/__schema142"
+                "$ref": "#/definitions/__schema143"
               },
               "renderAs": {
-                "$ref": "#/definitions/__schema153"
+                "$ref": "#/definitions/__schema154"
               }
             },
             "required": [
@@ -1385,39 +1396,39 @@
         ]
       }
     },
-    "__schema129": {
+    "__schema130": {
       "type": "string",
       "minLength": 1,
       "description": "Unique name identifying this inference rule."
     },
-    "__schema130": {
+    "__schema131": {
       "type": "string",
       "minLength": 1,
       "description": "Human-readable description of what this rule does."
     },
-    "__schema131": {
+    "__schema132": {
       "type": "object",
       "propertyNames": {
-        "$ref": "#/definitions/__schema132"
+        "$ref": "#/definitions/__schema133"
       },
       "additionalProperties": {
-        "$ref": "#/definitions/__schema133"
+        "$ref": "#/definitions/__schema134"
       },
       "description": "JSON Schema object to match against file attributes."
     },
-    "__schema132": {
+    "__schema133": {
       "type": "string"
     },
-    "__schema133": {},
-    "__schema134": {
+    "__schema134": {},
+    "__schema135": {
       "description": "Array of schema references (named schema refs or inline objects) merged left-to-right.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema135"
+          "$ref": "#/definitions/__schema136"
         }
       ]
     },
-    "__schema135": {
+    "__schema136": {
       "type": "array",
       "items": {
         "anyOf": [
@@ -1431,25 +1442,25 @@
         ]
       }
     },
-    "__schema136": {
+    "__schema137": {
       "description": "JsonMap transformation (inline definition, named map reference, or .json file path).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema137"
+          "$ref": "#/definitions/__schema138"
         }
       ]
     },
-    "__schema137": {
+    "__schema138": {
       "anyOf": [
         {
-          "$ref": "#/definitions/__schema138"
+          "$ref": "#/definitions/__schema139"
         },
         {
           "type": "string"
         }
       ]
     },
-    "__schema138": {
+    "__schema139": {
       "anyOf": [
         {
           "type": [
@@ -1467,7 +1478,7 @@
           "additionalProperties": {
             "anyOf": [
               {
-                "$ref": "#/definitions/__schema138"
+                "$ref": "#/definitions/__schema139"
               },
               {
                 "type": "object",
@@ -1475,12 +1486,12 @@
                   "$": {
                     "anyOf": [
                       {
-                        "$ref": "#/definitions/__schema139"
+                        "$ref": "#/definitions/__schema140"
                       },
                       {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/__schema139"
+                          "$ref": "#/definitions/__schema140"
                         }
                       }
                     ]
@@ -1496,12 +1507,12 @@
         {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema138"
+            "$ref": "#/definitions/__schema139"
           }
         }
       ]
     },
-    "__schema139": {
+    "__schema140": {
       "type": "object",
       "properties": {
         "method": {
@@ -1526,39 +1537,39 @@
         "params"
       ]
     },
-    "__schema140": {
+    "__schema141": {
       "description": "Handlebars content template (inline string, named ref, or .hbs/.handlebars file path).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema141"
+          "$ref": "#/definitions/__schema142"
         }
       ]
     },
-    "__schema141": {
+    "__schema142": {
       "type": "string"
     },
-    "__schema142": {
+    "__schema143": {
       "description": "Declarative render configuration for frontmatter + structured Markdown output (mutually exclusive with template).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema143"
+          "$ref": "#/definitions/__schema144"
         }
       ]
     },
-    "__schema143": {
+    "__schema144": {
       "type": "object",
       "properties": {
         "frontmatter": {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema144"
+            "$ref": "#/definitions/__schema145"
           },
           "description": "Keys or glob patterns to include as YAML frontmatter. Supports picomatch globs (e.g. \"*\") and \"!\"-prefixed exclusion patterns (e.g. \"!_*\"). Explicit names preserve declaration order; glob-matched keys are sorted alphabetically."
         },
         "body": {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema145"
+            "$ref": "#/definitions/__schema146"
           },
           "description": "Ordered markdown body sections."
         }
@@ -1568,11 +1579,11 @@
         "body"
       ]
     },
-    "__schema144": {
+    "__schema145": {
       "type": "string",
       "minLength": 1
     },
-    "__schema145": {
+    "__schema146": {
       "type": "object",
       "properties": {
         "path": {
@@ -1590,7 +1601,7 @@
           "description": "Override heading text.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema146"
+              "$ref": "#/definitions/__schema147"
             }
           ]
         },
@@ -1598,7 +1609,7 @@
           "description": "Name of a registered Handlebars helper used as a format handler.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema147"
+              "$ref": "#/definitions/__schema148"
             }
           ]
         },
@@ -1606,7 +1617,7 @@
           "description": "Additional args passed to the format helper.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema148"
+              "$ref": "#/definitions/__schema149"
             }
           ]
         },
@@ -1614,7 +1625,7 @@
           "description": "If true, the value at path is treated as an array and iterated.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema149"
+              "$ref": "#/definitions/__schema150"
             }
           ]
         },
@@ -1622,7 +1633,7 @@
           "description": "Handlebars template string for per-item heading text (used when each=true).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema150"
+              "$ref": "#/definitions/__schema151"
             }
           ]
         },
@@ -1630,7 +1641,7 @@
           "description": "Key path within each item to use as renderable content (used when each=true).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema151"
+              "$ref": "#/definitions/__schema152"
             }
           ]
         },
@@ -1638,7 +1649,7 @@
           "description": "Key path within each item to sort by (used when each=true).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema152"
+              "$ref": "#/definitions/__schema153"
             }
           ]
         }
@@ -1648,21 +1659,18 @@
         "heading"
       ]
     },
-    "__schema146": {
-      "type": "string"
-    },
     "__schema147": {
       "type": "string"
     },
     "__schema148": {
+      "type": "string"
+    },
+    "__schema149": {
       "type": "array",
       "items": {}
     },
-    "__schema149": {
-      "type": "boolean"
-    },
     "__schema150": {
-      "type": "string"
+      "type": "boolean"
     },
     "__schema151": {
       "type": "string"
@@ -1671,18 +1679,21 @@
       "type": "string"
     },
     "__schema153": {
+      "type": "string"
+    },
+    "__schema154": {
       "description": "Output file extension override (without dot). Requires template or render.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema154"
+          "$ref": "#/definitions/__schema155"
         }
       ]
     },
-    "__schema154": {
+    "__schema155": {
       "type": "string",
       "pattern": "^[a-z0-9]{1,10}$"
     },
-    "__schema155": {
+    "__schema156": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -1690,7 +1701,7 @@
       "additionalProperties": {
         "anyOf": [
           {
-            "$ref": "#/definitions/__schema138"
+            "$ref": "#/definitions/__schema139"
           },
           {
             "type": "string"
@@ -1701,7 +1712,7 @@
               "map": {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/__schema138"
+                    "$ref": "#/definitions/__schema139"
                   },
                   {
                     "type": "string"
@@ -1719,7 +1730,7 @@
         ]
       }
     },
-    "__schema156": {
+    "__schema157": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -1746,26 +1757,6 @@
         ]
       }
     },
-    "__schema157": {
-      "type": "object",
-      "propertyNames": {
-        "type": "string"
-      },
-      "additionalProperties": {
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "path"
-        ]
-      }
-    },
     "__schema158": {
       "type": "object",
       "propertyNames": {
@@ -1788,6 +1779,26 @@
     },
     "__schema159": {
       "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    "__schema160": {
+      "type": "object",
       "properties": {
         "callbackUrl": {
           "type": "string",
@@ -1798,18 +1809,18 @@
           "description": "Maximum concurrent file operations during reindex (default 50).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema160"
+              "$ref": "#/definitions/__schema161"
             }
           ]
         }
       }
     },
-    "__schema160": {
+    "__schema161": {
       "type": "integer",
       "minimum": 1,
       "maximum": 9007199254740991
     },
-    "__schema161": {
+    "__schema162": {
       "type": "object",
       "properties": {
         "scoreThresholds": {
@@ -1854,7 +1865,7 @@
         }
       }
     },
-    "__schema162": {
+    "__schema163": {
       "type": "object",
       "properties": {
         "enabled": {
@@ -1895,7 +1906,7 @@
         }
       }
     },
-    "__schema163": {
+    "__schema164": {
       "type": "object",
       "properties": {
         "maxFileBytes": {
@@ -1910,7 +1921,7 @@
           "description": "Most chunks one document (file or source) may split into; more has its points deleted and a too_large issue recorded. Default: 5000.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema164"
+              "$ref": "#/definitions/__schema165"
             }
           ]
         },
@@ -1924,17 +1935,17 @@
         }
       }
     },
-    "__schema164": {
+    "__schema165": {
       "type": "integer",
       "minimum": 1,
       "maximum": 9007199254740991
     },
-    "__schema165": {
+    "__schema166": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]{1,31}$",
       "description": "Source name: lowercase letter, then 1-31 of [a-z0-9-]."
     },
-    "__schema166": {
+    "__schema167": {
       "type": "object",
       "properties": {
         "url": {
@@ -1946,7 +1957,7 @@
           "description": "Headers sent with every callback request (supports ${ENV_VAR} substitution).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema167"
+              "$ref": "#/definitions/__schema168"
             }
           ]
         },
@@ -1955,7 +1966,7 @@
           "description": "Callback timeout in milliseconds. Default: 10000.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema168"
+              "$ref": "#/definitions/__schema169"
             }
           ]
         },
@@ -1964,7 +1975,7 @@
           "description": "Maximum parallel callbacks for this source (e.g. during reindex). Default: 8.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema169"
+              "$ref": "#/definitions/__schema170"
             }
           ]
         }
@@ -1973,7 +1984,7 @@
         "url"
       ]
     },
-    "__schema167": {
+    "__schema168": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -1982,24 +1993,24 @@
         "type": "string"
       }
     },
-    "__schema168": {
-      "type": "integer",
-      "exclusiveMinimum": 0,
-      "maximum": 9007199254740991
-    },
     "__schema169": {
       "type": "integer",
       "exclusiveMinimum": 0,
       "maximum": 9007199254740991
     },
     "__schema170": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "__schema171": {
       "type": "object",
       "properties": {
         "level": {
           "description": "Logging level (trace, debug, info, warn, error, fatal).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema171"
+              "$ref": "#/definitions/__schema172"
             }
           ]
         },
@@ -2007,7 +2018,7 @@
           "description": "Path to log file (logs to stdout if omitted).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema172"
+              "$ref": "#/definitions/__schema173"
             }
           ]
         },
@@ -2015,19 +2026,19 @@
           "description": "Rotation of logging.file: false to disable, or { maxSize, frequency, maxFiles }. Default when logging.file is set: { maxSize: \"10m\", frequency: \"daily\", maxFiles: 14 }.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema173"
+              "$ref": "#/definitions/__schema174"
             }
           ]
         }
       }
     },
-    "__schema171": {
-      "type": "string"
-    },
     "__schema172": {
       "type": "string"
     },
     "__schema173": {
+      "type": "string"
+    },
+    "__schema174": {
       "anyOf": [
         {
           "type": "boolean",
@@ -2048,7 +2059,7 @@
               "description": "Also rotate \"daily\", \"hourly\", or every N milliseconds. Default: \"daily\".",
               "allOf": [
                 {
-                  "$ref": "#/definitions/__schema174"
+                  "$ref": "#/definitions/__schema175"
                 }
               ]
             },
@@ -2056,7 +2067,7 @@
               "description": "Number of rotated log files kept in addition to the active one, so up to maxFiles + 1 files remain. Default: 14.",
               "allOf": [
                 {
-                  "$ref": "#/definitions/__schema175"
+                  "$ref": "#/definitions/__schema176"
                 }
               ]
             }
@@ -2064,7 +2075,7 @@
         }
       ]
     },
-    "__schema174": {
+    "__schema175": {
       "anyOf": [
         {
           "type": "string",
@@ -2080,18 +2091,18 @@
         }
       ]
     },
-    "__schema175": {
+    "__schema176": {
       "type": "integer",
       "minimum": 1,
       "maximum": 9007199254740991
-    },
-    "__schema176": {
-      "type": "number"
     },
     "__schema177": {
       "type": "number"
     },
     "__schema178": {
+      "type": "number"
+    },
+    "__schema179": {
       "type": "number"
     }
   }

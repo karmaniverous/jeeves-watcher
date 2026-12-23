@@ -140,7 +140,7 @@ If `GOOGLE_API_KEY` is set in the environment, the value is substituted at confi
 
 - **`paths`**: Array of glob patterns or directories to watch
 - **`ignored`**: Array of patterns to exclude
-- **`respectGitignore`**: (default: `true`) Skip processing files ignored by `.gitignore` in git repositories. Nested `.gitignore` files are respected within their subtree.
+- **`respectGitignore`**: (default: `true`) Skip processing files ignored by `.gitignore` in git repositories. Nested `.gitignore` files are respected within their subtree. A `watch.paths` entry can override it for its own files: `{ "path": "...", "respectGitignore": false }`.
 - **`moveDetection`**: (optional) Correlate unlink+add events as file moves to avoid re-embedding. `enabled` (default: `true`), `bufferMs` (default: `2000`) — how long to buffer unlink events before treating as deletes.
 
 ### Embedding Provider

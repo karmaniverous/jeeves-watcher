@@ -184,7 +184,7 @@ export const watchPathVcsConfigSchema = vcsConfigSchema.extend({
 export type WatchPathVcsConfig = z.infer<typeof watchPathVcsConfigSchema>;
 
 /**
- * Watch path entry supporting both simple string paths and object paths with VCS overrides.
+ * Watch path entry: a glob string, or an object with a path and its VCS and gitignore overrides.
  */
 export const watchPathEntrySchema = z.union([
   z.string().describe('Glob pattern for files to watch.'),
@@ -196,10 +196,17 @@ export const watchPathEntrySchema = z.union([
       .partial()
       .optional()
       .describe('Per-root VCS configuration overrides.'),
+    /** Per-path override of `watch.respectGitignore`. */
+    respectGitignore: z
+      .boolean()
+      .optional()
+      .describe(
+        'Override of watch.respectGitignore for the files this path matches: false indexes them even when a .gitignore excludes them. watch.ignored still applies. A file several paths match is skipped as gitignored only if every one of them respects .gitignore. Default: watch.respectGitignore.',
+      ),
   }),
 ]);
 
-/** A single watch path entry: string or object with VCS overrides. */
+/** A single watch path entry: string or object with per-path overrides. */
 export type WatchPathEntry = z.infer<typeof watchPathEntrySchema>;
 
 /**
@@ -210,6 +217,8 @@ export interface NormalizedWatchPath {
   path: string;
   /** Per-root VCS overrides. */
   vcs?: Partial<WatchPathVcsConfig>;
+  /** Override of `watch.respectGitignore` for the files this path matches. */
+  respectGitignore?: boolean;
 }
 
 /**
@@ -225,7 +234,11 @@ export function normalizeWatchPaths(
     if (typeof entry === 'string') {
       return { path: entry };
     }
-    return { path: entry.path, vcs: entry.vcs };
+    return {
+      path: entry.path,
+      vcs: entry.vcs,
+      respectGitignore: entry.respectGitignore,
+    };
   });
 }
 

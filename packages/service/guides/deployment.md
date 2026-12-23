@@ -848,7 +848,7 @@ Under parcel on Windows the service exits with code 75 instead of rebuilding its
 **Check:**
 
 1. Are files matched by `watch.paths` globs?
-2. Are files excluded by `watch.ignored` globs, or by a `.gitignore` (`watch.respectGitignore`, default `true`)?
+2. Are files excluded by `watch.ignored` globs, or by a `.gitignore` (`watch.respectGitignore`, default `true`; a `watch.paths` entry can override it)?
 3. Does extraction produce text? (Extensions without a dedicated extractor are read as plain text.)
 4. Check `GET /issues` (`jeeves-watcher issues`) for recorded failures
 5. Check logs for extraction errors, or (at `debug` level) for `Skipping empty document`

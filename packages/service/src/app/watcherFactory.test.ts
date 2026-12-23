@@ -6,11 +6,13 @@
 import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 
+import { GitignoreFilter } from '../gitignore';
 import { makeWatchConfig } from '../test/watchConfig';
 import type { FileSystemWatcher } from '../watcher';
 import { RESTART_EXIT_CODE } from '../watcher/changeSource/restart';
 import type { JeevesWatcherFactories } from './factories';
 import {
+  createWatcher,
   loadSelectedChangeSource,
   rebuildWatcher,
   watchConfigChanged,
@@ -37,6 +39,14 @@ describe('watchConfigChanged', () => {
   it('returns true when respectGitignore changes', () => {
     const old = makeWatchConfig({ respectGitignore: true });
     const next = makeWatchConfig({ respectGitignore: false });
+    expect(watchConfigChanged(old, next)).toBe(true);
+  });
+
+  it("returns true when a path's respectGitignore changes", () => {
+    const old = makeWatchConfig({ paths: [{ path: '**/*.md' }] });
+    const next = makeWatchConfig({
+      paths: [{ path: '**/*.md', respectGitignore: false }],
+    });
     expect(watchConfigChanged(old, next)).toBe(true);
   });
 
@@ -101,6 +111,33 @@ const failingImport = () =>
   Promise.reject(
     Object.assign(new Error('gone'), { code: 'MODULE_NOT_FOUND' }),
   );
+
+describe('createWatcher', () => {
+  /** Create a watcher; returns its filter and the options it was built with. */
+  function create(watch: Parameters<typeof makeWatchConfig>[0]) {
+    const createFileSystemWatcher = vi.fn(() => fakeWatcher().watcher);
+    const { gitignoreFilter } = createWatcher(
+      makeWatchConfig(watch),
+      { createFileSystemWatcher } as unknown as JeevesWatcherFactories,
+      {} as never,
+      {} as never,
+      pino({ level: 'silent' }),
+      {},
+    );
+    const [args] = createFileSystemWatcher.mock.calls as unknown[][];
+    return { gitignoreFilter, options: args[4] };
+  }
+
+  it('gives the watcher and the app one gitignore filter, unless no path respects it', () => {
+    const on = create({ respectGitignore: true });
+    expect(on.gitignoreFilter).toBeInstanceOf(GitignoreFilter);
+    expect(on.options).toMatchObject({ gitignoreFilter: on.gitignoreFilter });
+
+    const paths = [{ path: '**/*.md', respectGitignore: false }];
+    const off = create({ respectGitignore: true, paths });
+    expect(off.gitignoreFilter).toBeUndefined();
+  });
+});
 
 describe('loadSelectedChangeSource', () => {
   it('imports parcel only when it is selected', async () => {

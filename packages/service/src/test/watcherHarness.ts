@@ -50,6 +50,8 @@ export interface WatcherHarnessOptions {
   options?: (root: string) => FileSystemWatcherOptions;
   /** Processor the queued jobs call (default: an empty stub). */
   processor?: DocumentProcessorInterface;
+  /** The watcher's logger (default: silent). */
+  logger?: pino.Logger;
   /** Wait for the initial scan to finish (default true). */
   awaitReady?: boolean;
 }
@@ -124,7 +126,7 @@ export async function startWatcherHarness(
     },
     recordingQueue(events, jobs),
     options.processor ?? ({} as DocumentProcessorInterface),
-    pino({ level: 'silent' }),
+    options.logger ?? pino({ level: 'silent' }),
     {
       initialScanTracker: tracker,
       onVcsFileChange: (path, event) => vcs.push(`${event}:${rel(path)}`),
