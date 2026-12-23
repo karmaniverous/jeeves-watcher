@@ -43,10 +43,10 @@ describe.skipIf(!qdrantAvailable())(
         const payload = await vectorStore.getPayload(id);
 
         expect(payload).not.toBeNull();
-        expect(payload!['file_path']).toBe(filePath.replace(/\\/g, '/'));
-        expect(payload!['chunk_index']).toBe(0);
-        expect(payload!['content_hash']).toBeTypeOf('string');
-        expect(payload!['chunk_text']).toContain('Hello world');
+        expect(payload!.file_path).toBe(filePath.replace(/\\/g, '/'));
+        expect(payload!.chunk_index).toBe(0);
+        expect(payload!.content_hash).toBeTypeOf('string');
+        expect(payload!.chunk_text).toContain('Hello world');
       });
     });
 
@@ -58,14 +58,14 @@ describe.skipIf(!qdrantAvailable())(
 
         const id = pointId(filePath, 0);
         const payload1 = await vectorStore.getPayload(id);
-        const hash1 = payload1!['content_hash'];
+        const hash1 = payload1!.content_hash;
 
         await writeFile(filePath, 'Updated content that is different.', 'utf8');
         await processor.processFile(filePath);
 
         const payload2 = await vectorStore.getPayload(id);
-        expect(payload2!['content_hash']).not.toBe(hash1);
-        expect(payload2!['chunk_text']).toContain('Updated content');
+        expect(payload2!.content_hash).not.toBe(hash1);
+        expect(payload2!.chunk_text).toContain('Updated content');
       });
 
       it('should skip re-embedding when content is unchanged', async () => {
@@ -111,7 +111,7 @@ describe.skipIf(!qdrantAvailable())(
 
         const id = pointId(filePath, 0);
         const payloadBefore = await vectorStore.getPayload(id);
-        const hashBefore = payloadBefore!['content_hash'];
+        const hashBefore = payloadBefore!.content_hash;
         const embed = vi.spyOn(embeddingProvider, 'embed');
         onTestFinished(() => {
           embed.mockRestore();
@@ -124,10 +124,10 @@ describe.skipIf(!qdrantAvailable())(
 
         const payloadAfter = await vectorStore.getPayload(id);
         expect(embed).not.toHaveBeenCalled();
-        expect(payloadAfter!['content_hash']).toBe(hashBefore);
+        expect(payloadAfter!.content_hash).toBe(hashBefore);
         // metadata fields present
-        expect(payloadAfter!['title']).toBe('Test Document');
-        expect(payloadAfter!['labels']).toEqual(['test']);
+        expect(payloadAfter!.title).toBe('Test Document');
+        expect(payloadAfter!.labels).toEqual(['test']);
       });
     });
 
@@ -189,7 +189,7 @@ describe.skipIf(!qdrantAvailable())(
         const id = pointId(filePath, 0);
         const payload = await vectorStore.getPayload(id);
         expect(payload).not.toBeNull();
-        expect(payload!['domain']).toBe('meetings');
+        expect(payload!.domain).toBe('meetings');
       });
     });
   },

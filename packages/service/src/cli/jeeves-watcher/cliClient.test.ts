@@ -50,8 +50,8 @@ function sentAuthorization(index = 0): string | null {
 
 /** Run a CLI command; return everything written to stdout and stderr. */
 async function runCli(args: string[]): Promise<string> {
-  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-  const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const cli = new Command().exitOverride();
   registerCustomCommands(cli);
   await cli.parseAsync(['node', 'test', ...args]);

@@ -163,7 +163,7 @@ describe('loadConfig secret check', () => {
     expect(onWarning).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ path: 'sources.app.batchUrl' }),
     );
-    expect(config.sources?.['app']).not.toHaveProperty('batchUrl');
+    expect(config.sources?.app).not.toHaveProperty('batchUrl');
   });
 
   it('reports reserved rule field names through onWarning (after source keys)', async () => {

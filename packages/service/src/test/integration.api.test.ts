@@ -72,7 +72,7 @@ describe.skipIf(!qdrantAvailable())(
 
         const meta = enrichmentStore.get(filePath);
         expect(meta).not.toBeNull();
-        expect(meta!['title']).toBe('Rebuilt Title');
+        expect(meta!.title).toBe('Rebuilt Title');
       });
     });
 
@@ -117,8 +117,8 @@ describe.skipIf(!qdrantAvailable())(
         const id = pointId(filePath, 0);
         const payload = await vectorStore.getPayload(id);
         expect(payload).not.toBeNull();
-        expect(payload!['category']).toBe('documentation');
-        expect(payload!['priority']).toBe('high');
+        expect(payload!.category).toBe('documentation');
+        expect(payload!.priority).toBe('high');
       });
     });
 
@@ -167,21 +167,19 @@ describe.skipIf(!qdrantAvailable())(
             query: 'machine learning',
             limit: 5,
             filter: {
-              must: [
-                { key: 'file_path', match: { value: stored!['file_path'] } },
-              ],
+              must: [{ key: 'file_path', match: { value: stored!.file_path } }],
             },
           },
         });
 
         expect(res.statusCode).toBe(200);
-        const results = JSON.parse(res.body) as Array<{
+        const results = JSON.parse(res.body) as {
           id: string;
           payload: Record<string, unknown>;
-        }>;
+        }[];
         expect(results).toHaveLength(1);
         expect(results[0]?.id).toBe(pointId(filePath1, 0));
-        expect(results[0]?.payload['chunk_text']).toBe(
+        expect(results[0]?.payload.chunk_text).toBe(
           'This document is about machine learning algorithms.',
         );
       });

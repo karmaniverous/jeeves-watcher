@@ -89,8 +89,8 @@ export async function createCommit(
 
   const env: NodeJS.ProcessEnv = { ...process.env };
   if (dateIso) {
-    env['GIT_AUTHOR_DATE'] = dateIso;
-    env['GIT_COMMITTER_DATE'] = dateIso;
+    env.GIT_AUTHOR_DATE = dateIso;
+    env.GIT_COMMITTER_DATE = dateIso;
   }
   await execFileAsync('git', ['commit', '-m', `add ${filename}`], {
     cwd,

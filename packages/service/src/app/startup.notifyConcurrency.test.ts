@@ -25,7 +25,7 @@ const REFS = Array.from(
 describe('JeevesWatcher startup: notify queue concurrency', () => {
   let stateDir: string;
   let apiOptions: ApiServerOptions | undefined;
-  let release: Array<() => void>;
+  let release: (() => void)[];
   let app: JeevesWatcher | undefined;
 
   /** A processor whose runs stay in flight until released. */

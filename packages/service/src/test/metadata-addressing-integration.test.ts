@@ -51,7 +51,7 @@ describe.skipIf(!qdrantAvailable())(
 
     async function harnessFor(
       label: string,
-      payloadIndexes?: Array<{ field: string; type: 'text' }>,
+      payloadIndexes?: { field: string; type: 'text' }[],
     ): Promise<ServiceHarness> {
       const h = await startServiceHarness({
         label,

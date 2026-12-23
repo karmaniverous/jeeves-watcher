@@ -14,7 +14,7 @@ import {
 
 const firstMessage = (result: {
   success: boolean;
-  error?: { issues: Array<{ message: string }> };
+  error?: { issues: { message: string }[] };
 }) => result.error?.issues[0]?.message;
 
 describe('pointsDeleteRequestSchema', () => {

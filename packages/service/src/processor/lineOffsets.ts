@@ -13,7 +13,7 @@
 export function computeLineOffsets(
   fullText: string,
   chunks: string[],
-): Array<{ lineStart: number; lineEnd: number }> {
+): { lineStart: number; lineEnd: number }[] {
   if (!fullText || chunks.length === 0) return [];
 
   // Build cumulative line-start character offsets
@@ -37,7 +37,7 @@ export function computeLineOffsets(
     return lo + 1; // 1-indexed
   }
 
-  const results: Array<{ lineStart: number; lineEnd: number }> = [];
+  const results: { lineStart: number; lineEnd: number }[] = [];
   let searchFrom = 0;
 
   for (const chunk of chunks) {

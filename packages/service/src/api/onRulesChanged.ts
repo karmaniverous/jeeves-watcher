@@ -32,7 +32,7 @@ type OnRulesChangedDeps = ReindexDepsSource & {
  * any string values found.
  */
 export function extractMatchGlobs(
-  rules: Array<{
+  rules: {
     match?:
       | {
           properties?: {
@@ -40,7 +40,7 @@ export function extractMatchGlobs(
           };
         }
       | undefined;
-  }>,
+  }[],
 ): string[] {
   const globs: string[] = [];
   for (const rule of rules) {

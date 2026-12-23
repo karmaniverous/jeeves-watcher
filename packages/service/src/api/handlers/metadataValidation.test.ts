@@ -71,13 +71,13 @@ describe('validateMetadataPayload', () => {
       ok: false;
       error: string;
       matchedRules: string[];
-      details: Array<{
+      details: {
         property: string;
         expected: string;
         received: string;
         rule: string;
         message: string;
-      }>;
+      }[];
     };
     expect(err.error).toBe('Validation failed');
     expect(err.details).toHaveLength(1);

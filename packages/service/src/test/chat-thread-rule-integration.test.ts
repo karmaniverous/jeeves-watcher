@@ -133,8 +133,8 @@ describe.skipIf(!qdrantAvailable())(
         title: `Chat ${local(FROM)} to ${local(FROM + 5 * 60_000, false)}`,
         total_chunks: 1,
       });
-      expect(payload?.['chunk_text']).toContain('## Assistant');
-      expect(payload?.['chunk_text']).toContain('Thanks <3 & see you');
+      expect(payload?.chunk_text).toContain('## Assistant');
+      expect(payload?.chunk_text).toContain('Thanks <3 & see you');
     });
 
     it('renders the three-streak thread to the expected Markdown', async () => {

@@ -105,7 +105,7 @@ describe.skipIf(!qdrantAvailable())(
         chunk_text: '# Thread for u1\n\n- user: hello upper',
       });
       expect(payload).not.toHaveProperty('file_path');
-      expect(typeof payload?.['created_at']).toBe('number');
+      expect(typeof payload?.created_at).toBe('number');
     });
 
     it('keeps case-distinct references as distinct documents', async () => {
@@ -118,9 +118,9 @@ describe.skipIf(!qdrantAvailable())(
       const lower = await harness.vectorStore.getPayload(
         sourcePointId(REF_LOWER, 0),
       );
-      expect(upper?.['user_id']).toBe('u1');
-      expect(lower?.['user_id']).toBe('u2');
-      expect(lower?.['source']).toBe(REF_LOWER);
+      expect(upper?.user_id).toBe('u1');
+      expect(lower?.user_id).toBe('u2');
+      expect(lower?.source).toBe(REF_LOWER);
     });
 
     it('skips unchanged content without re-embedding', async () => {

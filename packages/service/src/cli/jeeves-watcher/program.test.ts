@@ -57,8 +57,8 @@ const APPLIED = { applied: true, config: {} };
 
 /** Run the real service CLI; return stdout and stderr. */
 async function runCli(args: string[]): Promise<{ out: string; err: string }> {
-  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-  const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const cli = createWatcherCli().exitOverride();
   await cli.parseAsync(['node', 'jeeves-watcher', ...args]);
   const text = (spy: typeof log) =>

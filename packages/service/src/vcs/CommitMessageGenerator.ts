@@ -27,6 +27,8 @@ const modelsReportedMissing = new Set<string>();
 /** Writes a commit message for staged changes, or null for the template. */
 export interface CommitMessageWriter {
   /**
+   * Write the message.
+   *
    * @param files - Changed file paths.
    * @param diffSummary - Combined diff output (stat + patch).
    * @returns A one-line message, or null.

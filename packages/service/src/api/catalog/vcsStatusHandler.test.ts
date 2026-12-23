@@ -22,7 +22,7 @@ import { VcsCoordinator } from '../../vcs/VcsCoordinator';
 
 interface StatusBody {
   enabled: boolean;
-  roots: Array<{
+  roots: {
     path: string;
     tracked: number;
     lastCommit: { hash: string; message: string; timestamp: string } | null;
@@ -30,7 +30,7 @@ interface StatusBody {
     lastPush: string | null;
     pushErrors: unknown[];
     breaker: unknown;
-  }>;
+  }[];
 }
 
 async function getStatus(coordinator: VcsCoordinator) {

@@ -22,8 +22,8 @@ let ephemeral: EphemeralQdrant | undefined;
 
 /** Mark Qdrant unavailable: fail when required, otherwise warn and skip. */
 function unavailable(reason: string): void {
-  process.env['QDRANT_AVAILABLE'] = 'false';
-  if (process.env['QDRANT_REQUIRED'] === 'true') {
+  process.env.QDRANT_AVAILABLE = 'false';
+  if (process.env.QDRANT_REQUIRED === 'true') {
     throw new Error(`[globalSetup] QDRANT_REQUIRED is set but ${reason}`);
   }
   console.warn(
@@ -39,7 +39,7 @@ async function useConfigured(url: string): Promise<void> {
   }
   await assertNotSharedQdrant(url);
   process.env[GUARDED_URL_ENV] = url;
-  process.env['QDRANT_AVAILABLE'] = 'true';
+  process.env.QDRANT_AVAILABLE = 'true';
 }
 
 /** Start a throwaway Qdrant and point the workers at it. */
@@ -59,9 +59,9 @@ async function useEphemeral(): Promise<void> {
     throw error;
   }
   ephemeral = qdrant;
-  process.env['QDRANT_URL'] = qdrant.url;
+  process.env.QDRANT_URL = qdrant.url;
   process.env[GUARDED_URL_ENV] = qdrant.url;
-  process.env['QDRANT_AVAILABLE'] = 'true';
+  process.env.QDRANT_AVAILABLE = 'true';
   console.info(
     `[globalSetup] throwaway Qdrant (${qdrant.kind}) at ${qdrant.url} (${qdrant.detail})`,
   );
@@ -70,7 +70,7 @@ async function useEphemeral(): Promise<void> {
 /** Vitest global setup hook. */
 export async function setup(): Promise<void> {
   process.env[RUN_ID_ENV] = newRunId();
-  const configured = process.env['QDRANT_URL'];
+  const configured = process.env.QDRANT_URL;
   if (configured) await useConfigured(configured);
   else await useEphemeral();
 }
@@ -82,7 +82,7 @@ export async function setup(): Promise<void> {
  * throwaway Qdrant and delete its state.
  */
 export async function teardown(): Promise<void> {
-  if (process.env['QDRANT_AVAILABLE'] === 'true') {
+  if (process.env.QDRANT_AVAILABLE === 'true') {
     try {
       const dropped = await dropLeftoverTestCollections();
       if (dropped.length) {
@@ -97,7 +97,7 @@ export async function teardown(): Promise<void> {
   if (ephemeral) {
     const instance = ephemeral;
     ephemeral = undefined;
-    delete process.env['QDRANT_URL'];
+    delete process.env.QDRANT_URL;
     Reflect.deleteProperty(process.env, GUARDED_URL_ENV);
     await instance.stop();
   }

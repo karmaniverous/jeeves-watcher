@@ -32,7 +32,7 @@ export function resolveTemplateSource(
   value: string,
   namedTemplates: Record<string, string> | undefined,
   configDir: string,
-  visited: Set<string> = new Set(),
+  visited = new Set<string>(),
 ): string {
   // File path detection
   if (value.endsWith('.hbs') || value.endsWith('.handlebars')) {

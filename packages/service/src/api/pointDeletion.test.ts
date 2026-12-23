@@ -55,7 +55,7 @@ describe('deletePointsByFilter', () => {
       {},
       {
         fields: ['keep'],
-        select: (payload) => payload['keep'] === true,
+        select: (payload) => payload.keep === true,
       },
     );
     expect(deleted).toEqual([{ keep: true }, { keep: true }]);

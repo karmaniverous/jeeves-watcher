@@ -141,7 +141,7 @@ describe('token transport against real git', { timeout: 20_000 }, () => {
   let dir: string;
   let server: Server;
   let httpUrl: string;
-  const seenAuth: Array<string | undefined> = [];
+  const seenAuth: (string | undefined)[] = [];
 
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), 'git-auth-'));

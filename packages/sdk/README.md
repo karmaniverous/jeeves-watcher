@@ -88,7 +88,10 @@ const { untracked } = await watcher.excludeVcsPath({
   dryRun: true,
 });
 // check `untracked` with the user; only if they agree:
-await watcher.excludeVcsPath({ glob: '/data/docs/bulk/**', userConfirmed: true });
+await watcher.excludeVcsPath({
+  glob: '/data/docs/bulk/**',
+  userConfirmed: true,
+});
 ```
 
 ### Filter helpers

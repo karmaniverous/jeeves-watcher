@@ -228,7 +228,7 @@ describe('jeevesWatcherConfigSchema', () => {
     });
     expect(result.success).toBe(true);
     expect(
-      (result.data as Record<string, unknown>)['completelyUnknownField'],
+      (result.data as Record<string, unknown>).completelyUnknownField,
     ).toBeUndefined();
   });
 

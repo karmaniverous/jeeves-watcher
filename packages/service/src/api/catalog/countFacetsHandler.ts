@@ -136,7 +136,7 @@ async function countPlanned(
   );
   if (pending.length > 0) throw budgetExceeded(pending);
   return Object.fromEntries(
-    plans.map(({ field }) => [field, results.get(field) as Counts[string]]),
+    plans.map(({ field }) => [field, results.get(field)!]),
   );
 }
 

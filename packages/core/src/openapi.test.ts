@@ -13,11 +13,11 @@ interface Operation {
   responses: Record<string, { content?: Record<string, unknown> } | undefined>;
 }
 
-type Doc = {
+interface Doc {
   info: { version: string };
   paths: Record<string, Record<string, Operation>>;
   components?: { securitySchemes?: Record<string, unknown> };
-};
+}
 
 const doc = WATCHER_OPENAPI_DOCUMENT as unknown as Doc;
 const operations = Object.values(doc.paths).flatMap((methods) =>

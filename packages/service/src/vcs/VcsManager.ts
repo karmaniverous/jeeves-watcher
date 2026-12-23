@@ -124,10 +124,12 @@ export class VcsManager {
     }
   }
 
+  /** When the last push succeeded, or `null` before the first. */
   get lastPushTime(): string | null {
     return this.committer.lastPushTime;
   }
 
+  /** The recent push errors. */
   get pushErrors(): readonly PushError[] {
     return this.committer.pushErrors;
   }

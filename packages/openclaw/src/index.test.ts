@@ -21,13 +21,13 @@ afterEach(() => {
 interface Harness {
   api: PluginApi;
   tools: Map<string, ToolDescriptor>;
-  hooks: Array<[string, unknown]>;
+  hooks: [string, unknown][];
   warn: ReturnType<typeof vi.fn>;
 }
 
 function harness(overrides: Partial<PluginApi> = {}): Harness {
   const tools = new Map<string, ToolDescriptor>();
-  const hooks: Array<[string, unknown]> = [];
+  const hooks: [string, unknown][] = [];
   const warn = vi.fn();
   const api: PluginApi = {
     registerTool: (tool) => {

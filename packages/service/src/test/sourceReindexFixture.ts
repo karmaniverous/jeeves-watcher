@@ -94,7 +94,7 @@ function memoryVectorStore() {
     scrollPage: vi.fn((filter?: unknown) => {
       const all = [...points.values()];
       const selected = isSourceDiscovery(filter)
-        ? all.filter((p) => p.payload['chunk_index'] === 0 && p.payload.source)
+        ? all.filter((p) => p.payload.chunk_index === 0 && p.payload.source)
         : all;
       return Promise.resolve({ points: selected, nextCursor: undefined });
     }),

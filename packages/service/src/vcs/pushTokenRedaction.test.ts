@@ -197,7 +197,7 @@ describe('access token redaction on failed push (#245)', () => {
     const { body } = await handler({} as never, {} as never);
     await coordinator.stop();
 
-    const roots = (body as { roots: Array<{ pushErrors: unknown[] }> }).roots;
+    const roots = (body as { roots: { pushErrors: unknown[] }[] }).roots;
     expect(roots[0].pushErrors).toHaveLength(1);
     expectNoToken(JSON.stringify(body));
     expect(lines.join('')).toContain('VCS push failed');

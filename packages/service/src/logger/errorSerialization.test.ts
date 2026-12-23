@@ -34,12 +34,12 @@ describe('pino error serialization', () => {
     const line = chunks.join('').trim().split('\n').filter(Boolean).at(-1);
     expect(line).toBeDefined();
 
-    const parsed = JSON.parse(line as string) as Record<string, unknown>;
-    expect(parsed['msg']).toBe('Something went wrong');
+    const parsed = JSON.parse(line!) as Record<string, unknown>;
+    expect(parsed.msg).toBe('Something went wrong');
 
-    const err = parsed['err'] as Record<string, unknown>;
+    const err = parsed.err as Record<string, unknown>;
     expect(err).toBeDefined();
-    expect(err['message']).toBe('boom');
-    expect(String(err['stack'])).toContain('Error: boom');
+    expect(err.message).toBe('boom');
+    expect(String(err.stack)).toContain('Error: boom');
   });
 });

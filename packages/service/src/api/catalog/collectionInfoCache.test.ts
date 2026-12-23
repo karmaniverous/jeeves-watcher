@@ -14,10 +14,10 @@ import {
 
 /** A fetch whose calls are settled by the test. */
 function controlledFetch() {
-  const calls: Array<{
+  const calls: {
     resolve: (f: CollectionFigures) => void;
     reject: (e: Error) => void;
-  }> = [];
+  }[] = [];
   const fetch = vi.fn(
     () =>
       new Promise<CollectionFigures>((resolve, reject) => {

@@ -43,7 +43,7 @@ function buildHelperSection(
   }
 
   if (legacyExports) {
-    result['_exports'] = legacyExports;
+    result._exports = legacyExports;
   }
 
   return result;
@@ -106,7 +106,7 @@ export function buildMergedDocument(
   const inferenceRules = [...configRules, ...virtualRuleEntries];
 
   const doc: Record<string, unknown> = {
-    description: (config as Record<string, unknown>)['description'] ?? '',
+    description: (config as Record<string, unknown>).description ?? '',
     watch: config.watch,
     configWatch: config.configWatch ?? {},
     search: config.search ?? {},
@@ -151,29 +151,29 @@ export function resolveReferences(
   const resolved = { ...doc };
 
   // Resolve inferenceRules[*] references
-  if (Array.isArray(resolved['inferenceRules'])) {
-    resolved['inferenceRules'] = (
-      resolved['inferenceRules'] as Record<string, unknown>[]
+  if (Array.isArray(resolved.inferenceRules)) {
+    resolved.inferenceRules = (
+      resolved.inferenceRules as Record<string, unknown>[]
     ).map((rule) => {
       let updatedRule = { ...rule };
 
       // Resolve map file references (if 'files' requested)
       if (
         resolveTypes.includes('files') &&
-        typeof rule['map'] === 'string' &&
-        rule['map'].endsWith('.json')
+        typeof rule.map === 'string' &&
+        rule.map.endsWith('.json')
       ) {
-        updatedRule = { ...updatedRule, map: readFileReference(rule['map']) };
+        updatedRule = { ...updatedRule, map: readFileReference(rule.map) };
       }
 
       // Resolve schema named references (if 'globals' requested)
       if (
         resolveTypes.includes('globals') &&
-        Array.isArray(rule['schema']) &&
-        typeof resolved['schemas'] === 'object'
+        Array.isArray(rule.schema) &&
+        typeof resolved.schemas === 'object'
       ) {
-        const globalSchemas = resolved['schemas'] as Record<string, unknown>;
-        const expandedSchemas = (rule['schema'] as unknown[]).map((ref) => {
+        const globalSchemas = resolved.schemas as Record<string, unknown>;
+        const expandedSchemas = (rule.schema as unknown[]).map((ref) => {
           if (typeof ref === 'string' && globalSchemas[ref]) {
             return globalSchemas[ref];
           }
@@ -189,33 +189,33 @@ export function resolveReferences(
   // Resolve maps[*] file references (if 'files' requested)
   if (
     resolveTypes.includes('files') &&
-    resolved['maps'] &&
-    typeof resolved['maps'] === 'object'
+    resolved.maps &&
+    typeof resolved.maps === 'object'
   ) {
-    const maps = { ...(resolved['maps'] as Record<string, unknown>) };
+    const maps = { ...(resolved.maps as Record<string, unknown>) };
     for (const [key, value] of Object.entries(maps)) {
       if (typeof value === 'string') {
         maps[key] = readFileReference(value);
       }
     }
-    resolved['maps'] = maps;
+    resolved.maps = maps;
   }
 
   // Resolve templates[*] file references (if 'files' requested)
   if (
     resolveTypes.includes('files') &&
-    resolved['templates'] &&
-    typeof resolved['templates'] === 'object'
+    resolved.templates &&
+    typeof resolved.templates === 'object'
   ) {
     const templates = {
-      ...(resolved['templates'] as Record<string, unknown>),
+      ...(resolved.templates as Record<string, unknown>),
     };
     for (const [key, value] of Object.entries(templates)) {
       if (typeof value === 'string') {
         templates[key] = readFileReference(value);
       }
     }
-    resolved['templates'] = templates;
+    resolved.templates = templates;
   }
 
   return resolved;

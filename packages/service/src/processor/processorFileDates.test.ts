@@ -80,15 +80,15 @@ describe('DocumentProcessor file date & line offset fields', () => {
     await processor.processFile('/test.txt');
 
     expect(vectorStore.upsert).toHaveBeenCalledOnce();
-    const points = vectorStore.upsert.mock.calls[0][0] as Array<{
+    const points = vectorStore.upsert.mock.calls[0][0] as {
       payload: Record<string, unknown>;
-    }>;
+    }[];
     expect(points.length).toBeGreaterThan(0);
 
     const payload = points[0].payload;
-    expect(payload['created_at']).toBe(1700000000);
-    expect(payload['modified_at']).toBe(1700100000);
-    expect(payload['line_start']).toBe(1);
-    expect(payload['line_end']).toBe(3);
+    expect(payload.created_at).toBe(1700000000);
+    expect(payload.modified_at).toBe(1700100000);
+    expect(payload.line_start).toBe(1);
+    expect(payload.line_end).toBe(3);
   });
 });

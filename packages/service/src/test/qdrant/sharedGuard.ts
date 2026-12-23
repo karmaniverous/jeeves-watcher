@@ -60,6 +60,6 @@ export async function assertNotSharedQdrant(
     timeoutMs: 5_000,
     errorPrefix: '[globalSetup] ',
   });
-  const error = sharedInstanceError(url, names, env['QDRANT_ALLOW_SHARED']);
+  const error = sharedInstanceError(url, names, env.QDRANT_ALLOW_SHARED);
   if (error) throw error;
 }

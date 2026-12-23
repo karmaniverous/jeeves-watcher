@@ -38,7 +38,7 @@ export interface RuleSchemas {
 }
 
 /** Rules as `{ name, schema }` pairs (what resolution reads). */
-type RuleList = ReadonlyArray<Pick<InferenceRule, 'name' | 'schema'>>;
+type RuleList = readonly Pick<InferenceRule, 'name' | 'schema'>[];
 
 /** A cache key over rule names and schema references (named schemas apart). */
 function hashRules(rules: RuleList): string {

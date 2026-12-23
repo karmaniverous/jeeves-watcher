@@ -74,9 +74,9 @@ describe('getCollectionInfo', () => {
 
     const info = await getCollectionInfo(client, 'test-col');
 
-    expect(info.payloadFields['name']).toEqual({ type: 'keyword' });
-    expect(info.payloadFields['count']).toEqual({ type: 'integer' });
-    expect(info.payloadFields['active']).toEqual({ type: 'bool' });
+    expect(info.payloadFields.name).toEqual({ type: 'keyword' });
+    expect(info.payloadFields.count).toEqual({ type: 'integer' });
+    expect(info.payloadFields.active).toEqual({ type: 'bool' });
   });
 
   it('returns dimensions 0 when vectors config has no size', async () => {
@@ -115,9 +115,9 @@ describe('discoverPayloadFields', () => {
     const target: Record<string, PayloadFieldSchema> = {};
     await discoverPayloadFields(client, 'col', target, 10);
 
-    expect(target['tag']).toEqual({ type: 'keyword' });
-    expect(target['score']).toEqual({ type: 'float' });
-    expect(target['big']).toEqual({ type: 'text' });
+    expect(target.tag).toEqual({ type: 'keyword' });
+    expect(target.score).toEqual({ type: 'float' });
+    expect(target.big).toEqual({ type: 'text' });
   });
 
   it('does not overwrite existing fields in target', async () => {
@@ -131,6 +131,6 @@ describe('discoverPayloadFields', () => {
     };
     await discoverPayloadFields(client, 'col', target);
 
-    expect(target['tag'].type).toBe('custom');
+    expect(target.tag.type).toBe('custom');
   });
 });

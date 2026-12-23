@@ -115,7 +115,7 @@ export async function resolveStoredRules(
   ops: Pick<SourceOperationsInterface, 'storedRule'>,
   refs: readonly string[],
   concurrency: number,
-): Promise<Array<{ ref: string; rule: string | null }>> {
+): Promise<{ ref: string; rule: string | null }[]> {
   return parallel(Math.max(1, concurrency), [...refs], async (ref) => ({
     ref,
     rule: await ops.storedRule(ref),

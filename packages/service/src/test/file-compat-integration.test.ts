@@ -93,7 +93,7 @@ describe.skipIf(!qdrantAvailable())(
         uuidV5(idKey0191(file, 0), NAMESPACE_0191),
       );
       const total = SAMPLE_LINES_0191.length;
-      expect(first?.['total_chunks']).toBe(total);
+      expect(first?.total_chunks).toBe(total);
 
       for (let i = 0; i < total; i++) {
         const id = uuidV5(idKey0191(file, i), NAMESPACE_0191);

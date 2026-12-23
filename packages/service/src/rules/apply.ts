@@ -259,7 +259,7 @@ export async function applyRules(
 
     // renderDoc first, then the template (which wins when both render).
     const { render, template } = rule;
-    const outputs: Array<[OutputStage, (() => string | null) | undefined]> = [
+    const outputs: [OutputStage, (() => string | null) | undefined][] = [
       ['render', render ? () => renderDoc(context, render, hbs) : undefined],
       [
         'template',

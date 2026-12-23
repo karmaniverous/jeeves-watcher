@@ -88,9 +88,18 @@ export interface ApiServerOptions {
    */
   documentLockWaitMs?: number;
   /** Embedding health (`GET /status` `health.embedding`, D88). */
-  embeddingHealth?: { snapshot: () => EmbeddingHealthSnapshot };
+  embeddingHealth?: {
+    /** The current embedding health. */
+    snapshot: () => EmbeddingHealthSnapshot;
+  };
   /** Change-source health (`GET /status` `health.changeSource`, D133). */
-  changeSourceHealth?: { snapshot: () => ChangeSourceHealth };
+  changeSourceHealth?: {
+    /** The current change-source health. */
+    snapshot: () => ChangeSourceHealth;
+  };
   /** Index check at start (`health.indexCheck`, D197). */
-  indexCheckHealth?: { snapshot: () => IndexCheckHealth };
+  indexCheckHealth?: {
+    /** The current index-check health. */
+    snapshot: () => IndexCheckHealth;
+  };
 }

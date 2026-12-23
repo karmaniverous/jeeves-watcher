@@ -5,10 +5,10 @@ import { scrollCollection, scrollPage } from './scroll';
 type MockClient = Parameters<typeof scrollCollection>[0];
 
 function makeMockClient(
-  pages: Array<{
-    points: Array<{ id: string | number; payload: Record<string, unknown> }>;
+  pages: {
+    points: { id: string | number; payload: Record<string, unknown> }[];
     next_page_offset?: string | number | null;
-  }>,
+  }[],
 ): { client: MockClient; scrollMock: ReturnType<typeof vi.fn> } {
   const scrollMock = vi.fn();
   for (const page of pages) {
