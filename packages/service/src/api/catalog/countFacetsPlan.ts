@@ -112,7 +112,7 @@ export function countFilter(
   filter?: Record<string, unknown>,
   rules?: readonly string[],
 ): Record<string, unknown> {
-  const must: Array<Record<string, unknown>> = [];
+  const must: Record<string, unknown>[] = [];
   if (filter) must.push(filter);
   if (rules) {
     must.push({

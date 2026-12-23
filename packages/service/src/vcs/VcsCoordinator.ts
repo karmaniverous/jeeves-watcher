@@ -26,7 +26,7 @@ import { createWatchScope, type WatchScope } from './watchScope';
  * Orchestrates VCS across all VCS-enabled watch roots.
  */
 export class VcsCoordinator {
-  private readonly managers: Map<string, VcsManager> = new Map();
+  private readonly managers = new Map<string, VcsManager>();
   private readonly roots: string[] = [];
   private readonly logger: pino.Logger;
   private readonly isInWatchScope: WatchScope = () => false;

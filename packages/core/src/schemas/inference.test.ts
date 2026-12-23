@@ -40,7 +40,7 @@ describe('inferenceRuleSchema', () => {
     const issues = (
       result as {
         success: false;
-        error: { issues: Array<{ message: string }> };
+        error: { issues: { message: string }[] };
       }
     ).error.issues;
     expect(issues[0].message).toContain('mutually exclusive');
@@ -79,7 +79,7 @@ describe('inferenceRuleSchema', () => {
       const issues = (
         result as {
           success: false;
-          error: { issues: Array<{ message: string }> };
+          error: { issues: { message: string }[] };
         }
       ).error.issues;
       expect(issues[0].message).toContain(

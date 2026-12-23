@@ -36,7 +36,7 @@ function deferred(): {
 }
 
 function fakeClient(
-  schemas: Array<Record<string, { data_type: string }>>,
+  schemas: Record<string, { data_type: string }>[],
   create: () => Promise<void> = () => Promise.resolve(),
 ) {
   let read = 0;

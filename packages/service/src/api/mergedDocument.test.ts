@@ -48,7 +48,7 @@ describe('buildMergedDocument', () => {
 
   it('inference rules include per-rule values', () => {
     const doc = buildMergedDocument(createOptions());
-    const rules = doc['inferenceRules'] as Array<Record<string, unknown>>;
+    const rules = doc.inferenceRules as Record<string, unknown>[];
     expect(rules[0]).toMatchObject({
       name: 'rule1',
       source: 'config',
@@ -71,7 +71,7 @@ describe('buildMergedDocument', () => {
         },
       }),
     );
-    const rules = doc['inferenceRules'] as Array<Record<string, unknown>>;
+    const rules = doc.inferenceRules as Record<string, unknown>[];
     expect(rules).toHaveLength(2);
     expect(rules[0]).toMatchObject({ name: 'rule1', source: 'config' });
     expect(rules[1]).toMatchObject({
@@ -82,7 +82,7 @@ describe('buildMergedDocument', () => {
 
   it('issues come from issuesManager', () => {
     const doc = buildMergedDocument(createOptions());
-    expect(doc['issues']).toEqual({ '/bad.txt': { error: 'fail' } });
+    expect(doc.issues).toEqual({ '/bad.txt': { error: 'fail' } });
   });
 
   it('missing valuesManager/issuesManager fields return empty', () => {
@@ -97,7 +97,7 @@ describe('buildMergedDocument', () => {
         } as unknown as IssuesManager,
       }),
     );
-    expect(doc['issues']).toEqual({});
+    expect(doc.issues).toEqual({});
   });
 
   it('helper introspection is injected correctly', () => {
@@ -120,11 +120,11 @@ describe('buildMergedDocument', () => {
       }),
     );
 
-    const mapHelpers = doc['mapHelpers'] as Record<
+    const mapHelpers = doc.mapHelpers as Record<
       string,
       Record<string, unknown>
     >;
-    expect(mapHelpers['myLib']).toMatchObject({
+    expect(mapHelpers.myLib).toMatchObject({
       path: '/helpers/my.js',
       exports: { myFn: 'function' },
     });
@@ -152,10 +152,10 @@ describe('resolveReferences', () => {
     const result = resolveReferences(doc, ['files']);
 
     // Non-.json map references should not be resolved
-    const rules = result['inferenceRules'] as Array<Record<string, unknown>>;
+    const rules = result.inferenceRules as Record<string, unknown>[];
     // /nonexistent.json fails to read, returns the path string
-    expect(rules[0]['map']).toBe('/nonexistent.json');
+    expect(rules[0].map).toBe('/nonexistent.json');
     // Non-string map is left alone
-    expect(rules[1]['map']).toEqual({ inline: true });
+    expect(rules[1].map).toEqual({ inline: true });
   });
 });

@@ -23,7 +23,7 @@ export function globBase(pattern: string): string {
 }
 
 async function* walk(dir: string): AsyncGenerator<string> {
-  let entries: Array<{ name: string; isDirectory: boolean }>;
+  let entries: { name: string; isDirectory: boolean }[];
   try {
     const dirents = await readdir(dir, { withFileTypes: true });
     entries = dirents.map((d) => ({

@@ -2,35 +2,47 @@
   "name": "jeeves-watcher-monorepo",
   "private": true,
   "workspaces": [
+    "packages/core",
+    "packages/sdk",
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build --workspace=packages/core && npm run build --workspace=packages/sdk && npm run build --workspace=packages/service && npm run build --workspace=packages/openclaw",
-    "lint": "eslint .",
-    "lint:fix": "eslint --fix .",
-    "test": "npm run test:scripts && npm run test --workspace=packages/core && npm run test --workspace=packages/sdk && npm run test --workspace=packages/service && npm run test --workspace=packages/openclaw",
-    "test:scripts": "node --test scripts/*.test.mjs",
-    "knip": "knip",
+    "test:root": "node --test scripts/*.test.mjs",
+    "format": "prettier --check .",
+    "format:fix": "prettier --write .",
+    "lint": "npm run lint:root && npm run lint --workspaces --if-present",
+    "lint:fix": "npm run lint:fix:root && npm run lint:fix --workspaces --if-present",
+    "lint:fix:root": "eslint --fix --ignore-pattern packages/ .",
+    "lint:root": "eslint --ignore-pattern packages/ .",
+    "test": "npm run test:root --if-present && npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck:root && npm run typecheck --workspaces --if-present",
+    "verify": "npm run verify:root && npm run verify --workspaces --if-present && npm run docs --if-present && npm run verify:repo --if-present",
+    "verify:root": "npm run sync -- --check && npm run format && npm run lint:root && npm run typecheck:root && npm run knip && npm run test:root --if-present",
     "docs": "typedoc",
-    "typecheck": "npm run typecheck --workspace=packages/core && npm run typecheck --workspace=packages/sdk && npm run typecheck --workspace=packages/service && npm run typecheck --workspace=packages/openclaw"
+    "knip": "knip",
+    "sync": "repo-tools sync",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck:root": "tsc"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
-    "@vitest/eslint-plugin": "^1.6.28",
+    "@dotenvx/dotenvx": "^2.38.2",
+    "@karmaniverous/repo-tools": "^0.2.0",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
-    "eslint-config-prettier": "^10.2.0",
-    "eslint-plugin-prettier": "^5.5.7",
-    "eslint-plugin-simple-import-sort": "^14.0.0",
-    "eslint-plugin-tsdoc": "^0.5.4",
     "git-cliff": "^2.14.2",
     "knip": "^6.57.0",
     "lefthook": "^2.3.3",
     "prettier": "^3.10.3",
+    "release-it": "^21.3.0",
     "rimraf": "^6.1.6",
-    "semver": "^7.8.6",
+    "rollup": "^4.71.1",
     "tsx": "^4.23.16",
+    "typedoc": "^0.28.20",
+    "typedoc-plugin-mdn-links": "^5.1.1",
+    "typedoc-plugin-replace-text": "^4.2.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.76.0"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=24.22.2"
@@ -38,9 +50,6 @@
   "overrides": {
     "@qdrant/js-client-rest": {
       "undici": "^7.30.5"
-    },
-    "eslint-plugin-tsdoc": {
-      "@typescript-eslint/utils": "^8.76.0"
     }
   },
   "allowScripts": {
@@ -48,5 +57,10 @@
     "esbuild": true,
     "fsevents": true,
     "lefthook": true
+  },
+  "prettier": "@karmaniverous/repo-tools/prettier",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/karmaniverous/jeeves-watcher.git"
   }
 }

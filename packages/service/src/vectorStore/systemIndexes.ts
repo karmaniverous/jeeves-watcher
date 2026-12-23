@@ -79,7 +79,7 @@ export class SystemIndexTracker {
     for (const [field, info] of Object.entries(schema)) {
       if (info?.data_type === 'keyword') this.keywordFields.add(field);
     }
-    const builds: Array<Promise<void>> = [];
+    const builds: Promise<void>[] = [];
     for (const index of this.indexes) {
       const current = schema[index.field]?.data_type;
       if (current === index.type) {

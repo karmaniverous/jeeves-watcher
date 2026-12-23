@@ -11,8 +11,8 @@ import { VirtualRuleStore } from '../rules/virtualRules';
 const engine = vi.hoisted(() => ({
   resolve: undefined as undefined | ((value: unknown) => void),
   reject: undefined as undefined | ((error: Error) => void),
-  resolvers: [] as Array<(value: unknown) => void>,
-  rejecters: [] as Array<(error: Error) => void>,
+  resolvers: [] as ((value: unknown) => void)[],
+  rejecters: [] as ((error: Error) => void)[],
 }));
 
 vi.mock('../app/initialization', () => ({

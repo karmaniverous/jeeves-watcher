@@ -38,7 +38,7 @@ describe('jeevesWatcherConfigSchema 0.20.0 additions', () => {
       },
     });
     expect(parsed.api?.apiKey).toBe('${WATCHER_API_KEY}');
-    expect(parsed.sources?.['app'].concurrency).toBe(8);
+    expect(parsed.sources?.app.concurrency).toBe(8);
     expect(parsed.vectorStore.payloadIndexes?.[0].isTenant).toBe(true);
   });
 

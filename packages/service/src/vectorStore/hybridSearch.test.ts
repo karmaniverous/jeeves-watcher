@@ -3,11 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { hybridSearch } from './hybridSearch';
 
 function makeMockClient(
-  points: Array<{
+  points: {
     id: string | number;
     score: number;
     payload: Record<string, unknown>;
-  }>,
+  }[],
 ) {
   const queryFn = vi.fn().mockResolvedValue({ points });
   return {
@@ -42,7 +42,7 @@ describe('hybridSearch', () => {
     expect(params).toHaveProperty('limit', 5);
 
     // RRF weights: vectorWeight=0.6, textWeight=0.4
-    const query = params['query'] as { rrf: { weights: number[] } };
+    const query = params.query as { rrf: { weights: number[] } };
     expect(query.rrf.weights[0]).toBeCloseTo(0.6);
     expect(query.rrf.weights[1]).toBeCloseTo(0.4);
   });
@@ -55,12 +55,12 @@ describe('hybridSearch', () => {
     const params = (
       queryFn.mock.calls[0] as [string, Record<string, unknown>]
     )[1];
-    const prefetch = params['prefetch'] as Array<Record<string, unknown>>;
+    const prefetch = params.prefetch as Record<string, unknown>[];
     expect(prefetch).toHaveLength(2);
 
     // Second prefetch should have text filter
     const textPrefetch = prefetch[1];
-    const filter = textPrefetch['filter'] as { must: Array<{ key?: string }> };
+    const filter = textPrefetch.filter as { must: { key?: string }[] };
     expect(filter.must).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -80,13 +80,13 @@ describe('hybridSearch', () => {
     const params = (
       queryFn.mock.calls[0] as [string, Record<string, unknown>]
     )[1];
-    const prefetch = params['prefetch'] as Array<Record<string, unknown>>;
+    const prefetch = params.prefetch as Record<string, unknown>[];
 
     // First prefetch gets the base filter
     expect(prefetch[0]).toHaveProperty('filter', baseFilter);
 
     // Second prefetch merges base filter must conditions with text match
-    const textFilter = prefetch[1]['filter'] as { must: unknown[] };
+    const textFilter = prefetch[1].filter as { must: unknown[] };
     expect(textFilter.must).toHaveLength(2);
   });
 
@@ -114,7 +114,7 @@ describe('hybridSearch', () => {
     const params = (
       queryFn.mock.calls[0] as [string, Record<string, unknown>]
     )[1];
-    const prefetch = params['prefetch'] as Array<{ limit: number }>;
+    const prefetch = params.prefetch as { limit: number }[];
     expect(prefetch[0].limit).toBe(20);
   });
 

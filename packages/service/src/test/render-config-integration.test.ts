@@ -122,9 +122,7 @@ describe.skipIf(!qdrantAvailable())(
       stub.route(PATH, { body: { text: 'version two' } });
       expect(await render({ source: REF })).toBe('Thread: version two');
       expect(fetched()).toBe(before + 2);
-      expect(stub.requests.at(-1)?.headers['authorization']).toBe(
-        SECRET_HEADER,
-      );
+      expect(stub.requests.at(-1)?.headers.authorization).toBe(SECRET_HEADER);
     });
 
     it('GET /config never exposes sources, their URLs or headers', async () => {

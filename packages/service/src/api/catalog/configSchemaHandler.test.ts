@@ -51,7 +51,7 @@ describe('GET /config/schema handler', () => {
   it('takes config keys from the core schema (schemas is a record)', async () => {
     const { properties } = await served();
 
-    expect(properties['schemas']).toMatchObject({ type: 'object' });
+    expect(properties.schemas).toMatchObject({ type: 'object' });
     for (const key of ['schemas', 'search', 'configWatch'] as const) {
       const expected = Object.fromEntries(
         Object.entries(coreField(key)).filter(([k]) => k !== '$schema'),
@@ -63,7 +63,7 @@ describe('GET /config/schema handler', () => {
 
   it('adds source and values to every rule', async () => {
     const { properties } = await served();
-    const items = (properties['inferenceRules'] as { items: JsonSchemaObject })
+    const items = (properties.inferenceRules as { items: JsonSchemaObject })
       .items;
 
     expect(items.properties).toHaveProperty('source');

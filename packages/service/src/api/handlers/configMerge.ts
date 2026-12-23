@@ -58,12 +58,12 @@ export function mergeInferenceRules(
 
   const merged = [...existing];
   for (const rule of incoming) {
-    const name = rule['name'] as string | undefined;
+    const name = rule.name as string | undefined;
     if (!name) {
       merged.push(rule);
       continue;
     }
-    const idx = merged.findIndex((r) => r['name'] === name);
+    const idx = merged.findIndex((r) => r.name === name);
     if (idx >= 0) {
       merged[idx] = rule;
     } else {

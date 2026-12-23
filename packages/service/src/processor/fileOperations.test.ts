@@ -130,8 +130,8 @@ describe('file operations', () => {
       string,
       unknown
     >;
-    expect(payload['file_path']).toBe(STORED_PATH);
-    expect(payload['title']).toBe('x');
+    expect(payload.file_path).toBe(STORED_PATH);
+    expect(payload.title).toBe('x');
     expect(payload).not.toHaveProperty('matched_rules');
   });
 

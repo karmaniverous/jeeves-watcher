@@ -10,7 +10,7 @@ export { combinePausableQueues, type PausableQueue } from './pausable';
 /**
  * A watch event.
  */
-export type WatchEvent = {
+export interface WatchEvent {
   /** Event type. */
   type: 'create' | 'modify' | 'delete' | 'move';
   /** File path associated with the event (new path for moves). */
@@ -19,17 +19,17 @@ export type WatchEvent = {
   oldPath?: string;
   /** Event priority. */
   priority: 'normal' | 'low';
-};
+}
 
 /**
  * Function invoked when a queued event is processed.
  */
 export type ProcessFn = (event: WatchEvent) => Promise<void> | void;
 
-type QueuedItem = {
+interface QueuedItem {
   event: WatchEvent;
   fn: ProcessFn;
-};
+}
 
 /**
  * Options for {@link EventQueue}.

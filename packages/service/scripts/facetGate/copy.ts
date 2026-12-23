@@ -95,12 +95,12 @@ export async function copyPayloads(
     );
 
   const keyCounts = new Map<string, number>();
-  const sample: Array<Record<string, unknown>> = [];
+  const sample: Record<string, unknown>[] = [];
   let offset: unknown = null;
   let copied = 0;
   do {
     const page = await call<{
-      points: Array<{ id: string | number; payload: Record<string, unknown> }>;
+      points: { id: string | number; payload: Record<string, unknown> }[];
       next_page_offset?: unknown;
     }>(source.url, 'POST', `/collections/${source.collection}/points/scroll`, {
       limit: PAGE,

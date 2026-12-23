@@ -59,12 +59,12 @@ function setup() {
 }
 
 function expectSystemFieldsKept(payload: Record<string, unknown>) {
-  expect(payload['domain']).toBe('docs');
-  expect(payload['file_path']).toBe('/docs/a.txt');
+  expect(payload.domain).toBe('docs');
+  expect(payload.file_path).toBe('/docs/a.txt');
   expect(payload).not.toHaveProperty('source');
   expect(payload).not.toHaveProperty('source_rule');
-  expect(payload['chunk_text']).not.toBe('evil');
-  expect(payload['total_chunks']).not.toBe(99);
+  expect(payload.chunk_text).not.toBe('evil');
+  expect(payload.total_chunks).not.toBe(99);
 }
 
 describe('system fields are re-asserted for files', () => {
@@ -89,27 +89,27 @@ describe('system fields are re-asserted for files', () => {
     >;
     expectSystemFieldsKept(payload);
     expect(payload).not.toHaveProperty('chunk_text');
-    expect(payload['matched_rules']).toEqual(['r']);
+    expect(payload.matched_rules).toEqual(['r']);
   });
 
   it('on upsert', async () => {
     const { processor, vectorStore } = setup();
     vectorStore.getPayload.mockResolvedValue(null);
     await processor.processFile('/docs/a.txt');
-    const [point] = vectorStore.upsert.mock.calls[0][0] as Array<{
+    const [point] = vectorStore.upsert.mock.calls[0][0] as {
       payload: Record<string, unknown>;
-    }>;
+    }[];
     expectSystemFieldsKept(point.payload);
-    expect(point.payload['chunk_text']).toBe('hello world');
+    expect(point.payload.chunk_text).toBe('hello world');
   });
 
   it('on move', async () => {
     const { processor, vectorStore } = setup();
     await processor.moveFile('/docs/old.txt', '/docs/a.txt');
-    const [point] = vectorStore.upsert.mock.calls[0][0] as Array<{
+    const [point] = vectorStore.upsert.mock.calls[0][0] as {
       payload: Record<string, unknown>;
-    }>;
+    }[];
     expectSystemFieldsKept(point.payload);
-    expect(point.payload['chunk_text']).toBe('real');
+    expect(point.payload.chunk_text).toBe('real');
   });
 });

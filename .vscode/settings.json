@@ -1,4 +1,7 @@
 {
+  "js/ts.preferences.importModuleSpecifierEnding": "minimal",
+  "js/ts.tsdk.path": "node_modules/typescript/lib",
+  "js/ts.updateImportsOnFileMove.enabled": "always",
   "[markdown]": {
     "editor.wordWrap": "bounded"
   },
@@ -19,8 +22,6 @@
   "files.eol": "\n",
   "git.autofetch": true,
   "git.enableSmartCommit": true,
-  "javascript.preferences.importModuleSpecifierEnding": "minimal",
-  "javascript.updateImportsOnFileMove.enabled": "always",
   "plantuml.diagramsRoot": "diagrams",
   "plantuml.exportFormat": "",
   "plantuml.exportIncludeFolderHeirarchy": true,
@@ -68,6 +69,5 @@
   "todo-tree.tree.hideIconsWhenGroupedByTag": true,
   "todo-tree.tree.labelFormat": "${tag} ${after}",
   "todo-tree.tree.showCountsInTree": true,
-  "typescript.tsdk": "node_modules\\typescript\\lib",
   "yaml.format.singleQuote": true
 }

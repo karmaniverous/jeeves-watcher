@@ -119,7 +119,10 @@ function storedPayload(overrides: Record<string, unknown> = {}) {
   };
 }
 
-type UpsertedPoint = { id: string; payload: Record<string, unknown> };
+interface UpsertedPoint {
+  id: string;
+  payload: Record<string, unknown>;
+}
 
 /** Process {@link REF} through the processor's source operations. */
 const run = (processor: DocumentProcessor, rule = 'chat') =>
@@ -169,8 +172,8 @@ describe('DocumentProcessor source processing', () => {
     await run(processor);
 
     const [point] = mocks.upsert.mock.calls[0][0] as UpsertedPoint[];
-    expect(point.payload['created_at']).toBe(100);
-    expect(point.payload['modified_at']).toBeGreaterThan(100);
+    expect(point.payload.created_at).toBe(100);
+    expect(point.payload.modified_at).toBeGreaterThan(100);
     expect(mocks.delete).toHaveBeenCalledWith([
       sourcePointId(REF, 1),
       sourcePointId(REF, 2),

@@ -148,7 +148,7 @@ describe.skipIf(!qdrantAvailable())(
 
       expect(plan).toMatchObject({ total: 3, toProcess: 3, toDelete: 0 });
       const { byRoot } = plan as { byRoot: Record<string, number> };
-      expect(byRoot['app']).toBe(2);
+      expect(byRoot.app).toBe(2);
       expect(Object.keys(byRoot)).toHaveLength(2);
       expect(
         await harness.vectorStore.getPayload(pointId(kept, 0)),

@@ -12,8 +12,7 @@ import { qdrantUrl, uniqueCollectionName } from './harness/qdrant';
 
 const TEST_BASE = join(
   tmpdir(),
-  'jeeves-watcher-test-' +
-    String(process.env['VITEST_WORKER_ID'] ?? process.pid),
+  'jeeves-watcher-test-' + String(process.env.VITEST_WORKER_ID ?? process.pid),
 );
 
 /**

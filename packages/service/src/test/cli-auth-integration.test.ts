@@ -74,8 +74,10 @@ describe.skipIf(!qdrantAvailable())(
       args: string[],
       target: string[] = hostPort,
     ): Promise<CliRun> {
-      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-      const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      const err = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
       const cli = createWatcherCli().exitOverride();
       await cli.parseAsync(['node', 'jeeves-watcher', ...args, ...target]);
       const exitCode = process.exitCode;

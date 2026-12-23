@@ -133,7 +133,7 @@ export class EnrichmentStore implements EnrichmentStoreInterface {
   list(): string[] {
     const rows = this.db
       .prepare('SELECT path FROM enrichments ORDER BY path')
-      .all() as Array<{ path: string }>;
+      .all() as { path: string }[];
     return rows.map((r) => r.path);
   }
 

@@ -96,7 +96,7 @@ describe.skipIf(!qdrantAvailable())(
       return res.json<{ issues: Record<string, { type: string }[]> }>().issues;
     };
 
-    const cases: Array<[string, StubResponse, string]> = [
+    const cases: [string, StubResponse, string][] = [
       [
         'a callback 500',
         { status: 500, body: { error: 'down' } },

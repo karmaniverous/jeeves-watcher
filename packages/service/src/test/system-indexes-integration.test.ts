@@ -29,7 +29,7 @@ describe.skipIf(!qdrantAvailable())(
     /** A client on a fresh run-scoped collection. */
     function client(
       label: string,
-      payloadIndexes?: Array<{ field: string; type: 'text' | 'keyword' }>,
+      payloadIndexes?: { field: string; type: 'text' | 'keyword' }[],
     ): VectorStoreClient {
       const config = {
         url: qdrantUrl(),

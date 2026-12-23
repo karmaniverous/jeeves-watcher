@@ -69,7 +69,7 @@ export async function withinBudget<T>(
  * @throws The first task error raised within the budget.
  */
 export async function runBounded<T>(
-  tasks: ReadonlyArray<BoundedTask<T>>,
+  tasks: readonly BoundedTask<T>[],
   options: BoundedRunOptions,
 ): Promise<BoundedRunResult<T>> {
   const now = options.now ?? Date.now;

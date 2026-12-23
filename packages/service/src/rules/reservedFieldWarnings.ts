@@ -14,7 +14,7 @@ import {
 
 /** The parts of a config inspected for reserved field names. */
 interface RuleSchemaSource {
-  inferenceRules?: Array<{ name: string; schema?: unknown[] } | string>;
+  inferenceRules?: ({ name: string; schema?: unknown[] } | string)[];
   schemas?: Record<string, unknown>;
 }
 

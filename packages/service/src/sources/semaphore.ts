@@ -6,7 +6,7 @@
 /** A counting semaphore with FIFO hand-off. */
 export class Semaphore {
   private available: number;
-  private readonly waiters: Array<() => void> = [];
+  private readonly waiters: (() => void)[] = [];
 
   /**
    * @param limit - Maximum concurrent holders (positive integer).

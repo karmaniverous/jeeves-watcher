@@ -28,7 +28,7 @@ export async function scrollPage(
 ): Promise<ScrollPageResult> {
   const result = await client.scroll(collectionName, {
     limit,
-    with_payload: fields ? fields : true,
+    with_payload: fields ?? true,
     with_vector: false,
     ...(filter ? { filter } : {}),
     ...(offset !== undefined ? { offset } : {}),

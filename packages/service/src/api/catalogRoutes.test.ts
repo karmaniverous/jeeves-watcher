@@ -127,7 +127,7 @@ describe('serialised response equals the handler result', () => {
       expect(res.statusCode).toBe(result.status);
       // HEAD replies carry no body; raw file content (vcs/show, whatever its
       // content type) is compared byte for byte by the wire test.
-      const isJson = /json/.test(String(res.headers['content-type']));
+      const isJson = String(res.headers['content-type']).includes('json');
       const raw = typeof result.body === 'string';
       if (!isJson || raw || scenario.method === 'HEAD') return;
       expect(res.json<unknown>()).toEqual(

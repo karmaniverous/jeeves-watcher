@@ -29,8 +29,10 @@ let stdoutSpy: MockInstance;
 global.fetch = mockFetch;
 
 beforeEach(() => {
-  consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
-  consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  consoleErrorSpy = vi
+    .spyOn(console, 'error')
+    .mockImplementation(() => undefined);
   stdoutSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
   mockFetch.mockReset();
   process.exitCode = undefined;

@@ -10,17 +10,6 @@
   },
   "description": "Shared Zod schemas, types, defaults and constants for jeeves-watcher, its SDK and its OpenClaw plugin",
   "devDependencies": {
-    "@dotenvx/dotenvx": "^2.38.2",
-    "@rollup/plugin-commonjs": "^29.1.2",
-    "@rollup/plugin-json": "^6.2.0",
-    "@rollup/plugin-node-resolve": "^16.1.0",
-    "@rollup/plugin-typescript": "^12.4.0",
-    "@types/node": "^26.6.12",
-    "cross-env": "^10.1.0",
-    "release-it": "^21.3.0",
-    "rollup": "^4.71.1",
-    "rollup-plugin-dts": "^6.5.1",
-    "vitest": "^5.1.2",
     "zod-openapi": "^6.0.3"
   },
   "engines": {
@@ -45,61 +34,23 @@
   "publishConfig": {
     "access": "public"
   },
-  "release-it": {
-    "git": {
-      "changelog": "npx git-cliff --unreleased --strip header",
-      "commitMessage": "chore: release @karmaniverous/jeeves-watcher-core v${version}",
-      "requireBranch": "main",
-      "tagName": "core/${version}"
-    },
-    "github": {
-      "release": true,
-      "releaseName": "${name.split('/').pop()}@${version}",
-      "releaseNotes": "npx git-cliff --tag core/${version} --unreleased --strip header"
-    },
-    "hooks": {
-      "after:bump": [
-        "npm install --package-lock-only --ignore-scripts",
-        "npm run openapi",
-        "git add ../../package-lock.json openapi.json"
-      ],
-      "after:init": [
-        "npm run lint",
-        "npm run typecheck",
-        "npm run test",
-        "npm run build"
-      ],
-      "after:release": [
-        "git switch -c release/core/${version}",
-        "git push -u origin release/core/${version}",
-        "git switch ${branchName}"
-      ],
-      "before:npm:release": [
-        "npx git-cliff --tag core/${version} -o CHANGELOG.md",
-        "git add -A"
-      ]
-    },
-    "npm": {
-      "publish": true
-    }
-  },
   "repository": {
     "directory": "packages/core",
     "type": "git",
     "url": "git+https://github.com/karmaniverous/jeeves-watcher.git"
   },
   "scripts": {
-    "build": "cross-env NO_COLOR=1 rollup --config rollup.config.ts --configPlugin @rollup/plugin-typescript",
-    "changelog": "git-cliff -o CHANGELOG.md",
-    "lint": "eslint .",
-    "lint:fix": "eslint --fix .",
     "openapi": "tsx scripts/write-openapi.ts",
-    "prebuild": "npx rimraf dist",
-    "release": "dotenvx run -f .env.local -- release-it",
-    "release:pre": "dotenvx run -f .env.local -- release-it --no-git.requireBranch --github.preRelease --preRelease",
     "skill": "tsx scripts/generate-skill.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "lint": "eslint .",
+    "lint:fix": "eslint --fix .",
+    "verify": "npm run lint && npm run typecheck && npm run test && npm run build --if-present",
+    "changelog": "repo-tools changelog",
+    "release": "dotenvx run -f ../../.env.local -- release-it",
+    "release:pre": "dotenvx run -f ../../.env.local -- release-it --github.preRelease --preRelease --no-git.requireBranch",
+    "typecheck": "tsc",
+    "build": "rimraf dist && rollup --config rollup.config.ts --configPlugin \"typescript={incremental:false,outputToFilesystem:false}\""
   },
   "type": "module",
   "types": "dist/index.d.ts",

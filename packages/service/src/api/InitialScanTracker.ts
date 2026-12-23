@@ -19,7 +19,7 @@ export class InitialScanTracker {
   private _completedAt?: string;
   private _durationMs?: number;
   private _started = false;
-  private completeWaiters: Array<() => void> = [];
+  private completeWaiters: (() => void)[] = [];
 
   /** Mark the initial scan as started. */
   start(): void {

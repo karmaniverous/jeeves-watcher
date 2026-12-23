@@ -55,7 +55,7 @@ describe('inferPayloadType', () => {
   });
 
   it('should return "keyword" for functions', () => {
-    expect(inferPayloadType(() => {})).toBe('keyword');
+    expect(inferPayloadType(() => undefined)).toBe('keyword');
   });
 
   it('should return "keyword" for symbols', () => {

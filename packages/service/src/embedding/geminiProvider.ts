@@ -30,14 +30,14 @@ import type { EmbeddingProvider, EmbedOptions } from './types';
 /** Shape of a single embedding request within a batch (`EmbedContentRequest`). */
 interface EmbedRequest {
   model: string;
-  content: { parts: Array<{ text: string }> };
+  content: { parts: { text: string }[] };
   /** Requested vector size (the configured `dimensions`). */
   outputDimensionality: number;
 }
 
 /** Shape of the batchEmbedContents API response. */
 interface BatchEmbedResponse {
-  embeddings: Array<{ values: number[] }>;
+  embeddings: { values: number[] }[];
 }
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';

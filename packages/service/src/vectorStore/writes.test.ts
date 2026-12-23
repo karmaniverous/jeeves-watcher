@@ -35,7 +35,7 @@ function makeClients(failures: number) {
   return { call, created, createClient };
 }
 
-const writes: Array<[string, (w: QdrantWriter) => Promise<void>]> = [
+const writes: [string, (w: QdrantWriter) => Promise<void>][] = [
   ['upsert', (w) => w.upsert([{ id: 'a', vector: [0], payload: {} }])],
   ['delete', (w) => w.delete(['a'])],
   ['setPayload', (w) => w.setPayload(['a'], { k: 1 })],

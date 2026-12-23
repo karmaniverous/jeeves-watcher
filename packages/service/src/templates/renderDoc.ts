@@ -69,8 +69,8 @@ function renderEach(
   const items = [...(value as unknown[])];
   if (section.sort) {
     items.sort((a, b) => {
-      const av = get(a, section.sort as string);
-      const bv = get(b, section.sort as string);
+      const av = get(a, section.sort!);
+      const bv = get(b, section.sort!);
       const aStr = typeof av === 'string' ? av : JSON.stringify(av ?? '');
       const bStr = typeof bv === 'string' ? bv : JSON.stringify(bv ?? '');
       return aStr.localeCompare(bStr);

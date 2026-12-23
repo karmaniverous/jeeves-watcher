@@ -126,7 +126,7 @@ describe('catalog search via real QdrantClient', () => {
       with_payload: true,
       filter,
     });
-    expect(req.body['query']).toHaveLength(3);
+    expect(req.body.query).toHaveLength(3);
   });
 
   it('uses the Query API with RRF prefetches for hybrid search', async () => {
@@ -139,8 +139,8 @@ describe('catalog search via real QdrantClient', () => {
     expect(res.status).toBe(200);
     expect(res.body).toHaveLength(2);
     expect(requests[0].url).toBe('/collections/test/points/query');
-    expect(requests[0].body['prefetch']).toHaveLength(2);
-    expect(requests[0].body['query']).toEqual({
+    expect(requests[0].body.prefetch).toHaveLength(2);
+    expect(requests[0].body.query).toEqual({
       rrf: { weights: [0.75, 0.25] },
     });
   });

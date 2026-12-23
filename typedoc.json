@@ -1,11 +1,9 @@
 {
-  "entryPoints": [
-    "./packages/core",
-    "./packages/sdk",
-    "./packages/service",
-    "./packages/openclaw"
-  ],
+  "$schema": "https://typedoc.org/schema.json",
+  "extends": ["@karmaniverous/repo-tools/typedoc/base.json"],
   "entryPointStrategy": "packages",
+  "entryPoints": ["./packages/*"],
+  "out": "./docs/",
   "highlightLanguages": [
     "bash",
     "console",
@@ -31,25 +29,9 @@
   "navigationLinks": {
     "GitHub": "https://github.com/karmaniverous/jeeves-watcher"
   },
-  "out": "./docs/",
-  "plugin": ["typedoc-plugin-mdn-links", "typedoc-plugin-replace-text"],
   "projectDocuments": [
     "./packages/service/guides/index.md",
     "./packages/sdk/guides/index.md",
     "./packages/openclaw/guides/index.md"
-  ],
-  "replaceText": {
-    "replacements": [
-      {
-        "pattern": "<!-- TYPEDOC_EXCLUDE -->.*?<!-- /TYPEDOC_EXCLUDE -->",
-        "flags": "gis",
-        "replace": ""
-      }
-    ]
-  },
-  "searchInComments": true,
-  "searchInDocuments": true,
-  "validation": {
-    "notDocumented": false
-  }
+  ]
 }

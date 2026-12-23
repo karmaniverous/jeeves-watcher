@@ -109,7 +109,7 @@ function buildConfig(
     embedding: { ...base.embedding, dimensions: HARNESS_DIMENSIONS },
     vectorStore: {
       ...base.vectorStore,
-      apiKey: process.env['QDRANT_API_KEY'],
+      apiKey: process.env.QDRANT_API_KEY,
       payloadIndexes: options.payloadIndexes,
     },
     api: { ...base.api, apiKey: options.apiKey },
@@ -118,7 +118,7 @@ function buildConfig(
 }
 
 /** Teardown steps registered as setup progresses (run in reverse). */
-type Cleanup = Array<() => Promise<void> | void>;
+type Cleanup = (() => Promise<void> | void)[];
 
 /** Run every cleanup step in reverse order; the first error is rethrown. */
 async function runCleanup(cleanup: Cleanup): Promise<void> {

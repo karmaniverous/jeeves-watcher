@@ -129,7 +129,7 @@ describe.skipIf(!qdrantAvailable())(
           pointId(trackedFile, 0),
         );
         expect(trackedPayload).not.toBeNull();
-        expect(trackedPayload!['chunk_text']).toContain('hello');
+        expect(trackedPayload!.chunk_text).toContain('hello');
       });
     });
   },

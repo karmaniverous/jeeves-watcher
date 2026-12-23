@@ -133,15 +133,13 @@ This keeps tests stable and fast while still exercising the full Qdrant integrat
 Before opening a PR (and before each commit when working in this repo), run all code quality checks from the repo root:
 
 ```bash
-npm run typecheck
-npm run lint
-npm test
 npm run build
-npm run docs
-npm run knip
+npm run verify
 ```
 
-All must pass with no errors or warnings. When you change a diagram, also run `npm run diagrams -w packages/service` (needs PlantUML).
+`verify` checks the synced files, formatting, lint, types and unused code, then tests and builds each package, and builds the docs. The build before it is for the plugin's smoke test of its built output, which is skipped when that is missing or stale. All must pass with no errors or warnings. The tooling and its configs come from [`@karmaniverous/repo-tools`](https://github.com/karmaniverous/repo-tools), and CI from [`karmaniverous/ci`](https://github.com/karmaniverous/ci).
+
+`npm run format:fix` and `npm run lint:fix` fix what they can. When you change a diagram, also run `npm run diagrams -w packages/service` (needs PlantUML).
 
 ---
 

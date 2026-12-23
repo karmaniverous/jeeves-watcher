@@ -1,0 +1,43 @@
+name: CI
+
+# Every repo's caller has this shape; only the with: block is the repo's own:
+# the commands CI runs, and any setting it changes. The inputs are listed at
+# https://github.com/karmaniverous/ci#inputs.
+
+on:
+  pull_request:
+  push:
+    branches: [main, prod, 'release/**']
+    tags: ['*.*.*', '**/*.*.*']
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  id-token: write
+  pages: write
+  packages: read
+
+jobs:
+  ci:
+    uses: karmaniverous/ci/.github/workflows/ci.yml@v1
+    secrets: inherit
+    with:
+      # - check:parcel: the parcel change source's native binary loads,
+      #   subscribes with the explicit backend and delivers an event (D125).
+      # - The build comes before verify, whose plugin tests load the built plugin.
+      # - QDRANT_REQUIRED: the tests start a throwaway Qdrant, and fail rather
+      #   than skip when they can't. integration.yml runs them against a Qdrant
+      #   service container, which this workflow can't start.
+      package-commands: >-
+        [
+          "npm run check:parcel -w packages/service",
+          "npm run build",
+          "QDRANT_REQUIRED=true npm run verify"
+        ]
+      docs-commands: '["npm run build", "npm run docs"]'

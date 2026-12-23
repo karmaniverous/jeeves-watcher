@@ -12,7 +12,7 @@
 export function qdrantHeaders(
   env: NodeJS.ProcessEnv = process.env,
 ): Record<string, string> {
-  const apiKey = env['QDRANT_API_KEY'];
+  const apiKey = env.QDRANT_API_KEY;
   return apiKey ? { 'api-key': apiKey } : {};
 }
 

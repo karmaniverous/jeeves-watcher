@@ -26,7 +26,7 @@ const rule = (name: string, field?: string): InferenceRule => ({
 beforeEach(() => {
   mergeSchemas.mockReset();
   mergeSchemas.mockImplementation(
-    (schema: Array<{ properties: Record<string, unknown> }>) => ({
+    (schema: { properties: Record<string, unknown> }[]) => ({
       properties: schema[0].properties,
     }),
   );

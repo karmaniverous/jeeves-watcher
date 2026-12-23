@@ -56,7 +56,7 @@ describe('watcherDescriptor', () => {
 
   it('initTemplate sizes Gemini vectors at the default dimensions (gemini-embedding-001 native 3072)', () => {
     const template = watcherDescriptor.initTemplate();
-    expect(template['embedding']).toMatchObject({
+    expect(template.embedding).toMatchObject({
       provider: 'gemini',
       model: 'gemini-embedding-001',
       dimensions: 3072,
@@ -84,7 +84,7 @@ describe('watcherDescriptor', () => {
     };
 
     const result = merge!(target, source);
-    const rules = result['inferenceRules'] as { name: string }[];
+    const rules = result.inferenceRules as { name: string }[];
     expect(rules).toHaveLength(2);
     expect(rules.map((r) => r.name)).toContain('rule-a');
     expect(rules.map((r) => r.name)).toContain('rule-b');

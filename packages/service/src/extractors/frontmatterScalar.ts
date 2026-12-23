@@ -73,7 +73,9 @@ export function chooseStyle(value: string, place: ScalarPlace): ScalarStyle {
       const width = foldWidth(place.indent);
       const fold = value
         .split('\n')
-        .some((l) => l.length > width && l[0] !== ' ' && / [^ \t]/.test(l));
+        .some(
+          (l) => l.length > width && !l.startsWith(' ') && / [^ \t]/.test(l),
+        );
       if (fold) return 'folded';
       if (multiline) return 'literal';
     }

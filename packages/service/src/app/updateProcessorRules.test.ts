@@ -50,7 +50,7 @@ describe('updateProcessorRules', () => {
 
     expect(count).toBe(2);
     const [compiled, engine, lib] = updateRules.mock.calls[0] as [
-      Array<{ rule: InferenceRule }>,
+      { rule: InferenceRule }[],
       unknown,
       unknown,
     ];
@@ -93,7 +93,7 @@ describe('updateProcessorRules', () => {
   });
 
   it('applies only the latest of two overlapping calls', async () => {
-    const resolvers: Array<(v: unknown) => void> = [];
+    const resolvers: ((v: unknown) => void)[] = [];
     vi.mocked(buildTemplateEngineAndCustomMapLib).mockImplementation(
       () =>
         new Promise((resolve) => {
@@ -144,9 +144,9 @@ describe('updateProcessorRules', () => {
     expect(onVirtualRulesFailed).toHaveBeenCalledWith(
       new Error('missing template'),
     );
-    const compiled = updateRules.mock.calls[0]?.[0] as Array<{
+    const compiled = updateRules.mock.calls[0]?.[0] as {
       rule: InferenceRule;
-    }>;
+    }[];
     expect(compiled.map((c) => c.rule.name)).toEqual(['configured']);
     expect(
       vi.mocked(buildTemplateEngineAndCustomMapLib).mock.calls.at(-1)?.[0],
@@ -171,10 +171,10 @@ describe('updateProcessorRules', () => {
   });
 
   it('lets an older call apply when the newer one fails', async () => {
-    const settle: Array<{
+    const settle: {
       resolve: (v: unknown) => void;
       reject: (e: Error) => void;
-    }> = [];
+    }[] = [];
     vi.mocked(buildTemplateEngineAndCustomMapLib).mockImplementation(
       () =>
         new Promise((resolve, reject) => {
@@ -201,10 +201,10 @@ describe('updateProcessorRules', () => {
   });
 
   it('skips the fallback and its warning once a newer call has applied', async () => {
-    const settle: Array<{
+    const settle: {
       resolve: (v: unknown) => void;
       reject: (e: Error) => void;
-    }> = [];
+    }[] = [];
     vi.mocked(buildTemplateEngineAndCustomMapLib).mockImplementation(
       () =>
         new Promise((resolve, reject) => {

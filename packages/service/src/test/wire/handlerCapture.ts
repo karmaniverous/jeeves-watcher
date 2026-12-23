@@ -55,7 +55,7 @@ export function captureHandlers<T extends object>(handlers: T): T {
  */
 export async function inScope<T>(fn: () => Promise<T>): Promise<{
   value: T;
-  results: Array<{ entry: string; result: RecordedResult }>;
+  results: { entry: string; result: RecordedResult }[];
 }> {
   const token = Symbol('scope');
   const value = await scope.run(token, fn);
@@ -71,7 +71,7 @@ export async function inScope<T>(fn: () => Promise<T>): Promise<{
  */
 export function resultsFor(
   token: symbol | undefined,
-): Array<{ entry: string; result: RecordedResult }> {
+): { entry: string; result: RecordedResult }[] {
   return captured
     .filter((record) => record.token === token)
     .map(({ entry, result }) => ({ entry, result }));

@@ -54,6 +54,9 @@ describe('resolveBedrockRegion', () => {
       }),
     ).toBe('eu-west-1');
     expect(
+      resolveBedrockRegion({}, 'embedding', { AWS_DEFAULT_REGION: '' }),
+    ).toBeUndefined();
+    expect(
       resolveBedrockRegion({}, 'embedding', {
         AWS_REGION: 'us-east-1',
         AWS_DEFAULT_REGION: 'eu-west-1',

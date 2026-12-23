@@ -216,10 +216,10 @@ describe('gitPushNonInteractive', () => {
     ];
   const lastArgs = (): string[] => lastCall()[0];
   /** Config entries passed to git via GIT_CONFIG_* in the last call. */
-  const lastConfig = (): Array<[string, string]> => {
+  const lastConfig = (): [string, string][] => {
     const { env } = lastCall()[1];
     const count = Number(env.GIT_CONFIG_COUNT ?? 0);
-    const entries: Array<[string, string]> = [];
+    const entries: [string, string][] = [];
     for (let i = 0; i < count; i++) {
       entries.push([
         env[`GIT_CONFIG_KEY_${String(i)}`] ?? '',

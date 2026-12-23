@@ -24,7 +24,7 @@ export interface PausableQueue {
  * @returns A single {@link PausableQueue}.
  */
 export function combinePausableQueues(
-  ...queues: Array<PausableQueue | undefined>
+  ...queues: (PausableQueue | undefined)[]
 ): PausableQueue {
   const members = queues.filter((q): q is PausableQueue => q !== undefined);
   return {

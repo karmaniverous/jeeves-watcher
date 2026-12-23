@@ -24,8 +24,8 @@ const shippedSources = (
   }) as string[]
 ).filter(
   (file) =>
-    /\.ts$/.test(file) &&
-    !/\.test\.ts$/.test(file) &&
+    file.endsWith('.ts') &&
+    !file.endsWith('.test.ts') &&
     !/(^|[\\/])(__fixtures__|test)[\\/]/.test(file),
 );
 
@@ -33,19 +33,14 @@ const SDK = '@karmaniverous/jeeves-watcher-sdk';
 const CORE = '@karmaniverous/jeeves-watcher-core';
 
 /** Whether a build treats an import as external. */
-const isExternal = (build: RollupOptions, id: string): boolean => {
-  const { external } = build;
-  if (!Array.isArray(external)) return false;
-  return external.some((pattern) =>
-    pattern instanceof RegExp ? pattern.test(id) : pattern === id,
-  );
-};
+const isExternal = ({ external }: RollupOptions, id: string): boolean =>
+  typeof external === 'function' && external(id, undefined, false) === true;
 
 /** The library and CLI builds (the declaration build has no runtime imports). */
 const codeBuilds = config.filter((build) =>
   [build.output]
     .flat()
-    .every((output) => output?.format === 'esm' && output.file === undefined),
+    .every((output) => output?.entryFileNames !== '[name].d.ts'),
 );
 
 describe('service packaging (D205)', () => {
@@ -58,7 +53,7 @@ describe('service packaging (D205)', () => {
   it('builds the library and at least one CLI', () => {
     expect(codeBuilds.map((build) => build.input)).toEqual(
       expect.arrayContaining([
-        'src/index.ts',
+        { index: 'src/index.ts' },
         'src/cli/jeeves-watcher/index.ts',
       ]),
     );
@@ -90,8 +85,8 @@ describe('service packaging (D205)', () => {
     expect(pkg.devDependencies).toHaveProperty('js-yaml');
     expect(shippedSources.length).toBeGreaterThan(100);
     const importers = shippedSources.filter((file) =>
-      /from 'js-yaml'/.test(
-        readFileSync(new URL(file, import.meta.url), 'utf8'),
+      readFileSync(new URL(file, import.meta.url), 'utf8').includes(
+        "from 'js-yaml'",
       ),
     );
     expect(importers).toEqual([]);

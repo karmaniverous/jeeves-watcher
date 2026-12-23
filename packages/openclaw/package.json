@@ -9,19 +9,6 @@
     "@karmaniverous/jeeves-watcher-sdk": "^0.6.0"
   },
   "description": "OpenClaw plugin for jeeves-watcher — semantic search and metadata enrichment tools",
-  "devDependencies": {
-    "@dotenvx/dotenvx": "^2.38.2",
-    "@rollup/plugin-commonjs": "^29.1.2",
-    "@rollup/plugin-json": "^6.2.0",
-    "@rollup/plugin-node-resolve": "^16.1.0",
-    "@rollup/plugin-typescript": "^12.4.0",
-    "cross-env": "^10.1.0",
-    "knip": "^6.57.0",
-    "release-it": "^21.3.0",
-    "rollup": "^4.71.1",
-    "tslib": "^2.9.1",
-    "vitest": "^5.1.2"
-  },
   "engines": {
     "node": ">=24.22.2"
   },
@@ -60,48 +47,6 @@
   "publishConfig": {
     "access": "public"
   },
-  "release-it": {
-    "git": {
-      "changelog": "npx git-cliff --unreleased --strip header",
-      "commitMessage": "chore: release @karmaniverous/jeeves-watcher-openclaw v${version}",
-      "requireBranch": "main",
-      "tagName": "openclaw/${version}"
-    },
-    "github": {
-      "release": true,
-      "releaseName": "${name.split('/').pop()}@${version}",
-      "releaseNotes": "npx git-cliff --tag openclaw/${version} --unreleased --strip header"
-    },
-    "hooks": {
-      "before:init": [
-        "node ../../scripts/check-core-range.mjs"
-      ],
-      "after:bump": [
-        "node -e \"const f='openclaw.plugin.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));j.version='${version}';require('fs').writeFileSync(f,JSON.stringify(j,null,2)+'')\"",
-        "npx prettier --write openclaw.plugin.json",
-        "npm install --package-lock-only --ignore-scripts",
-        "git add ../../package-lock.json"
-      ],
-      "after:init": [
-        "npm run lint",
-        "npm run typecheck",
-        "npm run test",
-        "npm run build"
-      ],
-      "after:release": [
-        "git switch -c release/openclaw/${version}",
-        "git push -u origin release/openclaw/${version}",
-        "git switch ${branchName}"
-      ],
-      "before:npm:release": [
-        "npx git-cliff --tag openclaw/${version} -o CHANGELOG.md",
-        "git add -A"
-      ]
-    },
-    "npm": {
-      "publish": true
-    }
-  },
   "repository": {
     "directory": "packages/openclaw",
     "type": "git",
@@ -109,14 +54,15 @@
   },
   "scripts": {
     "build": "npm run build:plugin && npm run build:skills",
-    "build:plugin": "rimraf dist && cross-env NO_COLOR=1 rollup --config rollup.config.ts --configPlugin @rollup/plugin-typescript",
+    "build:plugin": "rimraf dist && rollup --config rollup.config.ts --configPlugin \"typescript={incremental:false,outputToFilesystem:false}\"",
     "build:skills": "tsx scripts/build-skills.ts",
-    "changelog": "git-cliff -o CHANGELOG.md",
+    "test": "vitest run",
     "lint": "eslint .",
     "lint:fix": "eslint --fix .",
-    "release": "dotenvx run -f .env.local -- release-it",
-    "release:pre": "dotenvx run -f .env.local -- release-it --no-git.requireBranch --github.preRelease --preRelease",
-    "test": "vitest run",
+    "verify": "npm run lint && npm run typecheck && npm run test && npm run build --if-present",
+    "changelog": "repo-tools changelog",
+    "release": "dotenvx run -f ../../.env.local -- release-it",
+    "release:pre": "dotenvx run -f ../../.env.local -- release-it --github.preRelease --preRelease --no-git.requireBranch",
     "typecheck": "tsc"
   },
   "type": "module",

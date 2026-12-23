@@ -10,8 +10,7 @@ import { waitForQdrantReady } from './readiness';
 /** A fetch that fails `failures` times, then answers 200. */
 function flakyFetch(failures: number) {
   let calls = 0;
-  const fn = vi.fn((input: string | URL | Request) => {
-    input;
+  const fn = vi.fn((_input: string | URL | Request) => {
     calls += 1;
     if (calls <= failures) return Promise.reject(new Error('ECONNREFUSED'));
     return Promise.resolve(new Response('ok', { status: 200 }));

@@ -1,6 +1,6 @@
 /**
  * @module test/wire/wireRecord
- * Records every wire scenario's answer to the JSON file named by `WIRE_RECORD`. Not part of the test suite (the `.record.ts` suffix is outside vitest's include): `scripts/capture-wire-0.20.0.mjs` copies it into a worktree at tag `service/0.20.0` and runs it there. Writes one file.
+ * Records every wire scenario's answer to the JSON file named by `WIRE_RECORD`. Not part of the test suite (the `.record.ts` suffix is outside vitest's include): `scripts/capture-wire-0.20.0.ts` copies it into a worktree at tag `service/0.20.0` and runs it there. Writes one file.
  */
 
 import { writeFileSync } from 'node:fs';
@@ -28,5 +28,5 @@ it('records every scenario', async () => {
   for (const scenario of WIRE_SCENARIOS) {
     records[scenario.name] = await runScenario(wire, scenario);
   }
-  writeFileSync(out as string, JSON.stringify(records, null, 2) + '\n');
+  writeFileSync(out!, JSON.stringify(records, null, 2) + '\n');
 }, 300_000);

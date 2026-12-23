@@ -87,11 +87,11 @@ describe('createCatalogConfigApplySource over a real file', () => {
     const res = await post({ patch: { watch: { debounceMs: 500 } } });
     expect(res.statusCode).toBe(200);
     const written = readConfig();
-    expect(written['watch']).toMatchObject({
+    expect(written.watch).toMatchObject({
       paths: ['**/*.md'],
       debounceMs: 500,
     });
-    expect(written['embedding']).toMatchObject(baseConfig.embedding);
+    expect(written.embedding).toMatchObject(baseConfig.embedding);
   });
 
   it('merges inferenceRules by name', async () => {
@@ -103,7 +103,7 @@ describe('createCatalogConfigApplySource over a real file', () => {
       },
     });
     expect(res.statusCode).toBe(200);
-    const names = (readConfig()['inferenceRules'] as { name: string }[]).map(
+    const names = (readConfig().inferenceRules as { name: string }[]).map(
       (r) => r.name,
     );
     expect(names).toEqual(['keep-me', 'new-rule']);

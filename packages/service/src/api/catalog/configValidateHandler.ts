@@ -80,10 +80,10 @@ function validateHelperFiles(
  */
 function validateInferenceRuleSchemas(
   parsed: {
-    inferenceRules?: Array<{
+    inferenceRules?: {
       name: string;
       schema?: unknown[];
-    }>;
+    }[];
     schemas?: Record<string, unknown>;
   },
   configDir: string,

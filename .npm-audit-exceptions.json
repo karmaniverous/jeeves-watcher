@@ -1,0 +1,22 @@
+[
+  {
+    "id": "GHSA-42h4-gpjh-8xhf",
+    "reason": "domutils, through cheerio 1.2.0 (the latest), which needs domutils 3; no fix in 3.x. It is in removeSubsets() on a large list of nodes; the service only searches from the document root, so the list holds one.",
+    "expires": "2027-03-23"
+  },
+  {
+    "id": "GHSA-67qx-9g9r-35qr",
+    "reason": "domutils, through cheerio 1.2.0 (the latest); no fix in 3.x. It is in getFeed(), which the service never calls.",
+    "expires": "2027-03-23"
+  },
+  {
+    "id": "GHSA-wp8c-jm64-5g84",
+    "reason": "parse5 7, through cheerio 1.2.0 (the latest), which needs parse5 7; no fix in 7.x. It throws on two low surrogates in a row, which text the service decodes from a UTF-8 file can't hold.",
+    "expires": "2027-03-23"
+  },
+  {
+    "id": "GHSA-c8x8-7fp4-3x9w",
+    "reason": "prosemirror-view, pinned by @atlaskit/editor-prosemirror 9.1.1 (the latest), through mdast-util-from-adf. It is in a browser editor's paste handling, which the service never runs.",
+    "expires": "2027-03-23"
+  }
+]

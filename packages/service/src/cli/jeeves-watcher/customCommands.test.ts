@@ -27,8 +27,10 @@ let consoleErrorSpy: MockInstance;
 global.fetch = mockFetch;
 
 beforeEach(() => {
-  consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
-  consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  consoleErrorSpy = vi
+    .spyOn(console, 'error')
+    .mockImplementation(() => undefined);
   mockFetch.mockClear();
 });
 

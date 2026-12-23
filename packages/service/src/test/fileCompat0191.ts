@@ -22,9 +22,11 @@ export function idKey0191(filePath: string, chunk: number): string {
 }
 
 /** Golden `[path, chunk, id]` triples computed with the 0.19.1 algorithm. */
-export const GOLDEN_IDS_0191: ReadonlyArray<
-  readonly [string, number | undefined, string]
-> = [
+export const GOLDEN_IDS_0191: readonly (readonly [
+  string,
+  number | undefined,
+  string,
+])[] = [
   ['C:\\Docs\\A.md', 0, 'e8769851-9954-511d-8ef7-03878dae29fd'],
   ['c:/docs/a.md', 1, '524e829d-c402-592b-9618-10ede66d87fd'],
   ['C:/Docs/A.md', undefined, '04bf0dc1-9708-5f13-94ec-932cb0f1f6e7'],
@@ -65,7 +67,7 @@ export const SAMPLE_HASH_0191 =
   '0256fd5bd23a3f030057311f7f377c10ea652f1ccb916671386c0dbd28336519';
 
 /** `[line_start, line_end]` per chunk of {@link SAMPLE_0191} in 0.19.1. */
-export const SAMPLE_LINES_0191: ReadonlyArray<readonly [number, number]> = [
+export const SAMPLE_LINES_0191: readonly (readonly [number, number])[] = [
   [1, 5],
   [7, 9],
   [11, 13],

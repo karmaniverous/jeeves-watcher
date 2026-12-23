@@ -46,8 +46,8 @@ function redactConfig(result: { status: number; body: unknown }): {
   body: unknown;
 } {
   const { body } = result;
-  if (!isPlainObject(body) || !isPlainObject(body['config'])) return result;
-  return { ...result, body: { ...body, config: publicConfig(body['config']) } };
+  if (!isPlainObject(body) || !isPlainObject(body.config)) return result;
+  return { ...result, body: { ...body, config: publicConfig(body.config) } };
 }
 
 /**

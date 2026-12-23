@@ -83,11 +83,11 @@ describe.skipIf(!qdrantAvailable())(
 
     it('creates the configured tenant and principal indexes', async () => {
       const schema = await getPayloadSchema(harness.collectionName);
-      expect(schema['user_id']).toMatchObject({
+      expect(schema.user_id).toMatchObject({
         data_type: 'keyword',
         params: { type: 'keyword', is_tenant: true },
       });
-      expect(schema['updated_at']).toMatchObject({
+      expect(schema.updated_at).toMatchObject({
         data_type: 'datetime',
         params: { type: 'datetime', is_principal: true },
       });
@@ -103,7 +103,7 @@ describe.skipIf(!qdrantAvailable())(
 
     it('does not create the chunk_text index without hybrid search', async () => {
       const schema = await getPayloadSchema(harness.collectionName);
-      expect(schema['chunk_text']).toBeUndefined();
+      expect(schema.chunk_text).toBeUndefined();
     });
 
     it('is idempotent on restart and never drops indexes', async () => {
