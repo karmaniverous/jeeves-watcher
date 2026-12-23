@@ -341,7 +341,7 @@ Unified diff text (`Content-Type: text/plain`) of `git diff <commit>..<commitEnd
 
 ### POST /vcs/revert
 
-Restore files from a historical commit (forward-only: writes old content as new changes).
+Restore files from a historical commit (forward-only: writes old content as new changes). Files are restored byte for byte, images and other binary files included.
 
 #### Request
 

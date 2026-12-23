@@ -2088,7 +2088,7 @@ Resolves matching watch roots and runs `git diff {commit}..{commitEnd}` (or `..H
 
 ### POST /vcs/revert
 
-Restore files from a historical commit. Forward-only — writes old content as new changes, HEAD never moves backward.
+Restore files from a historical commit. Forward-only — writes old content as new changes, HEAD never moves backward. Files are restored byte for byte, images and other binary files included.
 
 #### Request
 
