@@ -15,6 +15,7 @@ import {
   makeFastVcsConfig,
   makeTempRepo,
 } from '../test/vcsRepo';
+import { eventually } from '../test/waitFor';
 import { RootGitLock } from './RootGitLock';
 import {
   cleanTempFilesAfterKill,
@@ -208,7 +209,7 @@ describe('sweepOnSchedule', () => {
 
     const timer = sweepOnSchedule(repo, lock, logger, 50);
     try {
-      await vi.waitFor(async () => {
+      await eventually(async () => {
         expect(await exists(stale)).toBe(false);
       });
     } finally {

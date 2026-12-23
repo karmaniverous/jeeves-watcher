@@ -17,7 +17,7 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { execFileAsync } from '../test/git';
+import { execFileAsync, TEST_GIT_TIMEOUT_MS } from '../test/git';
 import {
   buildAuthHeader,
   buildAuthHeaderConfig,
@@ -132,10 +132,7 @@ describe('sanitizeGitError', () => {
   });
 });
 
-/** Kill timeout for git network children; below the suite timeout. */
-const GIT_TIMEOUT_MS = 10_000;
-
-describe('token transport against real git', { timeout: 20_000 }, () => {
+describe('token transport against real git', () => {
   /** Working directory for git network children (never the temp dir). */
   const cwd = tmpdir();
   let dir: string;
@@ -176,7 +173,7 @@ describe('token transport against real git', { timeout: 20_000 }, () => {
     seenAuth.length = 0;
     const error = (await execGitNetwork(['ls-remote', httpUrl], {
       cwd,
-      timeout: GIT_TIMEOUT_MS,
+      timeout: TEST_GIT_TIMEOUT_MS,
       clearCredentialHelpers: true,
       config: [buildAuthHeaderConfig(httpUrl, TOKEN)],
       // No secret: prove the raw git error is already clean.
@@ -203,7 +200,7 @@ describe('token transport against real git', { timeout: 20_000 }, () => {
     await expect(
       execGitNetwork(['ls-remote', httpUrl], {
         cwd,
-        timeout: GIT_TIMEOUT_MS,
+        timeout: TEST_GIT_TIMEOUT_MS,
         clearCredentialHelpers: true,
         config: [buildAuthHeaderConfig('https://other.invalid/r.git', TOKEN)],
       }),
@@ -238,7 +235,7 @@ describe('token transport against real git', { timeout: 20_000 }, () => {
     await gitPushNonInteractive({
       cwd: work,
       remoteUrl: bare.replace(/\\/g, '/'),
-      timeout: GIT_TIMEOUT_MS,
+      timeout: TEST_GIT_TIMEOUT_MS,
     });
 
     const { stdout } = await execFileAsync(

@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 
+import { eventually } from '../test/waitFor';
 import { normalizeSlashes } from '../util/normalizeSlashes';
 import type { IndexCheckView } from '../watcher/indexCheck/view';
 import { IndexCheckAtStart, type IndexCheckHost } from './indexCheckAtStart';
@@ -57,7 +58,7 @@ function fixture(options: { enabled?: boolean; root?: string } = {}) {
 
 /** Wait until the check has ended. */
 async function settled(check: IndexCheckAtStart): Promise<void> {
-  await vi.waitFor(() => {
+  await eventually(() => {
     expect(['done', 'failed']).toContain(check.snapshot().state);
   });
 }

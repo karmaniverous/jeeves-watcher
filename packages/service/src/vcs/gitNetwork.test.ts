@@ -29,7 +29,7 @@ import {
   vi,
 } from 'vitest';
 
-import { execFileAsync } from '../test/git';
+import { execFileAsync, TEST_GIT_TIMEOUT_MS } from '../test/git';
 import { GIT_BASE_ARGS } from './gitExec';
 import {
   buildAuthHeader,
@@ -81,11 +81,7 @@ describe('buildGitNetworkArgs', () => {
   });
 });
 
-/** Kill timeout for git children; below {@link TEST_TIMEOUT_MS}. */
-const GIT_TIMEOUT_MS = 10_000;
-const TEST_TIMEOUT_MS = 20_000;
-
-describe('execGitNetwork', { timeout: TEST_TIMEOUT_MS }, () => {
+describe('execGitNetwork', () => {
   /** Working directory for git children (never the temp dir). */
   const cwd = tmpdir();
   let dir: string;
@@ -142,7 +138,7 @@ describe('execGitNetwork', { timeout: TEST_TIMEOUT_MS }, () => {
     await expect(
       execGitNetwork(['ls-remote', url], {
         cwd,
-        timeout: GIT_TIMEOUT_MS,
+        timeout: TEST_GIT_TIMEOUT_MS,
         clearCredentialHelpers: true,
       }),
     ).rejects.toThrow();
@@ -156,7 +152,7 @@ describe('execGitNetwork', { timeout: TEST_TIMEOUT_MS }, () => {
       url,
     ]);
     expect(options.cwd).toBe(cwd);
-    expect(options.timeoutMs).toBe(GIT_TIMEOUT_MS);
+    expect(options.timeoutMs).toBe(TEST_GIT_TIMEOUT_MS);
     expect(options.env).toMatchObject({
       GIT_TERMINAL_PROMPT: '0',
       GCM_INTERACTIVE: 'never',
@@ -170,7 +166,7 @@ describe('execGitNetwork', { timeout: TEST_TIMEOUT_MS }, () => {
     await expect(
       execGitNetwork(['ls-remote', url], {
         cwd,
-        timeout: GIT_TIMEOUT_MS,
+        timeout: TEST_GIT_TIMEOUT_MS,
         clearCredentialHelpers: true,
       }),
     ).rejects.toThrow();
@@ -182,7 +178,7 @@ describe('execGitNetwork', { timeout: TEST_TIMEOUT_MS }, () => {
     await expect(
       execGitNetwork(['ls-remote', url], {
         cwd,
-        timeout: GIT_TIMEOUT_MS,
+        timeout: TEST_GIT_TIMEOUT_MS,
         clearCredentialHelpers: false,
       }),
     ).rejects.toThrow();
@@ -201,7 +197,7 @@ describe('execGitNetwork', { timeout: TEST_TIMEOUT_MS }, () => {
           GIT_TERMINAL_PROMPT: '0',
           GCM_INTERACTIVE: 'never',
         },
-        timeout: GIT_TIMEOUT_MS,
+        timeout: TEST_GIT_TIMEOUT_MS,
       }),
     ).rejects.toThrow();
     expect(existsSync(marker)).toBe(true);

@@ -127,7 +127,7 @@ describe('SquashManager guards', () => {
     expect(await git('status', '--porcelain')).toBe(statusBefore);
     expect(await git('diff', '--cached', '--name-only')).toBe('file1.txt');
     expect(await git('rev-parse', '--abbrev-ref', 'HEAD')).toBe('master');
-  }, 30000);
+  });
 
   it('squashes a branch with a merge commit along the first-parent chain', async () => {
     await createCommit(tempDir, 'old1.txt', 'a', daysAgo(60));
@@ -153,7 +153,7 @@ describe('SquashManager guards', () => {
     });
     expect(await git('rev-parse', 'HEAD^{tree}')).toBe(treeBefore);
     expect(await git('log', '--format=%s', '-1')).toBe('merge side');
-  }, 30000);
+  });
 });
 
 describe('SquashManager in-hold flush (D101)', () => {
@@ -171,7 +171,7 @@ describe('SquashManager in-hold flush (D101)', () => {
 
     expect((await manager.runSquash()).squashed).toBe(true);
     expect(heldDuringFlush).toEqual(['squash']);
-  }, 30000);
+  });
 
   it('refuses when the in-hold flush fails', async () => {
     await createSquashableHistory(tempDir);

@@ -5,6 +5,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { eventually } from '../test/waitFor';
 import {
   startWatcherHarness,
   type WatcherHarness,
@@ -35,7 +36,7 @@ describe('FileSystemWatcher: a failed start walk (parcel source)', () => {
     const view = harness.watcher.indexCheckView;
     if (!view) throw new Error('no view after start');
     const [root] = view.roots;
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(view.skipReason(root)).toBe('walkFailed');
     });
   });

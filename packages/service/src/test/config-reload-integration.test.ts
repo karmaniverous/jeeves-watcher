@@ -24,6 +24,7 @@ import {
   startStubSourceServer,
   type StubSourceServer,
 } from './harness/stubSource';
+import { waitFor } from './waitFor';
 
 const KEY_V1 = 'reload-key-startup';
 const KEY_V2 = 'reload-key-edited';
@@ -36,23 +37,6 @@ const rule = (name: string) => ({
   match: { type: 'object', required: ['source', 'json'] },
   template: '{{userId}}: {{text}}\n',
 });
-
-/**
- * Poll until a condition holds.
- *
- * @param condition - Async condition.
- * @param timeoutMs - Give up after this long.
- */
-async function waitFor(
-  condition: () => Promise<boolean> | boolean,
-  timeoutMs = 20000,
-): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (!(await condition())) {
-    if (Date.now() > deadline) throw new Error('waitFor timed out');
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-}
 
 describe.skipIf(!qdrantAvailable())(
   'Service integration: config reload keeps startup-only keys (requires Qdrant)',

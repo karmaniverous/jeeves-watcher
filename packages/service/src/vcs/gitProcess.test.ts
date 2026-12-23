@@ -135,7 +135,7 @@ describe('execGit', () => {
     expect(timeout.exitedAt - timeout.spawnedAt).toBeLessThan(9000);
     expect(timeout.removedIndexLock).toBe(true);
     await expect(stat(join(repo, '.git', 'index.lock'))).rejects.toThrow();
-  }, 30_000);
+  });
 
   it('keeps an index.lock that predates the timed-out call', async () => {
     const lock = join(repo, '.git', 'index.lock');
@@ -168,7 +168,7 @@ describe('execGit', () => {
     expect(error).toMatchObject({ name: 'GitTimeoutError' });
     expect((error as GitTimeoutError).removedIndexLock).toBe(false);
     expect((await stat(realIndexLock(repo))).isFile()).toBe(true);
-  }, 30_000);
+  });
 });
 
 describe('killsLauncher', () => {

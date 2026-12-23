@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { executeReindex } from '../api/executeReindex';
 import type { InitialScanTracker } from '../api/InitialScanTracker';
 import { createTestConfig } from '../test/helpers';
+import { eventually } from '../test/waitFor';
 import type { ChangeSourceHealthTracker } from '../watcher/ChangeSourceHealthTracker';
 import type { JeevesWatcherFactories } from './factories';
 import { JeevesWatcher } from './index';
@@ -133,7 +134,7 @@ describe('JeevesWatcher startup: exit for a restart (D196)', () => {
     ];
     wiring.initialScanTracker.start();
     wiring.initialScanTracker.complete();
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(executeReindex).toHaveBeenCalledExactlyOnceWith(
         expect.anything(),
         { scope: 'rules' },

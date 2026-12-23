@@ -12,10 +12,10 @@ import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { DocumentProcessorInterface } from '../processor';
+import { waitFor } from '../test/waitFor';
 import {
   eventsOf as of,
   startWatcherHarness,
-  waitFor,
   type WatcherHarness,
 } from '../test/watcherHarness';
 

@@ -33,6 +33,7 @@ vi.mock('./executeReindex', () => ({
 }));
 
 import { updateProcessorRules } from '../app/updateProcessorRules';
+import { eventually } from '../test/waitFor';
 import { executeReindex } from './executeReindex';
 import { createOnRulesChanged } from './onRulesChanged';
 
@@ -81,7 +82,7 @@ describe('onRulesChanged ordering (#228)', () => {
     const { processor, logger, onRulesChanged } = setup();
     onRulesChanged();
     engine.reject?.(new Error('bad helper'));
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(logger.error).toHaveBeenCalledOnce();
     });
     await new Promise((r) => setTimeout(r, 10));
@@ -97,7 +98,7 @@ describe('onRulesChanged ordering (#228)', () => {
     expect(executeReindex).not.toHaveBeenCalled();
 
     engine.resolve?.({ templateEngine: undefined, customMapLib: undefined });
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(executeReindex).toHaveBeenCalledOnce();
     });
     expect(processor.updateRules).toHaveBeenCalledOnce();
@@ -114,7 +115,7 @@ describe('onRulesChanged ordering (#228)', () => {
     const built = { templateEngine: undefined, customMapLib: undefined };
     engine.resolvers[1]?.(built);
     engine.resolvers[0]?.(built);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(executeReindex).toHaveBeenCalledOnce();
     });
     await new Promise((r) => setTimeout(r, 10));
@@ -129,14 +130,14 @@ describe('onRulesChanged ordering (#228)', () => {
     onRulesChanged();
     onRulesChanged();
     engine.rejecters[1]?.(new Error('missing template'));
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(logger.error).toHaveBeenCalledOnce();
     });
     engine.resolvers[0]?.({
       templateEngine: undefined,
       customMapLib: undefined,
     });
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(executeReindex).toHaveBeenCalledOnce();
     });
   });
@@ -154,7 +155,7 @@ describe('onRulesChanged ordering (#228)', () => {
     engine.resolvers[1]?.(built);
     await reload;
     engine.resolvers[0]?.(built);
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(executeReindex).toHaveBeenCalledOnce();
     });
     expect(processor.updateRules).toHaveBeenCalledOnce();

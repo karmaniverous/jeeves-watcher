@@ -10,20 +10,12 @@ import { join } from 'node:path';
 import pino from 'pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { waitFor } from '../../test/waitFor';
 import { loadParcelWatcher } from './parcelModule';
 import { ParcelSource } from './ParcelSource';
 import type { ChangeSink, RawChangeEvent } from './types';
 
 const silent = pino({ level: 'silent' });
-
-/** Wait until `check` passes or time out. */
-async function until(check: () => boolean, ms = 10_000): Promise<void> {
-  const end = Date.now() + ms;
-  while (!check()) {
-    if (Date.now() > end) throw new Error('timed out');
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
-}
 
 describe('ParcelSource (real @parcel/watcher)', () => {
   let root: string;
@@ -65,14 +57,14 @@ describe('ParcelSource (real @parcel/watcher)', () => {
     await writeFile(join(root, 'skip', 'x.md'), 'x');
     await writeFile(join(root, '.git', 'HEAD'), 'x');
     await writeFile(join(root, 'a.md'), 'a');
-    await until(() => seen.some((e) => e.path === join(root, 'a.md')));
+    await waitFor(() => seen.some((e) => e.path === join(root, 'a.md')));
     expect(seen.some((e) => e.path.includes(join(root, 'skip')))).toBe(false);
     expect(seen.some((e) => e.path.includes(join(root, '.git')))).toBe(false);
     await expect(source.renew(root)).resolves.toMatchObject({
       rebuilt: false,
     });
     await writeFile(join(root, 'b.md'), 'b');
-    await until(() => seen.some((e) => e.path === join(root, 'b.md')));
+    await waitFor(() => seen.some((e) => e.path === join(root, 'b.md')));
     await source.stop();
     const count = seen.length;
     await writeFile(join(root, 'c.md'), 'c');

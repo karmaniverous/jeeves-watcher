@@ -140,7 +140,7 @@ describe('createLogger', () => {
     for (const other of ['unrelated.txt', 'other.log', 'watcher-stderr.log']) {
       expect(await readFile(join(dir, other), 'utf8')).toBe('keep me');
     }
-  }, 30_000);
+  });
 });
 
 describe('flushLogger', () => {

@@ -6,6 +6,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { makeConfig, makeDeps } from '../test/reloadHarness';
+import { eventually } from '../test/waitFor';
 import { reloadConfig } from './configReload';
 
 // Partial mock: only replace buildTemplateEngineAndCustomMapLib
@@ -152,7 +153,7 @@ describe('reloadConfig overtaken by a newer rules update', () => {
         wiring: { initialScanTracker: {} as never },
       },
     );
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(buildTemplateEngineAndCustomMapLib).toHaveBeenCalled();
     });
     await updateProcessorRules({ config, configDir: '/cfg', processor });

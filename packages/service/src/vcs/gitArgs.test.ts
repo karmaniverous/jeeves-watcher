@@ -111,7 +111,7 @@ describe('VCS git argv (#249)', () => {
     for (const args of calls) {
       expect(args.slice(0, GIT_BASE_ARGS.length)).toEqual([...GIT_BASE_ARGS]);
     }
-  }, 30000);
+  });
 
   it.runIf(process.platform === 'win32')(
     'commits a path longer than MAX_PATH on Windows',
@@ -139,6 +139,5 @@ describe('VCS git argv (#249)', () => {
       );
       expect(stdout).toContain('a-long-file-name-to-exceed-max-path.txt');
     },
-    30000,
   );
 });

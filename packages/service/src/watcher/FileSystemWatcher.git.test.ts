@@ -8,9 +8,9 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { waitFor } from '../test/waitFor';
 import {
   startWatcherHarness,
-  waitFor,
   type WatcherHarness,
 } from '../test/watcherHarness';
 

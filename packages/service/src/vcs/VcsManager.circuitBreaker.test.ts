@@ -75,7 +75,7 @@ describe('VcsManager instance', () => {
 
       await manager.stop();
       await rm(lockPath, { force: true });
-    }, 30000);
+    });
 
     it('does not reset the circuit breaker when fileChanged is called after tripping', async () => {
       const logger = pino({ level: 'silent' });
@@ -112,7 +112,7 @@ describe('VcsManager instance', () => {
 
       await manager.stop();
       await rm(lockPath, { force: true });
-    }, 30000);
+    });
 
     it('resets counter after a successful commit', async () => {
       const logger = pino({ level: 'silent' });
@@ -193,7 +193,7 @@ describe('VcsManager instance', () => {
 
       // The re-queued file should have committed successfully
       expect(await commitCount(tempDir)).toBe(1);
-    }, 30000);
+    });
   });
 
   describe('nothing to commit exclusion (Bug 5)', () => {
@@ -232,6 +232,6 @@ describe('VcsManager instance', () => {
       await manager.flush();
 
       expect(await commitCount(tempDir)).toBe(2);
-    }, 30000);
+    });
   });
 });

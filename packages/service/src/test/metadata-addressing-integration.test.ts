@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { pointId } from '../pointId';
-import { qdrantAvailable, SETUP_IN_TEST_TIMEOUT_MS } from './harness/qdrant';
+import { qdrantAvailable } from './harness/qdrant';
 import {
   HARNESS_DIMENSIONS,
   type ServiceHarness,
@@ -88,49 +88,41 @@ describe.skipIf(!qdrantAvailable())(
       expect(res.statusCode).toBe(200);
     }
 
-    it(
-      'updates every chunk by filter when file_path is keyword-indexed',
-      async () => {
-        const h = await harnessFor('meta_filter');
-        expect(h.vectorStore.keywordIndexReady('file_path')).toBe(true);
-        const file = join(watchDir, 'filter.md');
-        await writeFile(file, textOfChunks(4), 'utf8');
-        await h.processor.processFile(file);
-        await setOwner(h, file, 'ann');
-        expect(await owners(h, file, 4)).toEqual(['ann', 'ann', 'ann', 'ann']);
-      },
-      SETUP_IN_TEST_TIMEOUT_MS,
-    );
+    it('updates every chunk by filter when file_path is keyword-indexed', async () => {
+      const h = await harnessFor('meta_filter');
+      expect(h.vectorStore.keywordIndexReady('file_path')).toBe(true);
+      const file = join(watchDir, 'filter.md');
+      await writeFile(file, textOfChunks(4), 'utf8');
+      await h.processor.processFile(file);
+      await setOwner(h, file, 'ann');
+      expect(await owners(h, file, 4)).toEqual(['ann', 'ann', 'ann', 'ann']);
+    });
 
-    it(
-      'uses existing IDs on a conflict and updates a claim-state document',
-      async () => {
-        const h = await harnessFor('meta_ids', [
-          { field: 'file_path', type: 'text' },
-        ]);
-        expect(h.vectorStore.systemIndexStates()).toMatchObject({
-          file_path: 'conflict',
-        });
-        const file = join(watchDir, 'claim.md');
-        await writeFile(file, textOfChunks(5), 'utf8');
-        await h.processor.processFile(file);
-        // Simulate a streamed write that failed after window 0 of a 7-chunk
-        // run: chunk 0 claims 7 and has no content hash; IDs 5 and 6 are missing.
-        await h.vectorStore.setPayload([pointId(file, 0)], { total_chunks: 7 });
-        await h.vectorStore.deletePayload([pointId(file, 0)], ['content_hash']);
+    it('uses existing IDs on a conflict and updates a claim-state document', async () => {
+      const h = await harnessFor('meta_ids', [
+        { field: 'file_path', type: 'text' },
+      ]);
+      expect(h.vectorStore.systemIndexStates()).toMatchObject({
+        file_path: 'conflict',
+      });
+      const file = join(watchDir, 'claim.md');
+      await writeFile(file, textOfChunks(5), 'utf8');
+      await h.processor.processFile(file);
+      // Simulate a streamed write that failed after window 0 of a 7-chunk
+      // run: chunk 0 claims 7 and has no content hash; IDs 5 and 6 are missing.
+      await h.vectorStore.setPayload([pointId(file, 0)], { total_chunks: 7 });
+      await h.vectorStore.deletePayload([pointId(file, 0)], ['content_hash']);
 
-        await setOwner(h, file, 'bob');
-        expect(await owners(h, file, 7)).toEqual([
-          'bob',
-          'bob',
-          'bob',
-          'bob',
-          'bob',
-          null,
-          null,
-        ]);
-      },
-      SETUP_IN_TEST_TIMEOUT_MS,
-    );
+      await setOwner(h, file, 'bob');
+      expect(await owners(h, file, 7)).toEqual([
+        'bob',
+        'bob',
+        'bob',
+        'bob',
+        'bob',
+        null,
+        null,
+      ]);
+    });
   },
 );

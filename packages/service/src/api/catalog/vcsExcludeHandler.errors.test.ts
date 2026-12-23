@@ -43,7 +43,7 @@ const PAYLOADS = [
   ['a dry run', { dryRun: true }],
 ] as const;
 
-describe('POST /vcs/exclude errors', { timeout: 20_000 }, () => {
+describe('POST /vcs/exclude errors', () => {
   it.each(PAYLOADS)(
     '%s answers 503 with Retry-After: 30 when the lock stays busy, writing nothing',
     async (_name, extra) => {

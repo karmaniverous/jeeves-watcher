@@ -67,7 +67,7 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-describe('POST /vcs/exclude untrack threshold', { timeout: 30_000 }, () => {
+describe('POST /vcs/exclude untrack threshold', () => {
   it('untracks exactly 100 files without userConfirmed (D103)', async () => {
     await seedBulk(100);
 

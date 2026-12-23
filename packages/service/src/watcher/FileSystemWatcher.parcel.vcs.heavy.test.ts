@@ -14,10 +14,10 @@ import pino from 'pino';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { git, makeFastVcsConfig } from '../test/vcsRepo';
+import { waitFor } from '../test/waitFor';
 import {
   eventsOf as of,
   startWatcherHarness,
-  waitFor,
   type WatcherHarness,
 } from '../test/watcherHarness';
 import { initRepo } from '../vcs/vcsBootstrap';
@@ -128,14 +128,12 @@ describe('FileSystemWatcher (parcel) with version control', () => {
           of(h, 'create').includes('moved/n1/m1/late.md') &&
           (of(h, 'create').includes('moved/n2/m2/f2-renamed.md') ||
             of(h, 'move').length > 0),
-        20_000,
       );
       // The rename's old path leaves the index (a delete, or a move).
       await waitFor(
         () =>
           of(h, 'delete').includes(`moved/${treeFile(2)}`) ||
           of(h, 'move').length > 0,
-        20_000,
       );
       // A renew-and-reconcile started after the changes: the reconcile's
       // start (its end less its duration) is later than them, and on Linux
@@ -152,7 +150,7 @@ describe('FileSystemWatcher (parcel) with version control', () => {
         const reconcileStart =
           Date.parse(s.lastReconcileAt) - s.lastReconcileDurationMs;
         return reconcileStart > changedAt;
-      }, 20_000);
+      });
       await vcs.flush();
 
       const tracked = (await git(h.root, 'ls-files')).trim().split('\n');

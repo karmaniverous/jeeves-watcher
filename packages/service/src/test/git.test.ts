@@ -72,5 +72,5 @@ describe('execFileAsync', () => {
       execFileAsync(process.execPath, ['-e', 'setTimeout(() => {}, 60000)']),
     ).rejects.toMatchObject({ killed: true });
     expect(Date.now() - start).toBeLessThan(TEST_GIT_TIMEOUT_MS + 2_000);
-  }, 10_000);
+  });
 });

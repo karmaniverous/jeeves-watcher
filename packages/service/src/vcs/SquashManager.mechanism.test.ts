@@ -109,7 +109,7 @@ describe('SquashManager.runSquash', () => {
     );
     expect(lsOut).toContain('file1.txt');
     expect(lsOut).toContain('file5.txt');
-  }, 30000);
+  });
 
   it('is a no-op when within retention window', async () => {
     const now = new Date();
@@ -244,5 +244,5 @@ describe('SquashManager.runSquash', () => {
       { cwd: tempDir },
     );
     expect(branchOut.trim()).toBe('main');
-  }, 30000);
+  });
 });

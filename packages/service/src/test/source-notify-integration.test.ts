@@ -4,7 +4,7 @@
  */
 
 import pino from 'pino';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createNotifyQueue } from '../app/sources';
 import { sourcePointId } from '../pointId';
@@ -14,6 +14,7 @@ import {
   startStubSourceServer,
   type StubSourceServer,
 } from './harness/stubSource';
+import { eventually } from './waitFor';
 
 const REF = 'app://chat/thread/burst';
 const PATH = '/threads/chat/thread/burst';
@@ -97,7 +98,7 @@ describe.skipIf(!qdrantAvailable())(
       });
       version = 1;
       queue.enqueue(REF, RULE);
-      await vi.waitFor(() => {
+      await eventually(() => {
         expect(retrievals()).toHaveLength(1);
       });
 

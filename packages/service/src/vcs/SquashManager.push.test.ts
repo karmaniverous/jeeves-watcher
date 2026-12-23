@@ -87,7 +87,7 @@ describe('SquashManager.runSquash', () => {
     expect(parseInt(remoteLog.trim(), 10)).toBe(2);
 
     await rm(bareRemote, { recursive: true, force: true });
-  }, 30000);
+  });
 
   it('logs a failed force push with a token without throwing', async () => {
     const now = new Date();
@@ -130,7 +130,5 @@ describe('SquashManager.runSquash', () => {
       expect.objectContaining({ root: tempDir }),
       'Squash force push failed',
     );
-    // Real git subprocesses: same budget as the force-push test above (the
-    // default 5s timed out under full-suite load on Windows).
-  }, 30000);
+  });
 });

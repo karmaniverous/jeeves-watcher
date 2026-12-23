@@ -7,6 +7,7 @@ import type pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { JeevesWatcherConfig } from '../config/types';
+import { eventually } from '../test/waitFor';
 import { ConfigWatcher } from './configWatcher';
 import { oneAtATime, startConfigWatch } from './configWatchWiring';
 
@@ -104,7 +105,7 @@ describe('oneAtATime', () => {
     const third = serial();
     expect(fn).toHaveBeenCalledOnce();
     releases[0]();
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(fn).toHaveBeenCalledTimes(2);
     });
     releases[1]();

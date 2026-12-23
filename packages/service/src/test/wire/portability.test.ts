@@ -55,7 +55,7 @@ const loadedBy = (module: string): string[] => {
   });
 };
 
-/** Every module outside the harness that loading `entry` loads directly. */
+/** Every module and package outside the harness that loading `entry` loads directly. */
 const outside = (entry: string): string[] => {
   const seen = new Set([entry]);
   for (const module of seen)
@@ -65,7 +65,7 @@ const outside = (entry: string): string[] => {
 };
 
 describe('the recording harness', () => {
-  it('loads only service modules that 0.20.0 has', () => {
+  it('loads only modules and packages that 0.20.0 has', () => {
     expect(outside('test/wire/wireRecord.record')).toEqual(
       [...AT_BASELINE].sort(),
     );

@@ -21,6 +21,7 @@ import {
   startStubSourceServer,
   type StubSourceServer,
 } from './harness/stubSource';
+import { waitFor } from './waitFor';
 
 const RULE = 'chat-thread';
 const REF = 'app://chat/thread/r';
@@ -32,15 +33,6 @@ const hijack = {
   source: { type: 'string', set: 'hijacked' },
   total_chunks: { type: 'integer', set: '99' },
 };
-
-/** Poll until a condition holds (15 s budget). */
-async function waitFor(condition: () => Promise<boolean>): Promise<void> {
-  const deadline = Date.now() + 15000;
-  while (!(await condition())) {
-    if (Date.now() > deadline) throw new Error('waitFor timed out');
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-}
 
 describe.skipIf(!qdrantAvailable())(
   'Service integration: reserved fields, rules reindex and prune (requires Qdrant)',

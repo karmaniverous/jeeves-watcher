@@ -9,7 +9,7 @@
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1196.0",
     "@commander-js/extra-typings": "^15.1.0",
-    "@karmaniverous/jeeves": "^0.17.2",
+    "@karmaniverous/jeeves": "^0.18.0",
     "@karmaniverous/jeeves-watcher-core": "^0.8.0",
     "@karmaniverous/jeeves-watcher-sdk": "^0.6.0",
     "@karmaniverous/jsonmap": "^2.1.1",

@@ -13,6 +13,7 @@ import type { ApiServerOptions } from '../api';
 import { EMBEDDING_DEFAULTS } from '../config/defaults';
 import type { JeevesWatcherConfig } from '../config/types';
 import { createTestConfig } from '../test/helpers';
+import { eventually } from '../test/waitFor';
 import type { JeevesWatcherFactories } from './factories';
 import { JeevesWatcher } from './index';
 
@@ -95,7 +96,7 @@ describe('JeevesWatcher startup: notify queue concurrency', () => {
     await app.start();
     const queue = apiOptions!.sourceQueue!;
     for (const ref of REFS) queue.enqueue(ref, 'r');
-    await vi.waitFor(() => {
+    await eventually(() => {
       expect(processSource).toHaveBeenCalled();
     });
     await new Promise((resolve) => setTimeout(resolve, 50));

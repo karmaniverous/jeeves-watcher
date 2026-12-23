@@ -22,10 +22,10 @@ import {
   createProcessRestarter,
   RESTART_RECORD_FILE,
 } from '../app/processRestarter';
+import { waitFor } from '../test/waitFor';
 import {
   eventsOf as of,
   startWatcherHarness,
-  waitFor,
   type WatcherHarness,
 } from '../test/watcherHarness';
 import {
@@ -116,7 +116,7 @@ describe('FileSystemWatcher (parcel) recovery, real filesystem', () => {
       });
       expect(harness.watcher.restartsToRebuild).toBe(true);
       tap.callback?.(new Error('injected subscription error'), []);
-      await waitFor(() => exit.mock.calls.length === 1, 10_000);
+      await waitFor(() => exit.mock.calls.length === 1);
       expect(exit).toHaveBeenCalledWith(RESTART_EXIT_CODE);
       expect(
         JSON.parse(readFileSync(join(stateDir, RESTART_RECORD_FILE), 'utf8')),
@@ -147,11 +147,8 @@ describe('FileSystemWatcher (parcel) recovery, real filesystem', () => {
       const h = harness;
       tap.callback?.(new Error('injected subscription error'), []);
       await h.write('gap.md', 'written while unsubscribed');
-      await waitFor(
-        () => changeSourceHealth.snapshot().resubscribes === 1,
-        10_000,
-      );
-      await waitFor(() => of(h, 'create').includes('gap.md'), 10_000);
+      await waitFor(() => changeSourceHealth.snapshot().resubscribes === 1);
+      await waitFor(() => of(h, 'create').includes('gap.md'));
       expect(changeSourceHealth.snapshot().unavailableRoots).toBe(0);
       expect(of(h, 'delete')).toEqual([]);
     },
@@ -168,10 +165,7 @@ describe('FileSystemWatcher (parcel) recovery, real filesystem', () => {
       });
       const h = harness;
       await rm(h.root, { recursive: true, force: true });
-      await waitFor(
-        () => changeSourceHealth.snapshot().unavailableRoots === 1,
-        10_000,
-      );
+      await waitFor(() => changeSourceHealth.snapshot().unavailableRoots === 1);
       // Gone: nothing is unlinked (the D90 guard), even after a while.
       await new Promise((resolve) => setTimeout(resolve, 500));
       expect(of(h, 'delete')).toEqual([]);
@@ -180,12 +174,9 @@ describe('FileSystemWatcher (parcel) recovery, real filesystem', () => {
       await mkdir(join(h.root, 'sub'), { recursive: true });
       await writeFile(join(h.root, 'a.md'), 'a');
       await writeFile(join(h.root, 'c.md'), 'c');
-      await waitFor(
-        () => changeSourceHealth.snapshot().unavailableRoots === 0,
-        15_000,
-      );
-      await waitFor(() => of(h, 'create').includes('c.md'), 10_000);
-      await waitFor(() => of(h, 'delete').length > 0, 10_000);
+      await waitFor(() => changeSourceHealth.snapshot().unavailableRoots === 0);
+      await waitFor(() => of(h, 'create').includes('c.md'));
+      await waitFor(() => of(h, 'delete').length > 0);
       expect(of(h, 'delete')).toEqual(['sub/b.md']);
     },
     40_000,
@@ -222,7 +213,7 @@ describe('FileSystemWatcher (parcel) recovery, real filesystem', () => {
         });
         const target = join(root, 'b', 'deep', 'after-renew.md');
         await writeFile(target, 'x');
-        await waitFor(() => seen.some((e) => e.path === target), 10_000);
+        await waitFor(() => seen.some((e) => e.path === target));
       } finally {
         await source.stop();
         await rm(root, { recursive: true, force: true });
