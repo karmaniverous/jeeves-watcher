@@ -30,7 +30,7 @@ You do **not** need to run Qdrant to run the test suite. Unless you set `QDRANT_
 
 1. **Release binary (preferred):** the official Qdrant release archive for your platform (Windows x86_64, Linux x86_64/aarch64 musl, macOS x86_64/aarch64) is downloaded once from GitHub, checked against a pinned SHA-256, extracted with `tar` and cached in `packages/service/node_modules/.cache/qdrant/1.19.1` (override the cache root with `QDRANT_CACHE_DIR`). The cached executable is re-checked against its own pinned SHA-256 on every run (and re-downloaded on a mismatch). Each run starts it on free random `127.0.0.1` ports, with storage, snapshots and temp files in a fresh OS temp directory; `QDRANT__*` variables from your shell are not passed to it.
 2. **Docker (fallback):** if the binary cannot be downloaded or started (offline, unsupported platform), `docker run --rm -d -p 127.0.0.1::6333 qdrant/qdrant:v1.19.1` is used instead. The container is labelled with its owner (host and process id); the next start removes containers whose owner process has died.
-3. **Neither:** the Qdrant integration suites are skipped with a warning, unless `QDRANT_REQUIRED` is set, which fails the run.
+3. **Neither:** the Qdrant integration suites are skipped with a warning, unless `QDRANT_REQUIRED` is `true` or `binary`, which fails the run.
 
 The throwaway instance passes the same shared-instance guard as a `QDRANT_URL` instance. Teardown kills the process (or removes the container) and deletes the temp directory; an interrupted run (Ctrl+C, SIGTERM) cleans up on a best-effort basis. A Qdrant you already run on `localhost:6333` is never contacted unless you point `QDRANT_URL` at it.
 

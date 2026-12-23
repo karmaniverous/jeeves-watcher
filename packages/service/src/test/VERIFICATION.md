@@ -1,6 +1,6 @@
 # Verification Checklist coverage (0.20.0)
 
-Maps each item of the 0.20.0 release spec's **Verification Checklist** to the automated test that proves it. Paths are relative to `packages/<package>/src/`; test names are quoted as `describe › it`. Integration tests (`service/src/test/*-integration.test.ts`) run against a real Qdrant (CI: `.github/workflows/integration.yml`, `QDRANT_REQUIRED=true`) in throwaway `jeeves_watcher_it_*` collections, with the stub source server (`test/harness/stubSource.ts`) and counted mock embeddings (`test/harness/countingProvider.ts`).
+Maps each item of the 0.20.0 release spec's **Verification Checklist** to the automated test that proves it. Paths are relative to `packages/<package>/src/`; test names are quoted as `describe › it`. Integration tests (`service/src/test/*-integration.test.ts`) run against a real Qdrant (CI: `.github/workflows/ci.yml`, `QDRANT_REQUIRED=binary`) in throwaway `jeeves_watcher_it_*` collections, with the stub source server (`test/harness/stubSource.ts`) and counted mock embeddings (`test/harness/countingProvider.ts`).
 
 Titles containing `%s`, `%i` or `%j` are `it.each` templates, quoted as written in the source. Struck checklist items are deferred by Decision 15 and listed after the table. Rows 30–38 are the checklist items added by the pre-release review. Decision 18 (R1–R5) and the review resolutions (Decision 19) follow.
 
@@ -66,7 +66,7 @@ Titles containing `%s`, `%i` or `%j` are `it.each` templates, quoted as written 
 | R2 Machine-readable code on every HTTP error body; the SDK maps it. | Row 34; SDK: `sdk/src/createWatcherClient.test.ts` › "keeps the server code, status, message and details of an error body", "maps a code-less error body to http_<status>"; `core/src/api/common.test.ts` › "apiErrorBodySchema extends apiErrorResponseSchema with code". (0.22.0: see the error-contract note above.) |
 | R3 Local tests provision a throwaway Qdrant; never touch a shared instance. | Row 38 and Test hygiene below. |
 | R4 Typedoc covers core, sdk and service; no docs warnings. | `typedoc.json` `entryPoints` lists `packages/core`, `packages/sdk`, `packages/service` (and `packages/openclaw`); the release gate `npm run docs` runs with zero warnings (no automated test). |
-| R5 CI warnings fixed (Node 24 action versions, pinned runner image). | No automated test. Every check runs in the shared `karmaniverous/ci` workflow (`.github/workflows/ci.yml`), which pins its runner image and action versions. |
+| R5 CI warnings fixed (Node 24 action versions, pinned runner image). | No automated test. Every check runs in the shared `karmaniverous/ci` workflow (`.github/workflows/ci.yml`), which sets the runner images and action versions. |
 
 ## Review fixes (Decision 19)
 
