@@ -1601,7 +1601,7 @@
     "/vcs/status": {
       "get": {
         "operationId": "getVcsStatus",
-        "description": "VCS state for all roots: enabled state, tracked files, last commit, remote status, commit circuit breaker state. Answers 404 `WATCHER_NOT_FOUND` when version control is disabled (`vcs.enabled: false`).",
+        "description": "VCS state for all roots: enabled state, number of commits, last commit, remote status, commit circuit breaker state. Answers 404 `WATCHER_NOT_FOUND` when version control is disabled (`vcs.enabled: false`).",
         "security": [
           {
             "bearer": []
@@ -1963,10 +1963,10 @@
             "in": "query",
             "name": "commitEnd",
             "schema": {
-              "description": "Version to diff to (default: the working tree).",
+              "description": "Version to diff to (default: the last commit).",
               "type": "string"
             },
-            "description": "Version to diff to (default: the working tree)."
+            "description": "Version to diff to (default: the last commit)."
           }
         ],
         "responses": {

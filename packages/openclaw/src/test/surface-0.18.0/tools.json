@@ -425,7 +425,7 @@
           "description": "Version to diff from."
         },
         "commitEnd": {
-          "description": "Version to diff to (default: the working tree).",
+          "description": "Version to diff to (default: the last commit).",
           "type": "string"
         }
       },

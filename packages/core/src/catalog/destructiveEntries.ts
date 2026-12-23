@@ -17,10 +17,10 @@ import {
   vcsRevertRequestSchema,
   vcsRevertResponseSchema,
 } from '../api/index.js';
-import { route, vcsRoute } from './routes.js';
+import { entries, route, vcsRoute } from './routes.js';
 
 /** The `destructive` entries. */
-export const DESTRUCTIVE_ENTRIES = [
+export const DESTRUCTIVE_ENTRIES = entries([
   {
     ...route(
       'deleteDocuments',
@@ -90,4 +90,4 @@ export const DESTRUCTIVE_ENTRIES = [
     response: vcsExcludeResponseSchema,
     kind: 'destructive',
   },
-] as const;
+]);

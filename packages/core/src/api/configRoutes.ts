@@ -7,7 +7,12 @@ import { z } from 'zod';
 
 /** A config location and what is wrong (or notable) there. */
 const configIssueSchema = z.object({
+  /**
+   * Where in the config: dotted keys, with a rule named in brackets
+   * (`inferenceRules[notes]`).
+   */
   path: z.string(),
+  /** What is wrong or worth knowing there, for a person to read. */
   message: z.string(),
 });
 
@@ -23,6 +28,7 @@ export type GetConfigSchemaResponse = z.infer<
 
 /** Request body of `POST /config/match`. */
 export const matchConfigRequestSchema = z.object({
+  /** Matched by name only: the files need not exist, and no content is read. */
   paths: z
     .array(z.string(), { error: 'Request body must include "paths" array' })
     .describe('File paths to test against the watch scope and rules.'),
@@ -33,9 +39,18 @@ export type MatchConfigRequest = z.infer<typeof matchConfigRequestSchema>;
 
 /** Response body of `POST /config/match`: one entry per requested path, in order. */
 export const matchConfigResponseSchema = z.object({
+  /** One entry per path, in the order asked. */
   matches: z.array(
     z.object({
+      /**
+       * Names of the configured rules whose `match` accepts the path; a rule
+       * that matches on file content or size may be missing.
+       */
       rules: z.array(z.string()),
+      /**
+       * Whether `watch.paths` covers the path and `watch.ignored` does not;
+       * `.gitignore` is not consulted.
+       */
       watched: z.boolean(),
     }),
   ),
@@ -46,10 +61,18 @@ export type MatchConfigResponse = z.infer<typeof matchConfigResponseSchema>;
 
 /** Request body of `POST /config/validate`. */
 export const validateConfigRequestSchema = z.object({
+  /**
+   * Merged over the running config, so it can hold only the changes; without it
+   * the running config is checked.
+   */
   config: z
     .record(z.string(), z.unknown())
     .optional()
     .describe('Partial config merged over the current one; omit to check it.'),
+  /**
+   * Files to read and run through the rules of the candidate. Nothing is
+   * indexed.
+   */
   testPaths: z
     .array(z.string())
     .optional()
@@ -61,15 +84,38 @@ export type ValidateConfigRequest = z.infer<typeof validateConfigRequestSchema>;
 
 /** Response body of `POST /config/validate`. */
 export const validateConfigResponseSchema = z.object({
+  /** Whether the config can be applied; warnings do not make it invalid. */
   valid: z.boolean(),
+  /**
+   * What to fix, when `valid` is false. Later checks are skipped once one
+   * fails, so more can follow.
+   */
   errors: z.array(configIssueSchema).optional(),
+  /**
+   * What is accepted but probably not meant; absent when there is none, or the
+   * config is invalid.
+   */
   warnings: z.array(configIssueSchema).optional(),
+  /**
+   * One result per test path, in order; absent when none was given or the
+   * config is invalid.
+   */
   testResults: z
     .array(
       z.object({
+        /** The test path, as submitted. */
         path: z.string(),
+        /**
+         * Names of the rules that applied, in the order they applied; empty
+         * with `error`.
+         */
         matchedRules: z.array(z.string()),
+        /** What those rules would store on the document; empty with `error`. */
         metadata: z.record(z.string(), z.unknown()),
+        /**
+         * Why the file was not read (not watched, not found, too large, or
+         * extraction failed); absent when it was.
+         */
         error: z.string().optional(),
       }),
     )

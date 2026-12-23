@@ -33,10 +33,10 @@ import {
   walkRequestSchema,
   walkResponseSchema,
 } from '../api/index.js';
-import { route, vcsRoute } from './routes.js';
+import { entries, route, vcsRoute } from './routes.js';
 
 /** The `read` entries. */
-export const READ_ENTRIES = [
+export const READ_ENTRIES = entries([
   {
     ...route(
       'getConfigSchema',
@@ -150,7 +150,7 @@ export const READ_ENTRIES = [
       'getVcsStatus',
       'GET',
       '/vcs/status',
-      'VCS state for all roots: enabled state, tracked files, last commit, remote status, commit circuit breaker state.',
+      'VCS state for all roots: enabled state, number of commits, last commit, remote status, commit circuit breaker state.',
     ),
     response: vcsStatusResponseSchema,
     kind: 'read',
@@ -201,4 +201,4 @@ export const READ_ENTRIES = [
     response: vcsCheckExclusionResponseSchema,
     kind: 'read',
   },
-] as const;
+]);

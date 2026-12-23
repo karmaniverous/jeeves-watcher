@@ -19,6 +19,7 @@ export interface CompiledRule {
    * the AJV errors (used for `match_failed` issues).
    */
   validate: ((data: unknown) => boolean) & {
+    /** AJV errors of the last call; null or undefined when it passed. */
     errors?: ErrorObject[] | null;
   };
 }

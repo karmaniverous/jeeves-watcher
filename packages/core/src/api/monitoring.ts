@@ -119,7 +119,11 @@ export const embeddingHealthSchema = z
     /** Most recent error. */
     lastError: z
       .object({
+        /** ISO 8601 time of the failed call. */
         at: z.string().describe('When (ISO).'),
+        /**
+         * A code and never the provider's own text, which could reveal content.
+         */
         code: z
           .string()
           .describe(

@@ -21,10 +21,10 @@ import {
   rulesRegisterRequestSchema,
   rulesRegisterResponseSchema,
 } from '../api/index.js';
-import { route } from './routes.js';
+import { entries, route } from './routes.js';
 
 /** The `write` entries. */
-export const WRITE_ENTRIES = [
+export const WRITE_ENTRIES = entries([
   {
     ...route(
       'setMetadata',
@@ -95,4 +95,4 @@ export const WRITE_ENTRIES = [
     response: rebuildMetadataResponseSchema,
     kind: 'write',
   },
-] as const;
+]);

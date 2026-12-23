@@ -335,7 +335,7 @@ Version history of the watched files (`/vcs/*`). Every subcommand takes `-p, --p
 | `vcs status` | `GET /vcs/status` | none | JSON |
 | `vcs history <glob>` | `GET /vcs/history` | `--since <date>`, `--until <date>`, `--limit <n>` | JSON |
 | `vcs show <path> <commit>` | `GET /vcs/show` | none | the file content, raw |
-| `vcs diff <glob> <commit>` | `GET /vcs/diff` | `--to <commit>` (default: the working tree) | the unified diff, raw |
+| `vcs diff <glob> <commit>` | `GET /vcs/diff` | `--to <commit>` (default: the last commit) | the unified diff, raw |
 | `vcs revert <glob> <commit>` | `POST /vcs/revert` | `--existing-only` | JSON |
 | `vcs check <path>` | `GET /vcs/check-exclusion` | none | JSON |
 | `vcs exclude <glob>` | `POST /vcs/exclude` | `--remove`, `--root <root>`, `--confirm`, `--dry-run` | JSON |

@@ -16,10 +16,15 @@ const propertySchemaSchema = z.record(z.string(), z.unknown());
  * A schema object: properties with JSON Schema definitions.
  */
 const schemaObjectSchema = z.object({
+  /** Optional, since a schema here can describe nothing but an object. */
   type: z
     .literal('object')
     .optional()
     .describe('JSON Schema type (always "object" for schema definitions).'),
+  /**
+   * Metadata fields by name: JSON Schema plus the custom `set` (how the value
+   * is derived) and `uiHint`.
+   */
   properties: z
     .record(z.string(), propertySchemaSchema)
     .optional()

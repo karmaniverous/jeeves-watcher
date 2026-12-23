@@ -24,6 +24,7 @@ export type SourceErrorCode = z.infer<typeof sourceErrorCodeSchema>;
 
 /** `200` + `application/json` + JSON object body: the document itself. */
 export const sourceDocumentResultSchema = z.object({
+  /** The callback returned the document. */
   kind: z.literal('document'),
   /** The record as the owner stores it. */
   body: sourceDocumentSchema,
@@ -31,12 +32,15 @@ export const sourceDocumentResultSchema = z.object({
 
 /** `404`: the document no longer exists. */
 export const sourceGoneResultSchema = z.object({
+  /** The source no longer has it, so its points are to be deleted. */
   kind: z.literal('gone'),
 });
 
 /** Any other outcome. The message never contains header values or the URL. */
 export const sourceErrorResultSchema = z.object({
+  /** The document could not be retrieved; what is indexed stays. */
   kind: z.literal('error'),
+  /** The issue type it is recorded under. */
   code: sourceErrorCodeSchema,
   /** Human-readable cause, safe to log and to record as an issue. */
   message: z.string(),

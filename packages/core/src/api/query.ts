@@ -139,6 +139,10 @@ export type ScanResponse = z.infer<typeof scanResponseSchema>;
 
 /** Request body for `POST /walk`. */
 export const walkRequestSchema = z.object({
+  /**
+   * Matched against absolute paths, ignoring case; dotfiles match too. A file
+   * needs to match only one.
+   */
   globs: z
     .array(z.string())
     .min(1)
@@ -150,8 +154,17 @@ export type WalkRequest = z.infer<typeof walkRequestSchema>;
 
 /** Response body for `POST /walk`. */
 export const walkResponseSchema = z.object({
+  /**
+   * Absolute paths of the watched files that match, sorted; the disk is not
+   * read again.
+   */
   paths: z.array(z.string()),
+  /** Length of `paths`. */
   matchedCount: z.number().int().nonnegative(),
+  /**
+   * Folder each watch path starts from (what precedes its first wildcard),
+   * whether or not it has matches.
+   */
   scannedRoots: z.array(z.string()),
 });
 

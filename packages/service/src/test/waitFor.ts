@@ -1,8 +1,10 @@
 /**
  * @module test/waitFor
- * Waiting in tests, with one limit for every wait. The limit only decides how
+ * Waiting in tests, with one limit for every wait. The limit decides how
  * long a wait that will never succeed takes to fail, so it is generous: on a
  * loaded machine real git, Qdrant and file events can take many seconds.
+ * A timer in the code under test that is shorter than the limit can satisfy a
+ * wait for the wrong reason: have the test set it beyond the limit.
  */
 
 import { vi } from 'vitest';
