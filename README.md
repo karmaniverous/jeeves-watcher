@@ -374,7 +374,7 @@ Any other extension is read as plain text.
 
 The packages are released one at a time with `npm run release` (or `npm run release:pre`) from each package directory, using the GitHub token in the root's `.env.local` (copy it from `.env.local.template`). The process is [`repo-tools`'](https://github.com/karmaniverous/repo-tools#releasing), and a release tag publishes the docs site. Release order matters: **`packages/core` first**, then its dependents (`packages/sdk`, `packages/service`, `packages/openclaw`).
 
-Each release starts with `repo-tools check-siblings`, which stops it before any version bump, tag or publish when the package's declared range for another package of this repository does not admit the version that package has here. The check reads the local versions, not the registry, so it passes as soon as the range is raised, even before the other package is published. If it fails, release the other package first, then raise the range.
+Each release starts with `repo-tools check-siblings`, which stops it before any version bump, tag or publish when the package's declared range for another package of this repository does not admit the version that package has here, or is a path such as `file:../core`. It also stops when the package does not list a package named in `siblings` in its `.release-it.ts` (core for the SDK; core and the SDK for the service and the plugin). The check reads the local versions, not the registry, so it passes as soon as the range is raised, even before the other package is published. If it fails, release the other package first, then raise the range.
 
 ## License
 
