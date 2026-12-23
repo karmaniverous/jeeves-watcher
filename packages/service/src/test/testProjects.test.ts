@@ -76,7 +76,7 @@ describe('vitest project split', () => {
     expect(
       usesIo(
         'src/api/x.test.ts',
-        "import { mockReply } from '../test/vcsHandlers';",
+        "import { silentLogger } from '../test/vcsHandlers';",
       ),
     ).toBe(false);
   });

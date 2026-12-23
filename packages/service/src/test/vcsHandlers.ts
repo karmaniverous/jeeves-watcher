@@ -1,9 +1,9 @@
 /**
  * @module test/vcsHandlers
  * Shared fixtures for VCS API handler tests (api/catalog/vcs*.test.ts):
- * a mock Fastify reply, a real git repo + VcsCoordinator with one initial
- * commit ("hello.txt" containing "hello world"), and a Fastify app serving
- * every `/vcs/*` catalog entry over that coordinator.
+ * a real git repo + VcsCoordinator with one initial commit ("hello.txt"
+ * containing "hello world"), and a Fastify app serving every `/vcs/*` catalog
+ * entry over that coordinator.
  */
 
 import { mkdtemp, writeFile } from 'node:fs/promises';
@@ -23,30 +23,6 @@ import { registerCatalogEntries } from './catalogRoutes';
 import { execFileAsync } from './git';
 
 export const silentLogger = pino({ level: 'silent' });
-
-/** Mock Fastify-style reply object that records status/body/headers. */
-export function mockReply() {
-  const reply = {
-    sent: false,
-    statusCode: 200,
-    headers: {} as Record<string, string>,
-    body: undefined as unknown,
-    status(code: number) {
-      reply.statusCode = code;
-      return reply;
-    },
-    send(data: unknown) {
-      reply.body = data;
-      reply.sent = true;
-      return reply;
-    },
-    header(name: string, value: string) {
-      reply.headers[name] = value;
-      return reply;
-    },
-  };
-  return reply;
-}
 
 /**
  * Create a temp git repo with an initial commit ("hello.txt" containing
