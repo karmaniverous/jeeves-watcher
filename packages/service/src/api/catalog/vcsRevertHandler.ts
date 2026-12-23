@@ -66,14 +66,15 @@ export function createCatalogVcsRevertHandler(
             }
           }
 
-          // Get file content at the target commit
-          let content: string;
+          // The file's bytes at the target commit: not decoded, since a file
+          // that isn't UTF-8 text would be written back damaged
+          let content: Buffer;
           try {
-            const { stdout } = await runGit(root, [
+            const { stdoutBuffer } = await runGit(root, [
               'show',
               `${commit}:${relFile}`,
             ]);
-            content = stdout;
+            content = stdoutBuffer;
           } catch {
             continue;
           }
@@ -83,7 +84,7 @@ export function createCatalogVcsRevertHandler(
           await mkdir(dir, { recursive: true });
 
           // Write the file
-          await writeFile(absPath, content, 'utf8');
+          await writeFile(absPath, content);
           restoredPaths.push(absPath);
 
           // Notify VcsManager of the change (enters debounce cycle)

@@ -341,7 +341,7 @@ Unified diff text (`Content-Type: text/plain`) of `git diff <commit>..<commitEnd
 
 ### POST /vcs/revert
 
-Restore files from a historical commit (forward-only: writes old content as new changes).
+Restore files from a historical commit (forward-only: writes old content as new changes). Files are restored exactly as git stored them, images and other binary files included. The conversions git makes on a checkout (line endings under `core.autocrlf`, filters such as Git LFS) are not applied.
 
 #### Request
 
@@ -387,7 +387,7 @@ curl -X POST http://localhost:1936/vcs/revert \
 
 1. Lists the files at the commit under the given path (`git ls-tree -r --name-only <commit> -- <path>`). `git ls-tree` matches literal paths, not wildcards: pass a file or a directory (everything under it is restored). A wildcard pattern, or an unknown commit, restores nothing (`restored: 0`).
 2. Retrieves each file's content via `git show`.
-3. Writes the content back to disk as UTF-8 text, creating missing directories (binary files are not restored byte-for-byte).
+3. Writes the content back to disk, creating missing directories.
 4. Queues the restored files for the next commit and records the reversion for its message.
 5. The resulting commit message starts with `revert: {glob} to {shortCommit} — ` (the first 7 characters of `commit`), followed by the AI description or, on the template path, `restored <n> files` (plus `(+ <m> other changes)` when other files share the commit).
 

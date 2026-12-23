@@ -75,6 +75,19 @@ describe('POST /vcs/revert', () => {
     );
   });
 
+  it('restores a file that is not text byte for byte', async () => {
+    const bytes = Buffer.from('89504e470d0a1a0afffe0080', 'hex');
+    await writeFile(join(rootA, 'image.png'), bytes);
+    await git('add', '.');
+    await git('commit', '-m', 'add image');
+    const withImage = await head();
+    await rm(join(rootA, 'image.png'));
+
+    await revert({ glob: rootA + '/image.png', commit: withImage });
+
+    expect(await readFile(join(rootA, 'image.png'))).toEqual(bytes);
+  });
+
   it('skips deleted files when existingOnly is true', async () => {
     const withExtra = await addThenDeleteExtra();
 
