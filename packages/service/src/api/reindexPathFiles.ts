@@ -66,7 +66,10 @@ async function getPathFileList(
   if (!watched) {
     throw new PathNotWatched();
   }
-  if (gitignoreFilter?.isIgnored(targetPath)) {
+  // A gitignored directory can still hold files of a watch path that opts
+  // out of .gitignore: it is refused only once it turns out to hold none.
+  const gitignored = gitignoreFilter?.isIgnored(targetPath) ?? false;
+  if (gitignored && !(await isDirectory(targetPath))) {
     throw new PathNotWatched();
   }
 
@@ -81,12 +84,22 @@ async function getPathFileList(
       isGitignored,
     );
     const targetAbsPath = resolve(targetPath);
-    return allWatchedFiles.filter((f) =>
+    const files = allWatchedFiles.filter((f) =>
       isPathWithin(resolve(f), targetAbsPath),
     );
+    if (gitignored && files.length === 0) throw new PathNotWatched();
+    return files;
   }
 
   throw new PathNotFileOrDirectory();
+}
+
+/** Whether a path is a directory (false when it cannot be read). */
+async function isDirectory(path: string): Promise<boolean> {
+  return stat(path).then(
+    (stats) => stats.isDirectory(),
+    () => false,
+  );
 }
 
 /**

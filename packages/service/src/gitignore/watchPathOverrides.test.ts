@@ -102,6 +102,25 @@ describe('gitignoreFilterFor', () => {
     ).rejects.toBeInstanceOf(PathNotWatched);
   });
 
+  it('expands a gitignored directory target to its marked files', async () => {
+    const watch = { paths: [`${root}/**`, guides(false)] };
+    const target = `${root}/node_modules/core`;
+    expect(await listed(watch, 'path', [target])).toEqual([GUIDE, NESTED]);
+    expect(await listed(watch, 'path', [`${target}/guides`])).toEqual([
+      GUIDE,
+      NESTED,
+    ]);
+  });
+
+  it.each(['node_modules/core', 'node_modules/missing.md'])(
+    'refuses the gitignored target %s with no marked files',
+    async (target) => {
+      await expect(
+        listed({ paths: [`${root}/**`] }, 'path', [`${root}/${target}`]),
+      ).rejects.toBeInstanceOf(PathNotWatched);
+    },
+  );
+
   it("keeps the .gitignore files of a marked path's repository for other paths", () => {
     // The parent folder is no repository, so only the marked path leads to
     // this one's .gitignore; tmp.md must stay ignored.
