@@ -7,16 +7,10 @@
  */
 import { createKnipConfig } from '@karmaniverous/repo-tools/knip';
 
-/** The scripts beside `src/`, checked like it. */
-const scripts = { project: ['scripts/**/*.ts'] };
-
 export default createKnipConfig({
   root: import.meta.dirname,
   overrides: {
-    'packages/core': scripts,
-    'packages/openclaw': scripts,
     'packages/service': {
-      ...scripts,
       entry: [
         // Loaded by scripts/capture-wire-0.20.0.ts, in another checkout.
         'vitest.wire-record.config.mts',

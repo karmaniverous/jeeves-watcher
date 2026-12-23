@@ -13,12 +13,10 @@ import { ReindexTracker } from '../../api/ReindexTracker';
 import type { JeevesWatcherConfig } from '../../config/types';
 import { watcherDescriptor } from '../../descriptor';
 import { EmbeddingUnavailableError } from '../../embedding/rateLimitError';
-import { DocumentLockTimeoutError } from '../../processor/DocumentLocks';
 import { ProcessingFailure } from '../../processor/issueRecording';
 import type { VirtualRuleStore } from '../../rules/virtualRules';
 import { normalizeSlashes } from '../../util/normalizeSlashes';
-import { ChangeSourceHealthTracker } from '../../watcher/ChangeSourceHealthTracker';
-import { IndexCheckHealthTracker } from '../../watcher/indexCheck/IndexCheckHealthTracker';
+import { documentBusyError, optionsAfterBaseline } from './afterBaseline';
 
 /** Scriptable stub behaviour; tests set fields before each request. */
 export interface WireState {
@@ -101,9 +99,7 @@ function sourceOperations(state: WireState) {
     compiledRule: () => ({ rule: { name: state.sourceRule ?? 'chat' } }),
     updateMetadata: () =>
       state.documentBusy
-        ? Promise.reject(
-            new DocumentLockTimeoutError('app://chat/1', 'metadata', 10_000),
-          )
+        ? Promise.reject(documentBusyError())
         : Promise.resolve(state.sourceRule === null ? null : { ok: true }),
     withLock: <T>(_ref: string, _operation: string, work: () => Promise<T>) =>
       work(),
@@ -270,8 +266,7 @@ export function wireServerOptions(
     enrichmentStore: { set: () => undefined, delete: () => undefined },
     virtualRuleStore: rules,
     reindexTracker: new ReindexTracker(),
-    changeSourceHealth: new ChangeSourceHealthTracker(),
-    indexCheckHealth: new IndexCheckHealthTracker(),
+    ...optionsAfterBaseline(),
     sourceQueue: {
       enqueue: () => true,
       processNow: (source: string) =>

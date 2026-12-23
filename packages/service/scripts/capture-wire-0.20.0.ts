@@ -10,7 +10,9 @@
  * Usage (from packages/service): node scripts/capture-wire-0.20.0.ts [--tag <tag>] [--out <path>]
  *
  * The harness must stay portable to the tag: it may only import service
- * modules that already exist there.
+ * modules that already exist there. What needs newer ones is in
+ * `afterBaseline.ts`, which `afterBaseline.standIn.ts` replaces in the
+ * worktree; `portability.test.ts` checks the rest.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -79,6 +81,10 @@ try {
       copyFileSync(join(wireSrc, name), join(wireDst, name));
     }
   }
+  copyFileSync(
+    join(wireSrc, 'afterBaseline.standIn.ts'),
+    join(wireDst, 'afterBaseline.ts'),
+  );
   copyFileSync(
     join(pkg, 'vitest.wire-record.config.mts'),
     join(worktree, 'packages', 'service', 'vitest.wire-record.config.mts'),
