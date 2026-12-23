@@ -16,7 +16,9 @@ import type { WireScenario } from './scenarios';
 
 /**
  * Stage one more file than the confirm threshold under `bulk/`, so excluding
- * `bulk/` would untrack them all.
+ * `bulk/` would untrack them all. They share one content, so `git add` writes
+ * one object instead of 101: on a slow Windows disk, 101 took it past the kill
+ * timeout ({@link execFileAsync}), and the killed git left its `index.lock` behind.
  *
  * @param vcsRoot - The wire app's VCS root.
  */
@@ -24,7 +26,7 @@ export async function stageBulkFiles(vcsRoot: string): Promise<void> {
   const dir = join(vcsRoot, 'bulk');
   await mkdir(dir, { recursive: true });
   for (let i = 0; i <= VCS_EXCLUDE_CONFIRM_THRESHOLD; i++) {
-    await writeFile(join(dir, `f${String(i)}.log`), String(i), 'utf8');
+    await writeFile(join(dir, `f${String(i)}.log`), 'bulk', 'utf8');
   }
   await execFileAsync('git', ['add', 'bulk'], { cwd: vcsRoot });
 }
