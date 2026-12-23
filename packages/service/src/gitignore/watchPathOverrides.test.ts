@@ -121,6 +121,22 @@ describe('gitignoreFilterFor', () => {
     },
   );
 
+  it('refuses a directory an allowlist .gitignore ignores, when no path opts out', async () => {
+    // As before the override existed: the directory reads as ignored
+    // although its Markdown files do not.
+    const repo = join(root, 'allowlist');
+    await mkdir(join(repo, '.git'), { recursive: true });
+    await mkdir(join(repo, 'docs'));
+    await writeFile(join(repo, '.gitignore'), '*\n!*/\n!*.md\n');
+    await writeFile(join(repo, 'docs', 'a.md'), 'a');
+    const watch = { paths: [`${root}/allowlist/**`] };
+    expect(await listed(watch)).toContain('allowlist/docs/a.md');
+    await expect(
+      listed(watch, 'path', [`${root}/allowlist/docs`]),
+    ).rejects.toBeInstanceOf(PathNotWatched);
+    await rm(repo, { recursive: true });
+  });
+
   it("keeps the .gitignore files of a marked path's repository for other paths", () => {
     // The parent folder is no repository, so only the marked path leads to
     // this one's .gitignore; tmp.md must stay ignored.

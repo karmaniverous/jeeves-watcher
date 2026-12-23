@@ -159,9 +159,14 @@ export class GitignoreFilter {
    */
   constructor(
     watchPaths: string[],
-    private readonly isExempt: (filePath: string) => boolean = () => false,
+    private readonly isExempt?: (filePath: string) => boolean,
   ) {
     this.scan(watchPaths);
+  }
+
+  /** Whether some paths are exempt, so an ignored folder may hold files that are not. */
+  get hasExemptions(): boolean {
+    return this.isExempt !== undefined;
   }
 
   /**
@@ -215,7 +220,7 @@ export class GitignoreFilter {
    * @returns `true` if the file should be ignored.
    */
   isIgnored(filePath: string): boolean {
-    if (this.isExempt(filePath)) return false;
+    if (this.isExempt?.(filePath)) return false;
     const absPath = resolve(filePath);
 
     for (const [, repo] of this.repos) {

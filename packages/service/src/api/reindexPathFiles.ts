@@ -1,6 +1,6 @@
 /**
  * @module api/reindexPathFiles
- * Resolves the file list of a path-scoped reindex: each target must be watched and not gitignored; directories expand to their watched files. Bad targets throw `PathNotWatched` (403), `PathNotFound` (404) or `PathNotFileOrDirectory` (400). fs I/O (stat, glob).
+ * Resolves the file list of a path-scoped reindex: each target must be watched and not gitignored (a gitignored directory passes when it holds files of a watch path that opts out); directories expand to their watched files. Bad targets throw `PathNotWatched` (403), `PathNotFound` (404) or `PathNotFileOrDirectory` (400). fs I/O (stat, glob).
  */
 
 import type { Stats } from 'node:fs';
@@ -69,7 +69,10 @@ async function getPathFileList(
   // A gitignored directory can still hold files of a watch path that opts
   // out of .gitignore: it is refused only once it turns out to hold none.
   const gitignored = gitignoreFilter?.isIgnored(targetPath) ?? false;
-  if (gitignored && !(await isDirectory(targetPath))) {
+  if (
+    gitignored &&
+    !(gitignoreFilter?.hasExemptions && (await isDirectory(targetPath)))
+  ) {
     throw new PathNotWatched();
   }
 
