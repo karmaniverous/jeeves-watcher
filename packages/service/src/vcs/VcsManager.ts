@@ -136,10 +136,7 @@ export class VcsManager {
 
   /** Current circuit breaker state and backlog, for /vcs/status. */
   get breakerState(): VcsBreakerState {
-    return {
-      ...this.breaker.snapshot(),
-      pendingCount: this.queue.backlog,
-    };
+    return { ...this.breaker.snapshot(), pendingCount: this.queue.backlog };
   }
 
   /** First breaker trip since the last success, for `health.vcs`. */
