@@ -13,6 +13,7 @@ import type { EphemeralQdrant } from './ephemeralQdrant';
 import { registerExitCleanup } from './exitCleanup';
 import { parseDockerPort } from './ports';
 import { waitForQdrantReady } from './readiness';
+import { TEST_QDRANT_SETTINGS } from './settings';
 
 const execFileAsync = promisify(execFile);
 
@@ -33,7 +34,7 @@ function ownerLabelValue(): string {
 
 /**
  * Arguments for `docker run`: detached, removed on stop, labelled with its
- * owner, REST port published on a random 127.0.0.1 port, telemetry off.
+ * owner, REST port published on a random 127.0.0.1 port, {@link TEST_QDRANT_SETTINGS}.
  *
  * @param image - Image reference (default {@link QDRANT_IMAGE}).
  * @param owner - Owner label value (default {@link ownerLabelValue}).
@@ -51,8 +52,10 @@ export function dockerRunArgs(
     `${OWNER_LABEL}=${owner}`,
     '-p',
     '127.0.0.1::6333',
-    '-e',
-    'QDRANT__TELEMETRY_DISABLED=true',
+    ...Object.entries(TEST_QDRANT_SETTINGS).flatMap(([name, value]) => [
+      '-e',
+      `${name}=${value}`,
+    ]),
     image,
   ];
 }
