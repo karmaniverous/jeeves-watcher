@@ -49,7 +49,8 @@
     "release": "dotenvx run -f ../../.env.local -- release-it",
     "release:pre": "dotenvx run -f ../../.env.local -- release-it --github.preRelease --preRelease --no-git.requireBranch",
     "typecheck": "tsc",
-    "build": "rimraf dist && rollup --config rollup.config.ts --configPlugin \"typescript={incremental:false,outputToFilesystem:false}\""
+    "build": "rimraf dist && rollup --config rollup.config.ts --configPlugin \"typescript={incremental:false,outputToFilesystem:false}\"",
+    "check-siblings": "repo-tools check-siblings"
   },
   "type": "module",
   "types": "dist/index.d.ts",
