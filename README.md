@@ -383,14 +383,13 @@ It also stops when the package does not list a package named in `siblings` in it
 
 ### Raising a range
 
-After releasing a package, run this in each package that a new version leaves behind:
+After releasing a package, run this in the folder of each package that a new version leaves behind:
 
 ```bash
-npm run check-siblings            # says which ranges leave a package's version out
-npm run check-siblings -- --fix   # raises them and updates package-lock.json
+npm run check-siblings -- --fix --commit
 ```
 
-`--fix` changes nothing until npm shows the new version, which can take several minutes after its release. It then prints the git commands that commit the change, which the next release needs: it refuses uncommitted changes.
+It waits until npm shows the new version (up to about 10 minutes; Ctrl+C stops it, with nothing changed), raises the range, updates `package-lock.json` and commits those two files, which the next release needs: it refuses uncommitted changes. It doesn't push. Without `--commit` it prints the git commands instead, and `npm run check-siblings` alone only says which ranges leave a version out.
 
 ## License
 

@@ -45,7 +45,7 @@
     "test": "vitest run",
     "lint": "eslint .",
     "lint:fix": "eslint --fix .",
-    "verify": "npm run lint && npm run typecheck && npm run test && npm run build --if-present",
+    "verify": "npm run --no-workspaces lint && npm run --no-workspaces typecheck && npm run --no-workspaces test && npm run --no-workspaces --if-present build",
     "changelog": "repo-tools changelog",
     "release": "dotenvx run -f ../../.env.local -- release-it",
     "release:pre": "dotenvx run -f ../../.env.local -- release-it --github.preRelease --preRelease --no-git.requireBranch",

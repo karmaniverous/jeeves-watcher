@@ -26,7 +26,7 @@
   },
   "devDependencies": {
     "@dotenvx/dotenvx": "^2.38.2",
-    "@karmaniverous/repo-tools": "^0.4.1",
+    "@karmaniverous/repo-tools": "^0.4.2",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
