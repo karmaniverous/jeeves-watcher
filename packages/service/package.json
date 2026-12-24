@@ -101,7 +101,8 @@
     "changelog": "repo-tools changelog",
     "release": "dotenvx run -f ../../.env.local -- release-it",
     "release:pre": "dotenvx run -f ../../.env.local -- release-it --github.preRelease --preRelease --no-git.requireBranch",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "check-siblings": "repo-tools check-siblings"
   },
   "type": "module",
   "types": "dist/index.d.ts",

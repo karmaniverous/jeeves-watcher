@@ -376,10 +376,21 @@ The packages are released one at a time with `npm run release` (or `npm run rele
 
 Each release starts with `repo-tools check-siblings`, which stops it before any version bump, tag or publish when the package's declared range for another package of this repository:
 
-- does not admit the version that package has here. Release the other package first, then raise the range. The check reads the local versions, not the registry, so it passes as soon as the range is raised, even before the other package is published;
+- does not admit the version that package has here. Release the other package first, then [raise the range](#raising-a-range). The check reads the local versions, not the registry, so it passes as soon as the range is raised, even before the other package is published;
 - is not a version range, such as `latest`, `workspace:*` or `file:../core` (a `file:` path is accepted in `devDependencies`).
 
 It also stops when the package does not list a package named in `siblings` in its `.release-it.ts`: core for the SDK; core and the SDK for the service and the plugin.
+
+### Raising a range
+
+After releasing a package, run this in each package that a new version leaves behind:
+
+```bash
+npm run check-siblings            # says which ranges leave a package's version out
+npm run check-siblings -- --fix   # raises them and updates package-lock.json
+```
+
+`--fix` changes nothing until npm shows the new version, which can take several minutes after its release. It then prints the git commands that commit the change, which the next release needs: it refuses uncommitted changes.
 
 ## License
 
