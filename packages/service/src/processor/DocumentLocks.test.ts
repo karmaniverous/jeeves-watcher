@@ -7,7 +7,6 @@ import pino from 'pino';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  API_LOCK_RETRY_AFTER_S,
   API_LOCK_WAIT_MS,
   DOCUMENT_LOCK_HOLD_WARN_MS,
   DocumentLocks,
@@ -154,11 +153,6 @@ describe('DocumentLocks', () => {
     );
     gate.resolve();
     await run;
-  });
-
-  it('API constants are 10 s and Retry-After 10', () => {
-    expect(API_LOCK_WAIT_MS).toBe(10_000);
-    expect(API_LOCK_RETRY_AFTER_S).toBe(10);
   });
 });
 

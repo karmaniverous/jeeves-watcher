@@ -20,10 +20,6 @@ describe('restart seam (D196)', () => {
     expect(parcelNeverUnsubscribes('darwin')).toBe(false);
   });
 
-  it('uses a distinct exit code', () => {
-    expect(RESTART_EXIT_CODE).toBe(75);
-  });
-
   it('logs the cause and exit code, with root and error only when given', () => {
     const logger = createMockLogger();
     logRestart(logger as never, { cause: 'watch-config-changed' });

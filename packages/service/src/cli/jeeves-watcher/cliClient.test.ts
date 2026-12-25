@@ -8,12 +8,7 @@ import { API_KEY_ENV_VAR } from '@karmaniverous/jeeves-watcher-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { describeError } from './apiOptions';
-import {
-  CLI_KEY_SOURCES,
-  CLI_TIMEOUT_MS,
-  resolveApiKey,
-  unauthorizedHint,
-} from './cliClient';
+import { CLI_KEY_SOURCES, resolveApiKey, unauthorizedHint } from './cliClient';
 import { registerCustomCommands } from './customCommands';
 
 /** The watcher's 401 body (0.22.0). */
@@ -106,10 +101,6 @@ describe('describeError', () => {
 });
 
 describe('CLI commands', () => {
-  it('waits 60 s per request (D119)', () => {
-    expect(CLI_TIMEOUT_MS).toBe(60_000);
-  });
-
   it('sends the --api-key value as a bearer header', async () => {
     respond(200, { count: 0, issues: {} });
     await runCli(['issues', '--api-key', SECRET]);

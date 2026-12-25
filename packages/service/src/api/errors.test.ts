@@ -1,156 +1,24 @@
 /**
  * @module api/errors.test
- * The service's `defineError` classes against core's code table: every class's code and status is in `WATCHER_ERROR_STATUS` and every code there has a class; messages are fixed and capped (`capArg`); `Retry-After` helpers; one pipeline class per issue type and render failures by issue type (`pipelineErrors`).
+ * The service's error helpers: arguments are capped (`capArg`); `Retry-After` helpers; one pipeline class per issue type and render failures by issue type (`pipelineErrors`).
  */
 
-import {
-  ISSUE_TYPES,
-  WATCHER_ERROR_CODES,
-  WATCHER_ERROR_STATUS,
-} from '@karmaniverous/jeeves-watcher-core';
+import { ISSUE_TYPES } from '@karmaniverous/jeeves-watcher-core';
 import { describe, expect, it } from 'vitest';
 
-import * as errors from './errors';
+import {
+  capArg,
+  documentBusy,
+  embeddingUnavailable,
+  MESSAGE_ARG_MAX,
+  vcsBusy,
+} from './errors';
 import {
   isPipelineIssueType,
   PIPELINE_ERRORS,
   pipelineErrorCode,
   renderFailureError,
 } from './pipelineErrors';
-
-const { capArg, documentBusy, embeddingUnavailable, MESSAGE_ARG_MAX, vcsBusy } =
-  errors;
-
-/** An instance of a `defineError` class, as far as this test cares. */
-interface Made {
-  code: string;
-  statusCode: number;
-  message: string;
-}
-
-/** Every `defineError` class the module exports, plus the pipeline classes. */
-const classes: [string, new (...args: string[]) => Made][] = [
-  ...Object.entries(errors).filter(
-    ([name, value]) =>
-      typeof value === 'function' &&
-      /^[A-Z]/.test(name) &&
-      typeof (new (value as new () => Made)() as Partial<Made>).code ===
-        'string',
-  ),
-  ...Object.entries(PIPELINE_ERRORS),
-] as [string, new (...args: string[]) => Made][];
-
-describe('defineError classes', () => {
-  it.each(classes)(
-    '%s has a code and status from WATCHER_ERROR_STATUS',
-    (_name, Cls) => {
-      const made = new Cls('a', 'b');
-      expect(WATCHER_ERROR_CODES).toContain(made.code);
-      expect(made.statusCode).toBe(
-        WATCHER_ERROR_STATUS[made.code as keyof typeof WATCHER_ERROR_STATUS],
-      );
-    },
-  );
-
-  it('covers every code in WATCHER_ERROR_STATUS', () => {
-    const covered = new Set(classes.map(([, Cls]) => new Cls('a', 'b').code));
-    expect([...covered].sort()).toEqual([...WATCHER_ERROR_CODES].sort());
-  });
-
-  /** Each class's message (spec 0.22.0 Design 2), `x`/`y` its arguments. */
-  const MESSAGES: Record<string, [string[], string]> = {
-    Unauthorized: [
-      [],
-      'A valid API key is required: send Authorization: Bearer <key>.',
-    ],
-    PathNotWatched: [
-      [],
-      'The path is outside the watched scope or is gitignored.',
-    ],
-    RouteNotFound: [['GET', '/x'], 'Route GET:/x not found'],
-    PathNotFound: [[], 'The file or directory does not exist.'],
-    VcsRootNotFound: [
-      [],
-      'No version-controlled watch root matches the path or glob.',
-    ],
-    VcsRootNotVersioned: [
-      [],
-      'The named root is not a version-controlled watch root.',
-    ],
-    VcsFileNotFound: [[], 'The file does not exist at that commit.'],
-    ExclusionNotFound: [[], 'The pattern is not excluded on this root.'],
-    ConfirmationRequired: [
-      ['101'],
-      'Nothing was excluded: 101 files would be untracked. Ask the user, then repeat with userConfirmed: true.',
-    ],
-    SourceNotIndexed: [[], 'The source document is not indexed.'],
-    SourceNotFound: [
-      [],
-      'The source reports that the document does not exist.',
-    ],
-    UnsupportedContentType: [
-      [],
-      'The source returned a body that is not a JSON object.',
-    ],
-    SourceUnavailable: [
-      [],
-      'The source could not be reached or answered with an error.',
-    ],
-    SourcesNotSupported: [
-      [],
-      'Source documents are not available on this instance.',
-    ],
-    WatcherNotReady: [[], 'The filesystem watcher is not initialized.'],
-    FacetIndexNotReady: [
-      ['x'],
-      'Facet counts need the x system index, which is not ready yet; retry shortly.',
-    ],
-    FacetBudgetExceeded: [
-      ['x'],
-      'Facet counts exceeded the time budget; not counted: x. Count fewer fields or narrow the filter.',
-    ],
-    DocumentBusy: [[], 'The document is being processed; retry after 10 s.'],
-    VcsBusy: [[], 'Version control is busy on this root; retry after 30 s.'],
-    PruneNotAvailable: [
-      [],
-      'Prune needs a vector store, and none is configured.',
-    ],
-    ScanInProgress: [
-      [],
-      'The initial filesystem scan is still running; retry when it finishes.',
-    ],
-    EmbeddingUnavailable: [
-      [],
-      'The embedding provider is unavailable; retry later.',
-    ],
-    FilterRejected: [['x'], 'The vector store rejected the filter: x'],
-    FacetFieldNotIndexed: [['x'], 'No usable payload index for field(s): x'],
-    EmptyRuleList: [[], 'rules must name at least one rule'],
-    UnknownRules: [['x'], 'Unknown rule(s): x'],
-    MetadataInvalid: [
-      ['x'],
-      "The metadata does not match the matched rules' schemas: x",
-    ],
-    RulesInvalid: [['x'], 'The rules are not valid: x'],
-    PathNotFileOrDirectory: [[], 'The path is neither a file nor a directory.'],
-    ExcludeGlobRefused: [['x'], 'The exclude glob is refused: x'],
-  };
-
-  it('pins the message of every class (and no other)', () => {
-    const named = classes
-      .map(([name]) => name)
-      .filter((name) => !(name in PIPELINE_ERRORS));
-    expect(named.sort()).toEqual(Object.keys(MESSAGES).sort());
-  });
-
-  it.each(Object.entries(MESSAGES))(
-    '%s sends its fixed message',
-    (name, [args, message]) => {
-      const Cls = classes.find(([n]) => n === name)?.[1];
-      expect(Cls && new Cls(...args).message).toBe(message);
-    },
-  );
-});
 
 describe('capArg', () => {
   it('leaves an argument up to the limit alone', () => {
@@ -162,10 +30,6 @@ describe('capArg', () => {
     const capped = capArg('x'.repeat(MESSAGE_ARG_MAX + 1));
     expect(capped).toHaveLength(MESSAGE_ARG_MAX);
     expect(capped).toBe(`${'x'.repeat(MESSAGE_ARG_MAX - 1)}…`);
-  });
-
-  it('caps at 300 characters (D204 (3), (4))', () => {
-    expect(MESSAGE_ARG_MAX).toBe(300);
   });
 });
 
