@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { dump, load } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
 
-import { readGolden } from './__fixtures__/frontmatterGolden';
+import { outcome, readGolden } from './__fixtures__/frontmatterGolden';
 import { stringifyFrontmatter } from './frontmatterWriter';
 
 /** One sampled document's front matter. */
@@ -64,31 +64,31 @@ const SAMPLED_RULES = [
 ];
 
 describe('front-matter writer golden sample (js-yaml dump vs yaml)', () => {
-  it('samples every render rule that writes front matter', () => {
+  it('writes every host sample byte-identical to js-yaml, one per render rule at least', () => {
     expect(new Set(hostSamples.map(({ rule }) => rule))).toEqual(
       new Set(SAMPLED_RULES),
     );
-  });
-
-  it.each(hostSamples.map((s, i) => [`${s.rule} #${String(i)}`, s] as const))(
-    'host sample %s: byte-identical to js-yaml',
-    (_, { frontmatter, rendered }) => {
+    for (const [i, { rule, frontmatter, rendered }] of hostSamples.entries()) {
+      const name = `${rule} #${String(i)}`;
       const before = dump(frontmatter, { skipInvalid: true });
-      expect(before.trim()).toBe(rendered);
-      expect(stringifyFrontmatter(frontmatter)).toBe(before);
-    },
-  );
-
-  it('covers the edge values of the parser sample', () => {
-    expect(syntheticSamples.length).toBeGreaterThanOrEqual(80);
+      expect
+        .soft({ name, jsYaml: before.trim() })
+        .toEqual({ name, jsYaml: rendered });
+      const written = outcome(() => stringifyFrontmatter(frontmatter));
+      expect
+        .soft({ name, written })
+        .toEqual({ name, written: { ok: true, value: before } });
+    }
   });
 
-  it.each(syntheticSamples)(
-    'synthetic %s: byte-identical to js-yaml',
-    (_, frontmatter) => {
-      expect(stringifyFrontmatter(frontmatter)).toBe(
-        dump(frontmatter, { skipInvalid: true }),
-      );
-    },
-  );
+  it('writes every edge value of the parser sample byte-identical to js-yaml', () => {
+    expect(syntheticSamples.length).toBeGreaterThanOrEqual(80);
+    for (const [id, frontmatter] of syntheticSamples) {
+      const value = dump(frontmatter, { skipInvalid: true });
+      const written = outcome(() => stringifyFrontmatter(frontmatter));
+      expect
+        .soft({ id, written })
+        .toEqual({ id, written: { ok: true, value } });
+    }
+  });
 });

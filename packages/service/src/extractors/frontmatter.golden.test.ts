@@ -6,7 +6,7 @@
 import { load as jsYamlLoad } from 'js-yaml';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { type Expectation, readGolden } from './__fixtures__/frontmatterGolden';
+import { outcome, readGolden } from './__fixtures__/frontmatterGolden';
 import { parseFrontmatter } from './frontmatter';
 
 /**
@@ -28,17 +28,6 @@ const ACCEPTED_DIFFERENCES = [
 function asExtracted(lines: string[], eol: '\n' | '\r\n'): string {
   const body = lines.join(eol);
   return eol === '\r\n' && lines.length > 0 ? `${body}\r` : body;
-}
-
-/** A parser outcome: the value, or that it threw. */
-type Outcome = { ok: true; value: unknown } | { ok: false; error: string };
-
-function outcome(parse: () => unknown): Outcome {
-  try {
-    return { ok: true, value: parse() };
-  } catch (error) {
-    return { ok: false, error: String(error) };
-  }
 }
 
 const golden = readGolden();
@@ -71,26 +60,21 @@ describe('front-matter golden sample (js-yaml vs yaml)', () => {
     ['LF', '\n'],
     ['CRLF', '\r\n'],
   ] as const)('%s line breaks', (_, eol) => {
-    /** The golden blocks with one expectation, as `it.each` rows. */
-    const rows = (expectation: Expectation) =>
-      golden
-        .filter((b) => b.expect === expectation)
-        .map((b) => [b.id, asExtracted(b.lines, eol)] as const);
-
-    it.each(rows('same'))('%s: same value', (__, src) => {
-      const before = outcome(() => jsYamlLoad(src));
-      expect(before.ok).toBe(true);
-      expect(outcome(() => parseFrontmatter(src))).toStrictEqual(before);
-    });
-
-    it.each(rows('both-fail'))('%s: both refuse', (__, src) => {
-      expect(outcome(() => jsYamlLoad(src)).ok).toBe(false);
-      expect(outcome(() => parseFrontmatter(src)).ok).toBe(false);
-    });
-
-    it.each(rows('accepted-diff'))('%s: accepted difference', (__, src) => {
-      expect(outcome(() => jsYamlLoad(src)).ok).toBe(true);
-      expect(outcome(() => parseFrontmatter(src)).ok).toBe(false);
+    it('parses every block as expected', () => {
+      for (const { id, expect: expectation, lines } of golden) {
+        const src = asExtracted(lines, eol);
+        const before = outcome(() => jsYamlLoad(src));
+        const after = outcome(() => parseFrontmatter(src));
+        const same = expectation === 'same';
+        // `same`: js-yaml's value; otherwise `yaml` refuses the block.
+        expect
+          .soft({ id, jsYaml: before.ok, yaml: same ? after : after.ok })
+          .toStrictEqual({
+            id,
+            jsYaml: expectation !== 'both-fail',
+            yaml: same ? before : false,
+          });
+      }
     });
   });
 
