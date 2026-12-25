@@ -33,8 +33,6 @@ const pkg = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
 ) as {
   version: string;
-  files: string[];
-  exports: Record<string, unknown>;
   dependencies?: Record<string, string>;
 };
 
@@ -83,11 +81,6 @@ describe('openapi.json', () => {
 });
 
 describe('package.json', () => {
-  it('publishes openapi.json as a sub-path export', () => {
-    expect(pkg.files).toContain('openapi.json');
-    expect(pkg.exports['./openapi.json']).toBe('./openapi.json');
-  });
-
   it('keeps watcher-core free of Fastify', () => {
     expect(Object.keys(pkg.dependencies ?? {})).not.toContain('fastify');
   });

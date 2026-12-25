@@ -15,12 +15,11 @@ const NON_PIPELINE_ISSUE_TYPES = new Set([
 ]);
 
 describe('WATCHER_ERROR_CODES', () => {
-  it.each(WATCHER_ERROR_CODES)(
-    '%s is upper case and WATCHER_-prefixed',
-    (c) => {
-      expect(c).toMatch(/^WATCHER_[A-Z]+(_[A-Z]+)*$/);
-    },
-  );
+  it('are all upper case and WATCHER_-prefixed', () => {
+    expect(
+      WATCHER_ERROR_CODES.filter((c) => !/^WATCHER_[A-Z]+(_[A-Z]+)*$/.test(c)),
+    ).toEqual([]);
+  });
 
   it('has no duplicates', () => {
     expect(new Set(WATCHER_ERROR_CODES).size).toBe(WATCHER_ERROR_CODES.length);

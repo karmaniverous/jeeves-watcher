@@ -71,6 +71,8 @@ export default createVitestConfig({
     },
   },
   test: {
+    // The console output of a passing test is noise; a failing test's is shown.
+    silent: 'passed-only',
     globalSetup: ['./src/test/globalSetup.ts'],
     setupFiles: ['./src/test/setup.ts'],
     projects: [

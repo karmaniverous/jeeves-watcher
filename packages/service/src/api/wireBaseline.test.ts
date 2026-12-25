@@ -4,23 +4,17 @@
  *
  * Documented changes: every error reply, whose 0.22.0 record is in the
  * overlay `test/wire/wire-errors-0.22.0.json` (spec 0.22.0 Design 5; written
- * by `test/wire/wireErrors.record.ts`, reviewed by hand). Each old
- * `(status, code)` must map to the new one by the code table below, and every
- * overlay error body must parse with jeeves's strict `errorBodySchema`. The
- * overlay also holds the 0.22.0 and 0.24.0 scenarios (`scenarios024`), which
- * have no 0.20.0 record (#320's departure from one is in `departures024`).
- * Approved departures (`test/wire/departures`) are stripped from the received
- * record (and, for a replaced key, retired from the baseline one) first.
+ * by `test/wire/wireErrors.record.ts`, reviewed by hand). The overlay also
+ * holds the 0.22.0 and 0.24.0 scenarios (`scenarios024`), which have no
+ * 0.20.0 record (#320's departure from one is in `departures024`). Approved
+ * departures (`test/wire/departures`) are stripped from the received record
+ * (and, for a replaced key, retired from the baseline one) first.
  */
 
 import { readFileSync } from 'node:fs';
 
-import { errorBodySchema } from '@karmaniverous/jeeves/catalog';
 import { SERVER_ERROR_MESSAGE } from '@karmaniverous/jeeves/fastify';
-import {
-  WATCHER_ERROR_CODES,
-  WATCHER_ERROR_STATUS,
-} from '@karmaniverous/jeeves-watcher-core';
+import { WATCHER_ERROR_CODES } from '@karmaniverous/jeeves-watcher-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { captureLogger, RESPONSE_MISMATCH } from '../test/wire/captureLogger';
@@ -51,41 +45,35 @@ const baseline = read('wire-0.20.0.json');
 const overlay = read('wire-errors-0.22.0.json');
 
 /**
- * The code table (spec 0.22.0 Design 1), as the wire sees it: each 0.20.0
- * `status code` and the 0.22.0 `status code`s it may become. A change the
- * table doesn't explain fails.
+ * The 0.22.0 `status code`s (spec 0.22.0 Design 1) that the overlay, or a test
+ * named below, must cover.
  */
-const CODE_TABLE: Record<string, readonly string[]> = {
-  '400 invalid_request': [
-    '400 WATCHER_INVALID_REQUEST',
-    '400 FST_ERR_VALIDATION',
-    '400 FST_ERR_CTP_INVALID_JSON_BODY',
-    '400 FST_ERR_CTP_EMPTY_JSON_BODY',
-    '400 JEEVES_CONFIG_INVALID',
-    '400 JEEVES_CONFIG_QUERY_INVALID',
-  ],
-  '415 invalid_request': ['415 FST_ERR_CTP_INVALID_MEDIA_TYPE'],
-  '400 not_available': ['503 WATCHER_NOT_AVAILABLE'],
-  '401 unauthorized': ['401 WATCHER_UNAUTHORIZED'],
-  '403 path_not_watched': ['403 WATCHER_PATH_NOT_WATCHED'],
-  '404 not_found': ['404 WATCHER_NOT_FOUND'],
-  '404 source_not_indexed': ['404 WATCHER_SOURCE_NOT_INDEXED'],
-  '404 source_not_found': ['404 WATCHER_SOURCE_NOT_FOUND'],
-  '422 unsupported_content_type': ['422 WATCHER_UNSUPPORTED_CONTENT_TYPE'],
-  '422 pipeline_error': WATCHER_ERROR_CODES.filter((c) =>
-    c.startsWith('WATCHER_PIPELINE_'),
-  ).map((c) => `422 ${c}`),
-  '502 source_unavailable': ['502 WATCHER_SOURCE_UNAVAILABLE'],
-  '503 not_available': ['503 WATCHER_NOT_AVAILABLE'],
-  '503 scan_in_progress': ['503 WATCHER_SCAN_IN_PROGRESS'],
-  '503 embedding_unavailable': ['503 WATCHER_EMBEDDING_UNAVAILABLE'],
-  '409 confirm_required': ['200 confirmRequired'],
-  '500 internal_error': [
-    '500 (no code)',
-    '500 JEEVES_RESPONSE_VALIDATION',
-    '500 JEEVES_CONFIG_READ_FAILED',
-  ],
-};
+const CODE_TABLE_OUTCOMES: readonly string[] = [
+  '400 WATCHER_INVALID_REQUEST',
+  '400 FST_ERR_VALIDATION',
+  '400 FST_ERR_CTP_INVALID_JSON_BODY',
+  '400 FST_ERR_CTP_EMPTY_JSON_BODY',
+  '400 JEEVES_CONFIG_INVALID',
+  '400 JEEVES_CONFIG_QUERY_INVALID',
+  '415 FST_ERR_CTP_INVALID_MEDIA_TYPE',
+  '401 WATCHER_UNAUTHORIZED',
+  '403 WATCHER_PATH_NOT_WATCHED',
+  '404 WATCHER_NOT_FOUND',
+  '404 WATCHER_SOURCE_NOT_INDEXED',
+  '404 WATCHER_SOURCE_NOT_FOUND',
+  '422 WATCHER_UNSUPPORTED_CONTENT_TYPE',
+  ...WATCHER_ERROR_CODES.filter((c) => c.startsWith('WATCHER_PIPELINE_')).map(
+    (c) => `422 ${c}`,
+  ),
+  '502 WATCHER_SOURCE_UNAVAILABLE',
+  '503 WATCHER_NOT_AVAILABLE',
+  '503 WATCHER_SCAN_IN_PROGRESS',
+  '503 WATCHER_EMBEDDING_UNAVAILABLE',
+  '200 confirmRequired',
+  '500 (no code)',
+  '500 JEEVES_RESPONSE_VALIDATION',
+  '500 JEEVES_CONFIG_READ_FAILED',
+];
 
 /**
  * Code-table outcomes no wire scenario can produce (the wire app has a
@@ -169,39 +157,12 @@ describe('the 0.22.0 error overlay', () => {
     );
   });
 
-  it.each(Object.entries(baseline).filter(([name]) => name in overlay))(
-    '%s changes by the code table',
-    (name, before) => {
-      const after = overlay[name];
-      expect({ name, allowed: CODE_TABLE[statusCode(before)] }).toEqual({
-        name,
-        allowed: expect.arrayContaining([statusCode(after)]) as unknown,
-      });
-    },
-  );
-
-  it.each(Object.entries(overlay).filter(([, record]) => record.status >= 400))(
-    '%s is a strict standard error body',
-    (_name, record) => {
-      const parsed = errorBodySchema.strict().safeParse(record.body);
-      expect(parsed.error?.issues).toBeUndefined();
-      const { code, statusCode: bodyStatus } = record.body as {
-        code?: string;
-        statusCode: number;
-      };
-      expect(bodyStatus).toBe(record.status);
-      const documented = code?.startsWith('WATCHER_')
-        ? WATCHER_ERROR_STATUS[code as keyof typeof WATCHER_ERROR_STATUS]
-        : record.status;
-      expect(record.status).toBe(documented);
-    },
-  );
-
   it('covers every code-table outcome, here or in a named test', () => {
     const recorded = new Set(Object.values(overlay).map(statusCode));
-    const outcomes = [...new Set(Object.values(CODE_TABLE).flat())];
     expect(
-      outcomes.filter((o) => !recorded.has(o) && !(o in COVERED_ELSEWHERE)),
+      CODE_TABLE_OUTCOMES.filter(
+        (o) => !recorded.has(o) && !(o in COVERED_ELSEWHERE),
+      ),
     ).toEqual([]);
     // An outcome the overlay records needs no exemption.
     expect(

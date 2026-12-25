@@ -1,6 +1,6 @@
 /**
  * @module test/toolRenames
- * The plugin tool renames of 0.18.0 (D77, Design 14): each 0.17.0 tool name and its current name, for the surface tests. Pure data.
+ * The plugin tool renames of 0.18.0 (D77, Design 14): each 0.17.0 tool name and its current name, for the tests of the tool names and their order. Pure data.
  */
 
 /** Each renamed 0.17.0 tool name and its current name. */

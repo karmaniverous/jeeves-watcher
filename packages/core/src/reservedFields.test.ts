@@ -31,8 +31,10 @@ describe('reserved payload fields', () => {
     expect(SYSTEM_PAYLOAD_INDEX_FIELDS).toEqual(['source', 'source_rule']);
   });
 
-  it.each(RESERVED_PAYLOAD_FIELDS)('%s is reserved', (name) => {
-    expect(isReservedPayloadField(name)).toBe(true);
+  it('reserves every listed field', () => {
+    expect(
+      RESERVED_PAYLOAD_FIELDS.filter((name) => !isReservedPayloadField(name)),
+    ).toEqual([]);
   });
 
   it.each(['domain', 'sources', 'File_Path', 'chunk'])(

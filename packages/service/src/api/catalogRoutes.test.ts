@@ -1,6 +1,6 @@
 /**
  * @module api/catalogRoutes.test
- * The catalog routes end to end, over the wire app: a request-validation failure in each input slot is jeeves's `400 FST_ERR_VALIDATION` naming that slot; every JSON response the server sends equals what the handler returned (response validation changes nothing), one test per wire scenario; and the typed catalog client round-trips every entry over real HTTP with the bearer key.
+ * The catalog routes end to end, over the wire app: a request-validation failure in each input slot is jeeves's `400 FST_ERR_VALIDATION` naming that slot; every JSON response the server sends equals what the handler returned (response validation changes nothing), in every wire scenario; and the typed catalog client round-trips every entry over real HTTP with the bearer key.
  */
 
 import { createCatalogClient } from '@karmaniverous/jeeves/catalog';
@@ -20,7 +20,7 @@ import {
   inScope,
   resultsFor,
 } from '../test/wire/handlerCapture';
-import { WIRE_SCENARIOS } from '../test/wire/scenarios';
+import { WIRE_SCENARIOS, type WireScenario } from '../test/wire/scenarios';
 import { startWireApp, VCS_FILES, type WireApp } from '../test/wire/wireApp';
 import { injectScenario } from '../test/wire/wireRun';
 import { WIRE_KEY } from '../test/wire/wireStubs';
@@ -46,6 +46,9 @@ vi.mock('./catalog', async (importOriginal) => {
     ) => captureHandlers(actual.createCatalogHandlers(...args)),
   };
 });
+
+/** Every wire scenario in one test: over 140 requests on a real repository. */
+const ALL_SCENARIOS_TIMEOUT_MS = 180_000;
 
 let wire: WireApp;
 
@@ -109,38 +112,52 @@ describe('request validation', () => {
 });
 
 describe('serialised response equals the handler result', () => {
-  /** Scenarios whose JSON reply was compared with the handler result. */
-  const checked: string[] = [];
+  /**
+   * Run one scenario and compare its reply with the handler result.
+   *
+   * @returns Whether a JSON reply was compared: a scenario that reaches no
+   *   handler, or answers without a JSON body, has nothing to compare.
+   */
+  async function compareScenario(scenario: WireScenario): Promise<boolean> {
+    const { name } = scenario;
+    const { value: res, results } = await inScope(() =>
+      injectScenario(wire, scenario),
+    );
+    if (results.length === 0) return false;
+    expect.soft({ name, calls: results.length }).toEqual({ name, calls: 1 });
+    const [{ result }] = results;
+    expect
+      .soft({ name, status: res.statusCode })
+      .toEqual({ name, status: result.status });
+    // HEAD replies carry no body; raw file content (vcs/show, whatever its
+    // content type) is compared byte for byte by the wire test.
+    const isJson = String(res.headers['content-type']).includes('json');
+    const raw = typeof result.body === 'string';
+    if (!isJson || raw || scenario.method === 'HEAD') return false;
+    expect.soft({ name, body: res.json<unknown>() }).toEqual({
+      name,
+      body: JSON.parse(JSON.stringify(result.body)) as unknown,
+    });
+    return true;
+  }
 
-  // One test per scenario: each has its own timeout and names itself when
-  // slow. Scenarios that reach no handler, or answer without a JSON body,
-  // have nothing to compare.
-  it.each(WIRE_SCENARIOS.map((s) => [s.name, s] as const))(
-    '%s',
-    async (name, scenario) => {
-      const { value: res, results } = await inScope(() =>
-        injectScenario(wire, scenario),
-      );
-      if (results.length === 0) return;
-      expect(results).toHaveLength(1);
-      const [{ result }] = results;
-      expect(res.statusCode).toBe(result.status);
-      // HEAD replies carry no body; raw file content (vcs/show, whatever its
-      // content type) is compared byte for byte by the wire test.
-      const isJson = String(res.headers['content-type']).includes('json');
-      const raw = typeof result.body === 'string';
-      if (!isJson || raw || scenario.method === 'HEAD') return;
-      expect(res.json<unknown>()).toEqual(
-        JSON.parse(JSON.stringify(result.body)) as unknown,
-      );
-      checked.push(name);
+  it(
+    'in every wire scenario',
+    async () => {
+      let compared = 0;
+      for (const scenario of WIRE_SCENARIOS) {
+        try {
+          if (await compareScenario(scenario)) compared += 1;
+        } catch (error) {
+          throw new Error(`scenario "${scenario.name}" threw`, {
+            cause: error,
+          });
+        }
+      }
+      expect(compared).toBeGreaterThanOrEqual(20);
     },
+    ALL_SCENARIOS_TIMEOUT_MS,
   );
-
-  // Runs after the scenario tests above (tests in a file run in order).
-  it('compared at least 20 JSON replies', () => {
-    expect(checked.length).toBeGreaterThanOrEqual(20);
-  });
 });
 
 describe('catalog client round trip', () => {

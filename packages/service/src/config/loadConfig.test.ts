@@ -20,10 +20,6 @@ const minimalValidConfig = {
 };
 
 describe('loadConfig', () => {
-  it('should be importable', () => {
-    expect(loadConfig).toBeDefined();
-  });
-
   it('throws when loading a non-existent config path', async () => {
     await expect(loadConfig('/no/such/file.json')).rejects.toThrow();
   });
