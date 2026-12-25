@@ -20,7 +20,7 @@ import {
   inScope,
   resultsFor,
 } from '../test/wire/handlerCapture';
-import { WIRE_SCENARIOS } from '../test/wire/scenarios';
+import { WIRE_SCENARIOS, type WireScenario } from '../test/wire/scenarios';
 import { startWireApp, VCS_FILES, type WireApp } from '../test/wire/wireApp';
 import { injectScenario } from '../test/wire/wireRun';
 import { WIRE_KEY } from '../test/wire/wireStubs';
@@ -112,40 +112,49 @@ describe('request validation', () => {
 });
 
 describe('serialised response equals the handler result', () => {
+  /**
+   * Run one scenario and compare its reply with the handler result.
+   *
+   * @returns Whether a JSON reply was compared: a scenario that reaches no
+   *   handler, or answers without a JSON body, has nothing to compare.
+   */
+  async function compareScenario(scenario: WireScenario): Promise<boolean> {
+    const { name } = scenario;
+    const { value: res, results } = await inScope(() =>
+      injectScenario(wire, scenario),
+    );
+    if (results.length === 0) return false;
+    expect.soft({ name, calls: results.length }).toEqual({ name, calls: 1 });
+    const [{ result }] = results;
+    expect
+      .soft({ name, status: res.statusCode })
+      .toEqual({ name, status: result.status });
+    // HEAD replies carry no body; raw file content (vcs/show, whatever its
+    // content type) is compared byte for byte by the wire test.
+    const isJson = String(res.headers['content-type']).includes('json');
+    const raw = typeof result.body === 'string';
+    if (!isJson || raw || scenario.method === 'HEAD') return false;
+    expect.soft({ name, body: res.json<unknown>() }).toEqual({
+      name,
+      body: JSON.parse(JSON.stringify(result.body)) as unknown,
+    });
+    return true;
+  }
+
   it(
     'in every wire scenario',
     async () => {
-      /** Scenarios whose JSON reply was compared with the handler result. */
-      const checked: string[] = [];
+      let compared = 0;
       for (const scenario of WIRE_SCENARIOS) {
-        const { name } = scenario;
-        const { value: res, results } = await inScope(() =>
-          injectScenario(wire, scenario),
-        ).catch((error: unknown) => {
-          throw new Error(`scenario "${name}" threw`, { cause: error });
-        });
-        // Scenarios that reach no handler, or answer without a JSON body,
-        // have nothing to compare.
-        if (results.length === 0) continue;
-        expect
-          .soft({ name, calls: results.length })
-          .toEqual({ name, calls: 1 });
-        const [{ result }] = results;
-        expect
-          .soft({ name, status: res.statusCode })
-          .toEqual({ name, status: result.status });
-        // HEAD replies carry no body; raw file content (vcs/show, whatever its
-        // content type) is compared byte for byte by the wire test.
-        const isJson = String(res.headers['content-type']).includes('json');
-        const raw = typeof result.body === 'string';
-        if (!isJson || raw || scenario.method === 'HEAD') continue;
-        expect.soft({ name, body: res.json<unknown>() }).toEqual({
-          name,
-          body: JSON.parse(JSON.stringify(result.body)) as unknown,
-        });
-        checked.push(name);
+        try {
+          if (await compareScenario(scenario)) compared += 1;
+        } catch (error) {
+          throw new Error(`scenario "${scenario.name}" threw`, {
+            cause: error,
+          });
+        }
       }
-      expect(checked.length).toBeGreaterThanOrEqual(20);
+      expect(compared).toBeGreaterThanOrEqual(20);
     },
     ALL_SCENARIOS_TIMEOUT_MS,
   );

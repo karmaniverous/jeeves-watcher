@@ -46,7 +46,7 @@ const overlay = read('wire-errors-0.22.0.json');
 
 /**
  * The code table's outcomes (spec 0.22.0 Design 1), as the wire sees them:
- * every error `status code` a reply may have.
+ * every 0.22.0 `status code` that a 0.20.0 error may become.
  */
 const CODE_TABLE_OUTCOMES: readonly string[] = [
   '400 WATCHER_INVALID_REQUEST',
