@@ -16,15 +16,8 @@ const NEW_COMMIT_MESSAGE_KEYS = [
   'requestFields',
 ];
 
-/** The 0.20.0 descriptions of the commit-message keys 0.24.0 rewords. */
-const OLD_DESCRIPTIONS: Partial<Record<string, string>> = {
-  provider: 'AI provider for commit message generation. Default: "anthropic".',
-  apiKey:
-    'API key for commit message provider. Supports env var substitution (e.g., "${ANTHROPIC_API_KEY}").',
-};
-
 /** Whether a schema's `properties` are those of `vcs.commitMessage`. */
-function isCommitMessage(properties: Record<string, Json>): boolean {
+export function isCommitMessage(properties: Record<string, Json>): boolean {
   return ['enabled', 'provider', 'model', 'apiKey'].every(
     (k) => k in properties,
   );
@@ -32,8 +25,7 @@ function isCommitMessage(properties: Record<string, Json>): boolean {
 
 /**
  * Deep-copy `value`, undoing 0.24.0's `vcs.commitMessage` changes in every
- * commit-message schema. Counts one per key removed and per description
- * restored.
+ * commit-message schema. Counts one per key removed.
  *
  * @param value - A config JSON schema (or part).
  * @param counter - Incremented per change undone.
@@ -65,14 +57,7 @@ export function stripCommitMessage024(
       counter.n++;
       continue;
     }
-    const old = OLD_DESCRIPTIONS[key];
-    const description = (schema as { description?: Json }).description;
-    if (old !== undefined && description !== old) {
-      kept[key] = { ...(schema as object), description: old };
-      counter.n++;
-    } else {
-      kept[key] = schema;
-    }
+    kept[key] = schema;
   }
   out.properties = kept;
   return out;
