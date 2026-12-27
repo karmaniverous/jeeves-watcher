@@ -135,10 +135,10 @@ function restoreCommitMessageModel(value: Json, counter: { n: number }): Json {
  * `issues[].type` enum gains `too_large` (B5a, Design 2), and `watch` gains
  * `reconcileIntervalMs` (B5b, D111, Design 2), `changeSource` (C2, D125,
  * Design 2) and `indexCheckOnStart` (P13a, D197). After 0.21.0 the
- * `vcs.commitMessage.model` default changes from the
- * retired `claude-haiku-4-0` to `claude-haiku-5-5` (#308), and 0.25.0's
- * `watch.paths[]` entries gain `respectGitignore` (D225). Descriptions
- * are not compared, so rewording one is no departure.
+ * `vcs.commitMessage.model` default changes from the retired
+ * `claude-haiku-4-0` to `claude-haiku-5-5` (#308), and 0.25.0's
+ * `watch.paths[]` entries gain `respectGitignore` (D225). Descriptions are
+ * not compared, so rewording one is no departure.
  */
 function stripNewConfigKeys(received: WireRecord): {
   record: WireRecord;

@@ -1,6 +1,6 @@
 /**
  * @module test/wire/departures024
- * The 0.24.0 wire departures: the config schema's (Design 5: `vcs.commitMessage` gains region, inferenceProfileArn, maxTokens and requestFields, and its provider and apiKey descriptions name Bedrock; the keys are stripped and the 0.20.0 descriptions restored), and #320's 428 for the 0.22.0 overlay scenario that recorded the `confirmRequired` reply. Pure.
+ * The 0.24.0 wire departures: the config schema's (Design 5: `vcs.commitMessage` gains region, inferenceProfileArn, maxTokens and requestFields; the keys are stripped), and #320's 428 for the 0.22.0 overlay scenario that recorded the `confirmRequired` reply. Pure.
  */
 
 import type { WireDeparture } from './departures';
