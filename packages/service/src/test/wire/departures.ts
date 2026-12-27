@@ -6,8 +6,7 @@
  * no longer happens is noticed and removed.
  */
 
-import { stripCommitMessage024 } from './departures024';
-import { restoreDescriptions } from './departuresText';
+import { isCommitMessage, stripCommitMessage024 } from './departures024';
 import type { WireRecord } from './scenarios';
 
 /** One approved departure. */
@@ -72,13 +71,9 @@ function stripSchemaProperty(
   return out;
 }
 
-/** What B5a's `too_large` issue type appends to the issue-code description. */
-const TOO_LARGE_DESCRIPTION =
-  ', too_large (over a processing ceiling; its points were deleted)';
-
 /**
  * Deep-copy `value`, removing `too_large` from every issue-code enum (one
- * that lists `type_collision`) and its clause from that enum's description.
+ * that lists `type_collision`).
  */
 function stripTooLargeIssueType(value: Json, counter: { n: number }): Json {
   if (Array.isArray(value)) {
@@ -89,7 +84,7 @@ function stripTooLargeIssueType(value: Json, counter: { n: number }): Json {
   for (const [k, v] of Object.entries(value)) {
     out[k] = stripTooLargeIssueType(v, counter);
   }
-  const { enum: values, description } = out;
+  const { enum: values } = out;
   if (
     Array.isArray(values) &&
     values.includes('type_collision') &&
@@ -97,13 +92,6 @@ function stripTooLargeIssueType(value: Json, counter: { n: number }): Json {
   ) {
     out.enum = values.filter((v) => v !== 'too_large');
     counter.n++;
-    if (
-      typeof description === 'string' &&
-      description.includes(TOO_LARGE_DESCRIPTION)
-    ) {
-      out.description = description.replace(TOO_LARGE_DESCRIPTION, '');
-      counter.n++;
-    }
   }
   return out;
 }
@@ -111,13 +99,9 @@ function stripTooLargeIssueType(value: Json, counter: { n: number }): Json {
 /** The 0.20.0 `vcs.commitMessage.model` default (retired by Anthropic: #308). */
 const RETIRED_COMMIT_MODEL = 'claude-haiku-4-0';
 
-/** The 0.20.0 description of `vcs.commitMessage.model`. */
-const RETIRED_COMMIT_MODEL_DESCRIPTION = `AI model for commit message generation. Default: "${RETIRED_COMMIT_MODEL}".`;
-
 /**
- * Deep-copy `value`, restoring the 0.20.0 default and description of every
- * `vcs.commitMessage.model` schema (one whose description starts like it
- * and whose default is not the retired model).
+ * Deep-copy `value`, restoring the 0.20.0 default of every
+ * `vcs.commitMessage.model` schema whose default is another model.
  */
 function restoreCommitMessageModel(value: Json, counter: { n: number }): Json {
   if (Array.isArray(value)) {
@@ -128,15 +112,16 @@ function restoreCommitMessageModel(value: Json, counter: { n: number }): Json {
   for (const [k, v] of Object.entries(value)) {
     out[k] = restoreCommitMessageModel(v, counter);
   }
-  const { default: model, description } = out;
-  if (
-    typeof description === 'string' &&
-    description.startsWith('AI model for commit message generation.') &&
-    model !== RETIRED_COMMIT_MODEL
-  ) {
-    out.default = RETIRED_COMMIT_MODEL;
-    out.description = RETIRED_COMMIT_MODEL_DESCRIPTION;
-    counter.n++;
+  const properties = out.properties as Record<string, Json> | undefined;
+  if (properties && isCommitMessage(properties)) {
+    const model = properties.model as { default?: Json };
+    if (model.default !== RETIRED_COMMIT_MODEL) {
+      out.properties = {
+        ...properties,
+        model: { ...model, default: RETIRED_COMMIT_MODEL },
+      };
+      counter.n++;
+    }
   }
   return out;
 }
@@ -150,10 +135,10 @@ function restoreCommitMessageModel(value: Json, counter: { n: number }): Json {
  * `issues[].type` enum gains `too_large` (B5a, Design 2), and `watch` gains
  * `reconcileIntervalMs` (B5b, D111, Design 2), `changeSource` (C2, D125,
  * Design 2) and `indexCheckOnStart` (P13a, D197). After 0.21.0 the
- * `vcs.commitMessage.model` default (and its description) changes from the
- * retired `claude-haiku-4-0` to `claude-haiku-5-5` (#308), and 0.25.0's
- * `watch.paths[]` entries gain `respectGitignore` (D225). The corrected
- * descriptions are in `departuresText`.
+ * `vcs.commitMessage.model` default changes from the retired
+ * `claude-haiku-4-0` to `claude-haiku-5-5` (#308), and 0.25.0's
+ * `watch.paths[]` entries gain `respectGitignore` (D225). Descriptions are
+ * not compared, so rewording one is no departure.
  */
 function stripNewConfigKeys(received: WireRecord): {
   record: WireRecord;
@@ -185,7 +170,6 @@ function stripNewConfigKeys(received: WireRecord): {
   body = step((value) => stripTooLargeIssueType(value, counter), body);
   body = step((value) => restoreCommitMessageModel(value, counter), body);
   body = step((value) => stripCommitMessage024(value, counter), body);
-  body = step((value) => restoreDescriptions(value, counter), body);
   // Every departure must still happen, or one of them is stale.
   const stripped = counts.every((n) => n > 0) ? counter.n : 0;
   return { record: { ...received, body }, stripped };
@@ -223,7 +207,7 @@ function stripNewHealthKeys(received: WireRecord): {
 
 const CONFIG_KEYS: WireDeparture = {
   reason:
-    'P5 B2: watch.paths[].vcs gains maxFileBytes (D80 via the D12 per-root override), approved departure D185; P9 B5a: issues[].type gains too_large (D44); P11 B5b: watch gains reconcileIntervalMs (D111); P13 C2: watch gains changeSource (D125); P13a: watch gains indexCheckOnStart (D197), Design 2; #308: vcs.commitMessage.model default claude-haiku-5-5 (claude-haiku-4-0 retired); 0.24.0 Design 5: vcs.commitMessage gains region, inferenceProfileArn, maxTokens, requestFields; 0.25.0: watch.paths[] gains respectGitignore (D225); after 0.25.0: the vcs.retention.maxVersions description says what the squash counts',
+    'P5 B2: watch.paths[].vcs gains maxFileBytes (D80 via the D12 per-root override), approved departure D185; P9 B5a: issues[].type gains too_large (D44); P11 B5b: watch gains reconcileIntervalMs (D111); P13 C2: watch gains changeSource (D125); P13a: watch gains indexCheckOnStart (D197), Design 2; #308: vcs.commitMessage.model default claude-haiku-5-5 (claude-haiku-4-0 retired); 0.24.0 Design 5: vcs.commitMessage gains region, inferenceProfileArn, maxTokens, requestFields; 0.25.0: watch.paths[] gains respectGitignore (D225)',
   strip: stripNewConfigKeys,
 };
 

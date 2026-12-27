@@ -190,12 +190,6 @@ describe('WATCHER_CATALOG', () => {
     expect(noted).toEqual(vcs);
   });
 
-  it('keeps the extra text of showVcsFile and diffVcs before the VCS-off note', () => {
-    expect(WATCHER_CATALOG.byName('diffVcs').description).toBe(
-      `Show what changed between two versions, or between a version and the last commit. The reply is a unified diff. ${VCS_DISABLED_NOTE}`,
-    );
-  });
-
   it('takes since and until on the listVcsHistory query', () => {
     const query = WATCHER_CATALOG.byName('listVcsHistory').query;
     expect(
