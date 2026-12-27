@@ -8,7 +8,9 @@
  * holds the 0.22.0 and 0.24.0 scenarios (`scenarios024`), which have no
  * 0.20.0 record (#320's departure from one is in `departures024`). Approved
  * departures (`test/wire/departures`) are stripped from the received record
- * (and, for a replaced key, retired from the baseline one) first.
+ * (and, for a replaced key, retired from the baseline one) first. The config
+ * schema is compared without its descriptions, so rewording one needs no
+ * change here.
  */
 
 import { readFileSync } from 'node:fs';
@@ -94,6 +96,20 @@ const COVERED_ELSEWHERE: Record<string, string> = {
   '500 JEEVES_CONFIG_READ_FAILED': 'configApplyHandler.files.test',
 };
 
+/** Scenarios that answer the config schema, whose descriptions are documentation. */
+const SCHEMA_SCENARIOS: readonly string[] = [
+  'configSchema',
+  'configSchema unknown query',
+];
+
+/** A schema record without its descriptions (a property may be named so too). */
+const withoutDescriptions = (record: WireRecord): WireRecord =>
+  JSON.parse(
+    JSON.stringify(record, (key, value: unknown) =>
+      key === 'description' && typeof value === 'string' ? undefined : value,
+    ),
+  ) as WireRecord;
+
 /** `status code` of a record (`(no code)` for a body without one). */
 function statusCode(record: WireRecord): string {
   const body = record.body as Record<string, unknown>;
@@ -142,7 +158,12 @@ describe('catalog routes keep the 0.20.0 wire format', () => {
       );
       // A departure that strips nothing no longer happens: remove it.
       expect({ name, applies }).toEqual({ name, applies: true });
-      expect(record).toEqual(departure?.retire?.(expected) ?? expected);
+      const compared = SCHEMA_SCENARIOS.includes(name)
+        ? withoutDescriptions
+        : (r: WireRecord) => r;
+      expect(compared(record)).toEqual(
+        compared(departure?.retire?.(expected) ?? expected),
+      );
     },
   );
 });
