@@ -13,6 +13,7 @@ import {
   makeRetention,
   makeSquashManager,
 } from '../test/squashRepo';
+import { git } from '../test/vcsRepo';
 
 const silentLogger = pino({ level: 'silent' });
 
@@ -60,7 +61,8 @@ describe('SquashManager.runSquash', () => {
     {
       meta: {
         harm: 'data-loss',
-        catches: 'The nightly clean-up removes versions that should be kept.',
+        catches:
+          'The nightly clean-up removes versions that should be kept, or overwrites their dates and messages.',
       },
     },
     async () => {
@@ -105,11 +107,16 @@ describe('SquashManager.runSquash', () => {
         silentLogger,
       );
 
+      const kept = () => git(tempDir, 'log', '-2', '--format=%aI %cI %an %s');
+      const before = await kept();
+
       const result = await manager.runSquash();
 
       expect(result.squashed).toBe(true);
       expect(result.commitsRemoved).toBe(3);
       expect(result.commitsRetained).toBe(2);
+
+      expect(await kept()).toBe(before);
 
       // Should now have 1 baseline + 2 retained = 3 commits
       expect(await commitCount(tempDir)).toBe(3);

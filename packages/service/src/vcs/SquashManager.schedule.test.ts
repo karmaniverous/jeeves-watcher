@@ -1,18 +1,27 @@
 import pino from 'pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { makeRetention, makeSquashManager } from '../test/squashRepo';
+import { makeRetention } from '../test/squashRepo';
+import { makeVcsConfig } from '../test/vcsRepo';
+import { SquashManager } from './SquashManager';
+import { VcsManager } from './VcsManager';
+
+// The other work of a start, which runs git.
+vi.mock('./vcsMaintenance', () => ({
+  runStartupMaintenance: () => Promise.resolve(),
+  sweepOnSchedule: () => undefined,
+}));
 
 const silentLogger = pino({ level: 'silent' });
 
 function scheduled(squashCron: string) {
-  const manager = makeSquashManager(
+  const manager = new VcsManager(
     '/not/used',
-    makeRetention({ squashCron }),
+    makeVcsConfig({ retention: makeRetention({ squashCron }) }),
     silentLogger,
   );
   const runSquash = vi
-    .spyOn(manager, 'runSquash')
+    .spyOn(SquashManager.prototype, 'runSquash')
     .mockResolvedValue({ squashed: false });
   return { manager, runSquash };
 }
@@ -25,6 +34,7 @@ describe('SquashManager scheduler', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it(
@@ -35,16 +45,16 @@ describe('SquashManager scheduler', () => {
         catches: 'The history is cleaned up every hour, or never.',
       },
     },
-    () => {
+    async () => {
       const { manager, runSquash } = scheduled('0 3 * * *');
-      manager.start();
+      await manager.start();
 
       vi.advanceTimersByTime(2 * 3_600_000);
       expect(runSquash).not.toHaveBeenCalled();
       vi.advanceTimersByTime(22 * 3_600_000);
       expect(runSquash).toHaveBeenCalledOnce();
 
-      manager.stop();
+      await manager.stop();
     },
   );
 });

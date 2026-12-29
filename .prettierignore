@@ -5,7 +5,7 @@ package-lock.json
 
 # Generated files (rewritten by tooling; formatting them causes churn)
 packages/service/config.schema.json
-
-# Generated files and baselines (byte-compared by tests)
 packages/core/openapi.json
+
+# Baselines (byte-compared by tests)
 packages/service/src/extractors/__fixtures__/frontmatter-render-sample.json

@@ -143,6 +143,7 @@ describe('createCatalogConfigApplySource over a real file', () => {
           ...baseConfig,
           embedding: { ...baseConfig.embedding, apiKey: 'embed-secret' },
           api: { apiKey: 'api-secret' },
+          vcs: { defaultAccessToken: 'vcs-secret' },
           sources: {
             app: {
               url: 'http://x/{id}',

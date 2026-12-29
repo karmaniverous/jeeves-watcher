@@ -18,7 +18,12 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { TEST_GIT_TIMEOUT_MS } from '../test/git';
-import { buildAuthHeaderConfig, execGitNetwork } from './gitNetwork';
+import { createCommit, initTestRepo } from '../test/squashRepo';
+import {
+  buildAuthHeaderConfig,
+  execGitNetwork,
+  gitPushNonInteractive,
+} from './gitNetwork';
 
 const TOKEN = 'ghp_T0k/en@sp:ec+ial%20&=?#~';
 
@@ -75,6 +80,32 @@ describe('token transport against real git', () => {
           timeout: TEST_GIT_TIMEOUT_MS,
           clearCredentialHelpers: true,
           config: [buildAuthHeaderConfig('https://other.invalid/r.git', TOKEN)],
+        }),
+      ).rejects.toThrow();
+      expect(seenAuth.length).toBeGreaterThan(0);
+      expect(seenAuth.every((auth) => auth === undefined)).toBe(true);
+    },
+  );
+
+  it(
+    'does not send the token to an http:// remote',
+    {
+      meta: {
+        harm: 'secrets',
+        catches:
+          'A push to an http:// remote sends the access token unencrypted.',
+      },
+    },
+    async () => {
+      await initTestRepo(dir);
+      await createCommit(dir, 'a.txt', 'a');
+      seenAuth.length = 0;
+      await expect(
+        gitPushNonInteractive({
+          cwd: dir,
+          remoteUrl: httpUrl,
+          accessToken: TOKEN,
+          timeout: TEST_GIT_TIMEOUT_MS,
         }),
       ).rejects.toThrow();
       expect(seenAuth.length).toBeGreaterThan(0);

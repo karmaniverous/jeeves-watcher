@@ -6,12 +6,9 @@ import pino from 'pino';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { execFileAsync } from '../test/git';
-import {
-  createCommit,
-  initTestRepo,
-  makeRetention,
-  makeSquashManager,
-} from '../test/squashRepo';
+import { createCommit, initTestRepo, makeRetention } from '../test/squashRepo';
+import { makeVcsConfig } from '../test/vcsRepo';
+import { VcsManager } from './VcsManager';
 
 const silentLogger = pino({ level: 'silent' });
 
@@ -71,15 +68,16 @@ describe('SquashManager.runSquash', () => {
         },
       );
 
-      const manager = makeSquashManager(
+      const manager = new VcsManager(
         tempDir,
-        makeRetention({ maxAgeDays: 30, maxVersions: 100 }),
+        makeVcsConfig({ retention: makeRetention() }),
         silentLogger,
-        { remoteUrl },
+        undefined,
+        remoteUrl,
       );
 
       const result = await manager.runSquash();
-      expect(result.squashed).toBe(true);
+      expect(result?.squashed).toBe(true);
 
       // Verify remote was force-pushed (commit count changed)
       const { stdout: remoteLog } = await execFileAsync(

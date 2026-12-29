@@ -1,6 +1,6 @@
 /**
  * @module app/startup.running.test
- * What the running app does with a changed config file and a notified source document, over stubbed watchers and stores.
+ * What the running app does with a changed config file, a notified source document and files deleted while it was down, over stubbed watchers and stores.
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -15,6 +15,7 @@ import { stubApiServer, stubFactories } from '../test/appFactories';
 import { createTestConfig } from '../test/helpers';
 import { stub } from '../test/stub';
 import { eventually } from '../test/waitFor';
+import { normalizeSlashes } from '../util/normalizeSlashes';
 import type { FileSystemWatcher } from '../watcher';
 import type { ConfigWatcher } from './configWatcher';
 import type { JeevesWatcherFactories } from './factories';
@@ -150,6 +151,54 @@ it(
 
     await eventually(() => {
       expect(process).toHaveBeenCalledOnce();
+    });
+  },
+);
+
+it(
+  'removes a file that was deleted while the service was down from the index',
+  {
+    meta: {
+      harm: 'silent-failure',
+      catches:
+        'The app never starts the index check, so a file deleted while the service was down stays in the search.',
+    },
+  },
+  async () => {
+    const gone = `${normalizeSlashes(stateDir)}/a/gone.md`;
+    const deleteFile = vi.fn().mockResolvedValue(undefined);
+    const config = watching('a');
+    await startApp(
+      { ...config, watch: { ...config.watch, indexCheckOnStart: true } },
+      {
+        createVectorStoreClient: () =>
+          stub({
+            ensureCollection: () => Promise.resolve(),
+            ensureTextIndex: () => Promise.resolve(),
+            scrollPage: () =>
+              Promise.resolve({
+                points: [{ id: '1', payload: { file_path: gone } }],
+              }),
+          }),
+        createDocumentProcessor: () =>
+          stub({ deleteFile, sourceOperations: () => stub({}) }),
+        createFileSystemWatcher: (_watch, _queue, _processor, _log, options) =>
+          stub<FileSystemWatcher>({
+            start: async () => {
+              await options?.onInitialScanComplete?.({
+                roots: [normalizeSlashes(stateDir)],
+                skipReason: () => undefined,
+                has: () => false,
+                live: () => true,
+              });
+            },
+            stop: () => Promise.resolve(),
+          }),
+      },
+    );
+
+    await eventually(() => {
+      expect(deleteFile).toHaveBeenCalledExactlyOnceWith(gone);
     });
   },
 );

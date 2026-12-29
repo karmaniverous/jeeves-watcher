@@ -127,7 +127,7 @@ describe('process restarter (D196)', () => {
       meta: {
         harm: 'silent-failure',
         catches:
-          'A start that fails after a restart loses the reindex it owed.',
+          'A start that fails, or restarts again, after a restart loses the reindex it owed.',
       },
     },
     () => {
@@ -150,6 +150,13 @@ describe('process restarter (D196)', () => {
       expect(existsSync(recordPath())).toBe(true);
       expect(resumeAfterRestart(stateDir, stub(logger), health)).toEqual(
         record,
+      );
+      restarter(() => Promise.resolve()).restarter.restart({
+        cause: 'root-gone',
+      });
+      expect(readRestartRecord(stateDir, stub(logger))).toHaveProperty(
+        'reindex',
+        'issues',
       );
     },
   );

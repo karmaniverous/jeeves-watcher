@@ -1,6 +1,6 @@
 /**
  * @module scripts/openapiInfo
- * Location and `info` block of watcher-core's committed OpenAPI document (`openapi.json`), shared by the writer (`write-openapi.ts`) and the drift test. Reads `package.json`; no writes.
+ * Location and `info` block of watcher-core's committed OpenAPI document (`openapi.json`), for the writer (`write-openapi.ts`). Reads `package.json`; no writes.
  */
 
 import { readFileSync } from 'node:fs';

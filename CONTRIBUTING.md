@@ -222,7 +222,7 @@ feat: add openai embedding provider
 
 ## How the Test Infrastructure Works
 
-The test suite is intentionally integration-heavy.
+Tests of the vector store and the pipeline run against the real thing.
 
 - **Real Qdrant**: `VectorStoreClient` uses `@qdrant/js-client-rest` against the throwaway Qdrant started by the global setup (or the instance named by `QDRANT_URL`).
 - **Temp files**: tests write real files to a temp watched directory.

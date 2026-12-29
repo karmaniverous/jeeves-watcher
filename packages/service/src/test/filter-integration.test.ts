@@ -70,21 +70,46 @@ describe.skipIf(!qdrantAvailable())(
       ).toEqual([IDS[0]]);
     });
 
-    it('writes the metadata of a source document to that document only', async () => {
-      const refs = ['app://one', 'app://two'];
-      await Promise.all(
-        IDS.map((id, i) => store.setPayload([id], { source: refs[i] })),
-      );
-      const identity = { kind: 'source', ref: refs[0], rule: 'r' } as const;
-      const written = await writeDocumentPayload(
-        store,
-        identity,
-        {},
-        { set: { note: 'mine' } },
-      );
-      expect(written.by).toBe('filter');
-      expect(await store.getPayload(IDS[0])).toHaveProperty('note', 'mine');
-      expect(await store.getPayload(IDS[1])).not.toHaveProperty('note');
-    });
+    it(
+      'finds the next page',
+      {
+        meta: {
+          harm: 'silent-failure',
+          catches:
+            'A delete by filter or a move to a new collection stops after the first page and reports success.',
+        },
+      },
+      async () => {
+        const { nextCursor } = await store.scrollPage(undefined, 1);
+        expect(nextCursor).toBeDefined();
+      },
+    );
+
+    it(
+      'writes the metadata of a source document to that document only',
+      {
+        meta: {
+          harm: 'data-loss',
+          catches:
+            'Setting the metadata of one source document overwrites that of every other.',
+        },
+      },
+      async () => {
+        const refs = ['app://one', 'app://two'];
+        await Promise.all(
+          IDS.map((id, i) => store.setPayload([id], { source: refs[i] })),
+        );
+        const identity = { kind: 'source', ref: refs[0], rule: 'r' } as const;
+        const written = await writeDocumentPayload(
+          store,
+          identity,
+          {},
+          { set: { note: 'mine' } },
+        );
+        expect(written.by).toBe('filter');
+        expect(await store.getPayload(IDS[0])).toHaveProperty('note', 'mine');
+        expect(await store.getPayload(IDS[1])).not.toHaveProperty('note');
+      },
+    );
   },
 );
