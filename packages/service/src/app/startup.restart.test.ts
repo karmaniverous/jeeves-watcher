@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { executeReindex } from '../api/executeReindex';
 import type { InitialScanTracker } from '../api/InitialScanTracker';
+import { stubApiServer, stubFactories } from '../test/appFactories';
 import { createTestConfig } from '../test/helpers';
 import { stub } from '../test/stub';
 import { eventually } from '../test/waitFor';
@@ -41,10 +42,7 @@ describe('JeevesWatcher startup: exit for a restart (D196)', () => {
 
   beforeEach(async () => {
     stateDir = await mkdtemp(join(tmpdir(), 'jeeves-watcher-restart-app-'));
-    createApiServer = vi.fn(() => ({
-      listen: vi.fn().mockResolvedValue(''),
-      close: vi.fn().mockResolvedValue(undefined),
-    }));
+    createApiServer = vi.fn(stubApiServer);
     createFileSystemWatcher = vi.fn(() => ({
       start: vi.fn().mockResolvedValue(undefined),
       stop: vi.fn().mockResolvedValue(undefined),
@@ -56,20 +54,13 @@ describe('JeevesWatcher startup: exit for a restart (D196)', () => {
       { ...base, stateDir, watch: { ...base.watch, changeSource: 'chokidar' } },
       join(stateDir, 'config.json'),
       stub({ name: 'watcher' }),
-      {
-        createVectorStoreClient: () =>
-          stub({
-            ensureCollection: vi.fn().mockResolvedValue(undefined),
-            ensureTextIndex: vi.fn().mockResolvedValue(undefined),
-          }),
-        createDocumentProcessor: () =>
-          stub({ sourceOperations: () => stub({ process: vi.fn() }) }),
+      stubFactories({
         createFileSystemWatcher: stub(createFileSystemWatcher),
         createApiServer: stub(createApiServer),
         createProcessRestarter: stub<
           JeevesWatcherFactories['createProcessRestarter']
         >(createProcessRestarter),
-      },
+      }),
     );
   });
 

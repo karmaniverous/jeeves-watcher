@@ -7,12 +7,14 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 
+import { stubFactories } from '../test/appFactories';
 import { createTestConfig } from '../test/helpers';
 import { stub } from '../test/stub';
 import { git, makeTempRepo, makeVcsConfig } from '../test/vcsRepo';
 import { eventually } from '../test/waitFor';
+import { defaultFactories } from './factories';
 import { JeevesWatcher } from './index';
 
 let root: string;
@@ -56,23 +58,9 @@ it(
       },
       undefined,
       stub({ name: 'watcher' }),
-      {
-        createVectorStoreClient: () =>
-          stub({
-            ensureCollection: vi.fn().mockResolvedValue(undefined),
-            ensureTextIndex: vi.fn().mockResolvedValue(undefined),
-          }),
-        createDocumentProcessor: () =>
-          stub({
-            processFile: vi.fn().mockResolvedValue(undefined),
-            sourceOperations: () => stub({ process: vi.fn() }),
-          }),
-        createApiServer: () =>
-          stub({
-            listen: vi.fn().mockResolvedValue(''),
-            close: vi.fn().mockResolvedValue(undefined),
-          }),
-      },
+      stubFactories({
+        createFileSystemWatcher: defaultFactories.createFileSystemWatcher,
+      }),
     );
     await app.start();
     await writeFile(join(root, 'new.md'), 'text');

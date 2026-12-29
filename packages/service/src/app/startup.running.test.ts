@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { ApiServerOptions } from '../api';
 import type { JeevesWatcherConfig } from '../config/types';
+import { stubApiServer, stubFactories } from '../test/appFactories';
 import { createTestConfig } from '../test/helpers';
 import { stub } from '../test/stub';
 import { eventually } from '../test/waitFor';
@@ -78,29 +79,7 @@ async function startApp(
     config,
     join(stateDir, 'config.json'),
     stub({ name: 'watcher' }),
-    {
-      createVectorStoreClient: () =>
-        stub({
-          ensureCollection: vi.fn().mockResolvedValue(undefined),
-          ensureTextIndex: vi.fn().mockResolvedValue(undefined),
-        }),
-      createDocumentProcessor: () =>
-        stub({
-          updateRules: vi.fn(),
-          sourceOperations: () => stub({ process: vi.fn() }),
-        }),
-      createFileSystemWatcher: () =>
-        stub({
-          start: vi.fn().mockResolvedValue(undefined),
-          stop: vi.fn().mockResolvedValue(undefined),
-        }),
-      createApiServer: () =>
-        stub({
-          listen: vi.fn().mockResolvedValue(''),
-          close: vi.fn().mockResolvedValue(undefined),
-        }),
-      ...factories,
-    },
+    stubFactories(factories),
   );
   await app.start();
 }
@@ -163,10 +142,7 @@ it(
         stub({ sourceOperations: () => stub({ process }) }),
       createApiServer: (given) => {
         options = given;
-        return stub({
-          listen: vi.fn().mockResolvedValue(''),
-          close: vi.fn().mockResolvedValue(undefined),
-        });
+        return stubApiServer();
       },
     });
 

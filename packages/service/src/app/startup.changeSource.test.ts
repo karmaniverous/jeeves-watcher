@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { stubFactories } from '../test/appFactories';
 import { createTestConfig } from '../test/helpers';
 import { stub } from '../test/stub';
 import type { JeevesWatcherFactories } from './factories';
@@ -23,27 +24,18 @@ vi.mock('./configWatcher', () => ({
 describe('JeevesWatcher startup: change source', () => {
   let stateDir: string;
   let app: JeevesWatcher | undefined;
-  let listen: ReturnType<typeof vi.fn>;
   let createApiServer: ReturnType<typeof vi.fn>;
-  let watcherStart: ReturnType<typeof vi.fn>;
   let createFileSystemWatcher: ReturnType<typeof vi.fn>;
 
   /** Factories with stubs; `importParcel` as given. */
   function factories(
     importParcel: JeevesWatcherFactories['importParcel'],
   ): Partial<JeevesWatcherFactories> {
-    return {
-      createVectorStoreClient: () =>
-        stub({
-          ensureCollection: vi.fn().mockResolvedValue(undefined),
-          ensureTextIndex: vi.fn().mockResolvedValue(undefined),
-        }),
-      createDocumentProcessor: () =>
-        stub({ sourceOperations: () => stub({ process: vi.fn() }) }),
+    return stubFactories({
       createFileSystemWatcher: stub(createFileSystemWatcher),
       createApiServer: stub(createApiServer),
       importParcel,
-    };
+    });
   }
 
   /** An app over the test config with `changeSource`. */
@@ -62,16 +54,8 @@ describe('JeevesWatcher startup: change source', () => {
 
   beforeEach(async () => {
     stateDir = await mkdtemp(join(tmpdir(), 'jeeves-watcher-source-'));
-    listen = vi.fn().mockResolvedValue('');
-    createApiServer = vi.fn(() => ({
-      listen,
-      close: vi.fn().mockResolvedValue(undefined),
-    }));
-    watcherStart = vi.fn().mockResolvedValue(undefined);
-    createFileSystemWatcher = vi.fn(() => ({
-      start: watcherStart,
-      stop: vi.fn().mockResolvedValue(undefined),
-    }));
+    createApiServer = vi.fn();
+    createFileSystemWatcher = vi.fn();
   });
 
   afterEach(async () => {

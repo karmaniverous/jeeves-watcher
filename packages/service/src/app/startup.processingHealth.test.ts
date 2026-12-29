@@ -8,6 +8,7 @@ import type { ApiServerOptions } from '../api';
 import type { JeevesWatcherConfig } from '../config/types';
 import type { EmbeddingAlertOptions } from '../embedding/healthAlert';
 import type { DocumentProcessorDeps } from '../processor';
+import { stubApiServer, stubFactories } from '../test/appFactories';
 import { createTestConfig } from '../test/helpers';
 import { stub } from '../test/stub';
 import type { JeevesWatcherFactories } from './factories';
@@ -30,26 +31,16 @@ interface Captured {
 }
 
 function buildFactories(captured: Captured): Partial<JeevesWatcherFactories> {
-  return {
-    createVectorStoreClient: () =>
-      stub({
-        ensureCollection: vi.fn().mockResolvedValue(undefined),
-        ensureTextIndex: vi.fn().mockResolvedValue(undefined),
-      }),
+  return stubFactories({
     createDocumentProcessor: (deps) => {
       captured.processorDeps = deps;
       return stub({ sourceOperations: () => stub({}) });
     },
-    createFileSystemWatcher: () =>
-      stub({ start: vi.fn(), stop: vi.fn().mockResolvedValue(undefined) }),
     createApiServer: (options) => {
       captured.apiOptions = options;
-      return stub({
-        listen: vi.fn().mockResolvedValue(''),
-        close: vi.fn().mockResolvedValue(undefined),
-      });
+      return stubApiServer();
     },
-  };
+  });
 }
 
 describe('JeevesWatcher startup: processing limits and embedding health', () => {
