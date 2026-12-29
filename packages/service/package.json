@@ -94,7 +94,6 @@
     "index-check:cost": "tsx scripts/index-check-cost.ts",
     "generate:schema": "tsx src/config/generate-schema.ts",
     "test": "vitest run --project unit && vitest run --project io && vitest run --project heavy",
-    "wire:capture": "node scripts/capture-wire-0.20.0.ts",
     "lint": "eslint .",
     "lint:fix": "eslint --fix .",
     "verify": "npm run --no-workspaces lint && npm run --no-workspaces typecheck && npm run --no-workspaces test && npm run --no-workspaces --if-present build",

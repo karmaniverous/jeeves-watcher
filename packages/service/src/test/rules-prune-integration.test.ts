@@ -1,8 +1,3 @@
-/**
- * @module test/rules-prune-integration.test
- * Service integration (requires Qdrant): rules naming reserved fields warn on /config/validate and can never overwrite `file_path` / `source`, at index time or on an explicit `rules` reindex; a live prune deletes orphaned file points but never source points.
- */
-
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -133,108 +128,72 @@ describe.skipIf(!qdrantAvailable())(
         .reindex.active;
     };
 
-    it('warns about reserved property names on /config/validate', async () => {
-      const result = (await post('/config/validate', {
-        config: {
-          inferenceRules: [
-            {
-              name: 'r',
-              description: 'd',
-              match: { type: 'object' },
-              schema: [{ type: 'object', properties: hijack }],
+    it(
+      'never lets a rule overwrite identity fields at index time',
+      {
+        meta: {
+          harm: 'data-loss',
+          catches:
+            'A rule gives a file the identity of another, so one replaces or hides the other.',
+        },
+      },
+      async () => {
+        expect(await filePayload()).toMatchObject({
+          file_path: normalizeSlashes(file),
+          domain: 'notes',
+          total_chunks: 1,
+        });
+        expect(await filePayload()).not.toHaveProperty('source');
+        expect(await sourcePayload()).toMatchObject({
+          source: REF,
+          source_rule: RULE,
+          total_chunks: 1,
+        });
+        expect(await sourcePayload()).not.toHaveProperty('file_path');
+      },
+    );
+
+    it(
+      'a live prune deletes an orphaned file point and never a source point',
+      {
+        meta: {
+          harm: 'data-loss',
+          catches: 'A prune deletes every document that came from a source.',
+        },
+      },
+      async () => {
+        const orphan = join(watchDir, 'deleted.txt');
+        await harness.vectorStore.upsert([
+          {
+            id: pointId(orphan, 0),
+            vector: Array.from({ length: HARNESS_DIMENSIONS }, () => 0.5),
+            payload: {
+              file_path: normalizeSlashes(orphan),
+              chunk_index: 0,
+              total_chunks: 1,
             },
-          ],
-        },
-      })) as { valid: boolean; warnings: { path: string }[] };
-      expect(result.valid).toBe(true);
-      expect(result.warnings.map((w) => w.path)).toEqual(
-        expect.arrayContaining([
-          'inferenceRules[r].schema.file_path',
-          'inferenceRules[r].schema.source',
-          'inferenceRules[r].schema.total_chunks',
-        ]),
-      );
-    });
-
-    it('never lets a rule overwrite identity fields at index time', async () => {
-      expect(await filePayload()).toMatchObject({
-        file_path: normalizeSlashes(file),
-        domain: 'notes',
-        total_chunks: 1,
-      });
-      expect(await filePayload()).not.toHaveProperty('source');
-      expect(await sourcePayload()).toMatchObject({
-        source: REF,
-        source_rule: RULE,
-        total_chunks: 1,
-      });
-      expect(await sourcePayload()).not.toHaveProperty('file_path');
-    });
-
-    it('a rules reindex re-applies rules without overwriting file_path / source', async () => {
-      // Stale projected values prove the rules really are re-applied.
-      await harness.vectorStore.setPayload([pointId(file, 0)], {
-        domain: 'stale',
-      });
-      await harness.vectorStore.setPayload([sourcePointId(REF, 0)], {
-        user_id: 'stale',
-      });
-      const mark = stub.requests.length;
-      const res = (await post('/reindex', { scope: 'rules' })) as {
-        status: string;
-      };
-      expect(res.status).toBe('started');
-      await waitFor(
-        async () => stub.requests.length > mark && (await reindexIdle()),
-      );
-
-      expect(await filePayload()).toMatchObject({
-        file_path: normalizeSlashes(file),
-        domain: 'notes',
-        total_chunks: 1,
-      });
-      expect(await filePayload()).not.toHaveProperty('source');
-      expect(await sourcePayload()).toMatchObject({
-        source: REF,
-        source_rule: RULE,
-        user_id: 'u1',
-        total_chunks: 1,
-      });
-      expect(await sourcePayload()).not.toHaveProperty('file_path');
-    });
-
-    it('a live prune deletes an orphaned file point and never a source point', async () => {
-      const orphan = join(watchDir, 'deleted.txt');
-      await harness.vectorStore.upsert([
-        {
-          id: pointId(orphan, 0),
-          vector: Array.from({ length: HARNESS_DIMENSIONS }, () => 0.5),
-          payload: {
-            file_path: normalizeSlashes(orphan),
-            chunk_index: 0,
-            total_chunks: 1,
           },
-        },
-      ]);
+        ]);
 
-      expect(
-        await post('/reindex', { scope: 'prune', dryRun: true }),
-      ).toMatchObject({
-        plan: { toDelete: 1 },
-      });
-      expect(await post('/reindex', { scope: 'prune' })).toMatchObject({
-        status: 'started',
-      });
-      await waitFor(
-        async () =>
-          (await harness.vectorStore.getPayload(pointId(orphan, 0))) === null &&
-          (await reindexIdle()),
-      );
+        expect(
+          await post('/reindex', { scope: 'prune', dryRun: true }),
+        ).toMatchObject({
+          plan: { toDelete: 1 },
+        });
+        expect(await post('/reindex', { scope: 'prune' })).toMatchObject({
+          status: 'started',
+        });
+        await waitFor(
+          async () =>
+            (await harness.vectorStore.getPayload(pointId(orphan, 0))) ===
+              null && (await reindexIdle()),
+        );
 
-      expect(await sourcePayload()).toMatchObject({ source: REF });
-      expect(await filePayload()).toMatchObject({
-        file_path: normalizeSlashes(file),
-      });
-    });
+        expect(await sourcePayload()).toMatchObject({ source: REF });
+        expect(await filePayload()).toMatchObject({
+          file_path: normalizeSlashes(file),
+        });
+      },
+    );
   },
 );

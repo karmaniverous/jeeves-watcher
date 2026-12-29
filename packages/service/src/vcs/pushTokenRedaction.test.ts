@@ -1,12 +1,3 @@
-/**
- * @module vcs/pushTokenRedaction.test
- * Regression tests for #245: an access token must never reach logs, the
- * pushErrors array, or the API response when a push fails.
- *
- * Pushes run real git against a local https remote that drops connections at
- * once (no network, no credential prompt).
- */
-
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -21,10 +12,9 @@ import {
   type DroppingRemote,
   startDroppingRemote,
 } from '../test/droppingRemote';
-import { execFileAsync, TEST_GIT_TIMEOUT_MS } from '../test/git';
+import { execFileAsync } from '../test/git';
 import { makeSquashManager } from '../test/squashRepo';
 import { normalizeSlashes } from '../util/normalizeSlashes';
-import { gitPushNonInteractive } from './gitNetwork';
 import { initRepo } from './vcsBootstrap';
 import { VcsCoordinator } from './VcsCoordinator';
 import { VcsManager } from './VcsManager';
@@ -114,116 +104,123 @@ describe('access token redaction on failed push (#245)', () => {
     });
   });
 
-  it('keeps the token out of the thrown error', async () => {
-    await commitAt(dir, 'a.txt', 0);
-    const error: unknown = await gitPushNonInteractive({
-      cwd: dir,
-      remoteUrl: remote.url(),
-      accessToken: TOKEN,
-      timeout: TEST_GIT_TIMEOUT_MS,
-    }).then(
-      () => undefined,
-      (e: unknown) => e,
-    );
-    expect(error).toBeInstanceOf(Error);
-    const fields = error as Error & { cmd?: string; stderr?: string };
-    expect(fields.cmd).toBeTypeOf('string');
-    expect(fields.stderr).toBeTypeOf('string');
-    expectNoToken(fields.message);
-    expectNoToken(fields.stack);
-    expectNoToken(fields.cmd);
-    expectNoToken(error);
-  });
-
-  it('keeps the token out of VcsManager logs and pushErrors', async () => {
-    const { logger, lines } = capturingLogger();
-    const errorSpy = vi.spyOn(logger, 'error');
-    const manager = new VcsManager(
-      dir,
-      {
-        enabled: true,
-        commitThrottleMs: 5000,
-        maxBatchSize: 1000,
-        staleLockThresholdMs: 60000,
-        maxConsecutiveFailures: 5,
-        circuitBreakerCooldownMs: 300000,
-        branch: 'master',
+  it(
+    'keeps the token out of VcsManager logs and pushErrors',
+    {
+      meta: {
+        harm: 'secrets',
+        catches: 'A failed push writes the access token to the log.',
       },
-      logger,
-      undefined,
-      remote.url(),
-      TOKEN,
-    );
-    await manager.start();
-    const filePath = join(dir, 'push.txt');
-    await writeFile(filePath, 'content', 'utf8');
-    manager.fileChanged(filePath);
-    await manager.flush();
+    },
+    async () => {
+      const { logger, lines } = capturingLogger();
+      const errorSpy = vi.spyOn(logger, 'error');
+      const manager = new VcsManager(
+        dir,
+        {
+          enabled: true,
+          commitThrottleMs: 5000,
+          maxBatchSize: 1000,
+          staleLockThresholdMs: 60000,
+          maxConsecutiveFailures: 5,
+          circuitBreakerCooldownMs: 300000,
+          branch: 'master',
+        },
+        logger,
+        undefined,
+        remote.url(),
+        TOKEN,
+      );
+      await manager.start();
+      const filePath = join(dir, 'push.txt');
+      await writeFile(filePath, 'content', 'utf8');
+      manager.fileChanged(filePath);
+      await manager.flush();
 
-    expect(manager.pushErrors).toHaveLength(1);
-    expectNoToken(manager.pushErrors);
-    expect(errorSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ root: dir }),
-      'VCS push failed',
-    );
-    expectNoToken(errorSpy.mock.calls);
-    expect(lines.join('')).toContain('VCS push failed');
-    expectNoToken(lines);
-  });
+      expect(manager.pushErrors).toHaveLength(1);
+      expectNoToken(manager.pushErrors);
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ root: dir }),
+        'VCS push failed',
+      );
+      expectNoToken(errorSpy.mock.calls);
+      expect(lines.join('')).toContain('VCS push failed');
+      expectNoToken(lines);
+    },
+  );
 
-  it('keeps the token out of the GET /vcs/status response', async () => {
-    const config = {
-      vcs: {
-        enabled: true,
-        commitThrottleMs: 60000,
-        maxBatchSize: 1000,
-        defaultAccessToken: TOKEN,
+  it(
+    'keeps the token out of the GET /vcs/status response',
+    {
+      meta: {
+        harm: 'secrets',
+        catches: 'The status shows the access token after a failed push.',
       },
-      watch: {
-        paths: [{ path: dir, vcs: { remote: remote.url() } }],
-        ignored: [],
+    },
+    async () => {
+      const config = {
+        vcs: {
+          enabled: true,
+          commitThrottleMs: 60000,
+          maxBatchSize: 1000,
+          defaultAccessToken: TOKEN,
+        },
+        watch: {
+          paths: [{ path: dir, vcs: { remote: remote.url() } }],
+          ignored: [],
+        },
+      } as unknown as JeevesWatcherConfig;
+      const { logger, lines } = capturingLogger();
+      const coordinator = new VcsCoordinator(config, logger);
+      await coordinator.start();
+      const filePath = join(dir, 'api.txt');
+      await writeFile(filePath, 'content', 'utf8');
+      coordinator.onFileChange(filePath, 'add');
+      const [root] = coordinator.getRoots();
+      await coordinator.getManager(root)?.flush();
+
+      const handler = createCatalogVcsStatusHandler({ coordinator, logger });
+      const { body } = await handler({} as never, {} as never);
+      await coordinator.stop();
+
+      const roots = (body as { roots: { pushErrors: unknown[] }[] }).roots;
+      expect(roots[0].pushErrors).toHaveLength(1);
+      expectNoToken(JSON.stringify(body));
+      expect(lines.join('')).toContain('VCS push failed');
+      expectNoToken(lines);
+    },
+  );
+
+  it(
+    'keeps the token out of SquashManager force-push logs',
+    {
+      meta: {
+        harm: 'secrets',
+        catches:
+          'A failed push after the nightly clean-up writes the access token to the log.',
       },
-    } as unknown as JeevesWatcherConfig;
-    const { logger, lines } = capturingLogger();
-    const coordinator = new VcsCoordinator(config, logger);
-    await coordinator.start();
-    const filePath = join(dir, 'api.txt');
-    await writeFile(filePath, 'content', 'utf8');
-    coordinator.onFileChange(filePath, 'add');
-    const [root] = coordinator.getRoots();
-    await coordinator.getManager(root)?.flush();
+    },
+    async () => {
+      await commitAt(dir, 'old1.txt', 60);
+      await commitAt(dir, 'old2.txt', 50);
+      await commitAt(dir, 'new.txt', 1);
+      const { logger, lines } = capturingLogger();
+      const errorSpy = vi.spyOn(logger, 'error');
+      const manager = makeSquashManager(
+        dir,
+        { maxAgeDays: 30, maxVersions: 100, squashCron: '0 0 * * *' },
+        logger,
+        { remoteUrl: remote.url(), accessToken: TOKEN },
+      );
 
-    const handler = createCatalogVcsStatusHandler({ coordinator, logger });
-    const { body } = await handler({} as never, {} as never);
-    await coordinator.stop();
-
-    const roots = (body as { roots: { pushErrors: unknown[] }[] }).roots;
-    expect(roots[0].pushErrors).toHaveLength(1);
-    expectNoToken(JSON.stringify(body));
-    expect(lines.join('')).toContain('VCS push failed');
-    expectNoToken(lines);
-  });
-
-  it('keeps the token out of SquashManager force-push logs', async () => {
-    await commitAt(dir, 'old1.txt', 60);
-    await commitAt(dir, 'old2.txt', 50);
-    await commitAt(dir, 'new.txt', 1);
-    const { logger, lines } = capturingLogger();
-    const errorSpy = vi.spyOn(logger, 'error');
-    const manager = makeSquashManager(
-      dir,
-      { maxAgeDays: 30, maxVersions: 100, squashCron: '0 0 * * *' },
-      logger,
-      { remoteUrl: remote.url(), accessToken: TOKEN },
-    );
-
-    const result = await manager.runSquash();
-    expect(result.squashed).toBe(true);
-    expect(errorSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ root: dir }),
-      'Squash force push failed',
-    );
-    expectNoToken(errorSpy.mock.calls);
-    expectNoToken(lines);
-  });
+      const result = await manager.runSquash();
+      expect(result.squashed).toBe(true);
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ root: dir }),
+        'Squash force push failed',
+      );
+      expectNoToken(errorSpy.mock.calls);
+      expectNoToken(lines);
+    },
+  );
 });

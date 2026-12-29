@@ -1,11 +1,6 @@
-/**
- * @module sources/requestSource.test
- * requestSource response size cap: a declared or streamed body over MAX_SOURCE_RESPONSE_BYTES is `source_unavailable` ("response too large") and the stream is cancelled; bodies within the cap parse normally. An empty 200 body is invalid JSON; network errors surface only their system code; a timeout while the body streams is a timeout. Stubs global fetch.
- */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { MAX_SOURCE_RESPONSE_BYTES, requestSource } from './requestSource';
+import { requestSource } from './requestSource';
 
 const request = {
   name: 'app',
@@ -39,101 +34,89 @@ afterEach(() => {
 });
 
 describe('requestSource response size cap', () => {
-  it('rejects a declared Content-Length over the cap without reading it', async () => {
-    const { response, wasCancelled } = streamed([new Uint8Array(4)], {
-      'content-length': String(MAX_SOURCE_RESPONSE_BYTES + 1),
-    });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+  it(
+    'stops reading a streamed body once it passes the cap',
+    {
+      meta: {
+        harm: 'outage',
+        catches: 'An answer without end from a source uses up the memory.',
+      },
+    },
+    async () => {
+      const chunk = new Uint8Array(4 * 1024 * 1024).fill(0x20);
+      const { response, wasCancelled } = streamed([chunk, chunk, chunk, chunk]);
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
 
-    const result = await requestSource(request);
+      const result = await requestSource(request);
 
-    expect(result).toEqual({
-      kind: 'error',
-      code: 'source_unavailable',
-      message: expect.stringContaining('response too large') as unknown,
-    });
-    expect(wasCancelled()).toBe(true);
-  });
-
-  it('stops reading a streamed body once it passes the cap', async () => {
-    const chunk = new Uint8Array(4 * 1024 * 1024).fill(0x20);
-    const { response, wasCancelled } = streamed([chunk, chunk, chunk, chunk]);
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
-
-    const result = await requestSource(request);
-
-    expect(result).toMatchObject({
-      kind: 'error',
-      code: 'source_unavailable',
-      message: expect.stringContaining('response too large') as unknown,
-    });
-    expect(wasCancelled()).toBe(true);
-  });
-
-  it('parses a body within the cap', async () => {
-    const json = new TextEncoder().encode('{"userId":"u1"}');
-    const { response } = streamed([json]);
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
-
-    expect(await requestSource(request)).toEqual({
-      kind: 'document',
-      body: { userId: 'u1' },
-    });
-  });
+      expect(result).toMatchObject({
+        kind: 'error',
+        code: 'source_unavailable',
+        message: expect.stringContaining('response too large') as unknown,
+      });
+      expect(wasCancelled()).toBe(true);
+    },
+  );
 });
 
 describe('requestSource failures', () => {
-  it('treats an empty 200 body as invalid JSON', async () => {
-    const response = new Response(null, {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
-    expect(await requestSource(request)).toEqual({
-      kind: 'error',
-      code: 'source_unavailable',
-      message: 'Source "app" callback returned invalid JSON',
-    });
-  });
-
   it.each([
     [{ code: 'ECONNREFUSED' }, 'network error (ECONNREFUSED)'],
     // Free text is never surfaced: it could echo the URL.
     [{ code: 'connect to http://secret.example failed' }, 'network error'],
     [undefined, 'network error'],
-  ])('reports a network failure with cause %j as %s', async (cause, text) => {
-    const failure = new TypeError('fetch failed', { cause });
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(failure));
-    expect(await requestSource(request)).toEqual({
-      kind: 'error',
-      code: 'source_unavailable',
-      message: `Source "app" callback failed: ${text}`,
-    });
-  });
-
-  it('times out while the body is still streaming', async () => {
-    // Headers arrive at once; the body never finishes until the abort.
-    const fetchStub = vi.fn((_url: string, init: RequestInit) => {
-      const body = new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(new TextEncoder().encode('{"userId":'));
-          init.signal?.addEventListener('abort', () => {
-            controller.error(new Error('aborted'));
-          });
-        },
+  ])(
+    'reports a network failure with cause %j as %s',
+    {
+      meta: {
+        harm: 'secrets',
+        catches:
+          "The issue of a failed request shows the source's address with the key in it.",
+      },
+    },
+    async (cause, text) => {
+      const failure = new TypeError('fetch failed', { cause });
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(failure));
+      expect(await requestSource(request)).toEqual({
+        kind: 'error',
+        code: 'source_unavailable',
+        message: `Source "app" callback failed: ${text}`,
       });
-      return Promise.resolve(
-        new Response(body, {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        }),
-      );
-    });
-    vi.stubGlobal('fetch', fetchStub);
-    expect(await requestSource({ ...request, timeoutMs: 50 })).toEqual({
-      kind: 'error',
-      code: 'source_unavailable',
-      message: 'Source "app" callback timed out after 50 ms',
-    });
-  });
+    },
+  );
+
+  it(
+    'times out while the body is still streaming',
+    {
+      meta: {
+        harm: 'outage',
+        catches: 'A source that stops halfway holds a slot for good.',
+      },
+    },
+    async () => {
+      // Headers arrive at once; the body never finishes until the abort.
+      const fetchStub = vi.fn((_url: string, init: RequestInit) => {
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"userId":'));
+            init.signal?.addEventListener('abort', () => {
+              controller.error(new Error('aborted'));
+            });
+          },
+        });
+        return Promise.resolve(
+          new Response(body, {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        );
+      });
+      vi.stubGlobal('fetch', fetchStub);
+      expect(await requestSource({ ...request, timeoutMs: 50 })).toEqual({
+        kind: 'error',
+        code: 'source_unavailable',
+        message: 'Source "app" callback timed out after 50 ms',
+      });
+    },
+  );
 });

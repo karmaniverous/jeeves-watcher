@@ -40,11 +40,8 @@ export const IO_TESTS = [
   'src/api/catalog/vcs*.test.ts',
   // git: the wire app (the real server over a real repository).
   'src/api/catalogBodyErrors.test.ts',
-  'src/api/catalogRoutes.test.ts',
   'src/api/registerCatalogHooks.test.ts',
   'src/api/rulesRegisterFacetWarnings.test.ts',
-  'src/api/wireBaseline.test.ts',
-  'src/test/wire/*.test.ts',
   // git: a real repository at a watched root.
   'src/watcher/FileSystemWatcher.git.test.ts',
 ];

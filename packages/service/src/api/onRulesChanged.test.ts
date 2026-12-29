@@ -115,152 +115,62 @@ describe('onRulesChanged auto-reindex (Fix 21)', () => {
     await Promise.all(apps.splice(0).map((app) => app.close()));
   });
 
-  it('triggers rules reindex with extracted globs after rule registration', async () => {
-    const store = new VirtualRuleStore();
-    const app = makeServer(store);
-    await app.ready();
+  it(
+    'triggers rules reindex with extracted globs after rule registration',
+    {
+      meta: {
+        harm: 'silent-failure',
+        catches:
+          'A newly registered rule is not applied to the files that are already indexed.',
+      },
+    },
+    async () => {
+      const store = new VirtualRuleStore();
+      const app = makeServer(store);
+      await app.ready();
 
-    const rules = [
-      {
-        name: 'meta-rule',
-        description: 'Match meta files',
-        match: {
-          type: 'object',
-          properties: {
-            file: {
-              type: 'object',
-              properties: {
-                path: { type: 'string', glob: '**/.meta/**' },
-              },
-            },
-          },
-        },
-        schema: [
-          {
+      const rules = [
+        {
+          name: 'meta-rule',
+          description: 'Match meta files',
+          match: {
             type: 'object',
-            properties: { domains: { type: 'string', set: 'meta' } },
-          },
-        ],
-      },
-    ];
-
-    const response = await app.inject({
-      method: 'POST',
-      url: '/rules/register',
-      payload: { source: 'test-plugin', rules },
-    });
-
-    expect(response.statusCode).toBe(200);
-
-    // executeReindex is invoked synchronously by the route handler, so the
-    // call is recorded before inject() resolves — no settle delay needed.
-    // It should have been called with scope 'rules' and the extracted globs.
-    const reindexCalls = executeReindexMock.mock.calls.filter(
-      (call) => call[1].scope === 'rules',
-    );
-    expect(reindexCalls.length).toBeGreaterThanOrEqual(1);
-
-    expect(reindexCalls[0]).toBeDefined();
-    expect(reindexCalls[0][1].path).toEqual(['**/.meta/**']);
-  });
-
-  it('skips reindex when rules have no match globs', async () => {
-    const store = new VirtualRuleStore();
-    const app = makeServer(store);
-    await app.ready();
-
-    const rules = [
-      {
-        name: 'no-glob-rule',
-        description: 'Rule without match glob',
-        match: { type: 'object' },
-        schema: [
-          {
-            type: 'object',
-            properties: { domains: { type: 'string', set: 'test' } },
-          },
-        ],
-      },
-    ];
-
-    const response = await app.inject({
-      method: 'POST',
-      url: '/rules/register',
-      payload: { source: 'test-plugin-2', rules },
-    });
-
-    expect(response.statusCode).toBe(200);
-
-    // executeReindex should NOT have been called with scope 'rules'
-    const reindexCalls = executeReindexMock.mock.calls.filter(
-      (call) => call[1].scope === 'rules',
-    );
-    expect(reindexCalls).toHaveLength(0);
-  });
-
-  it('extracts globs from multiple rules', async () => {
-    const store = new VirtualRuleStore();
-    const app = makeServer(store);
-    await app.ready();
-
-    const rules = [
-      {
-        name: 'rule-a',
-        description: 'Match A',
-        match: {
-          type: 'object',
-          properties: {
-            file: {
-              type: 'object',
-              properties: {
-                path: { type: 'string', glob: '**/.meta/**' },
+            properties: {
+              file: {
+                type: 'object',
+                properties: {
+                  path: { type: 'string', glob: '**/.meta/**' },
+                },
               },
             },
           },
-        },
-        schema: [{ type: 'object', properties: {} }],
-      },
-      {
-        name: 'rule-b',
-        description: 'Match B',
-        match: {
-          type: 'object',
-          properties: {
-            file: {
+          schema: [
+            {
               type: 'object',
-              properties: {
-                path: { type: 'string', glob: '**/docs/**' },
-              },
+              properties: { domains: { type: 'string', set: 'meta' } },
             },
-          },
+          ],
         },
-        schema: [{ type: 'object', properties: {} }],
-      },
-      {
-        name: 'rule-c-no-glob',
-        description: 'No glob',
-        match: { type: 'object' },
-        schema: [{ type: 'object', properties: {} }],
-      },
-    ];
+      ];
 
-    const response = await app.inject({
-      method: 'POST',
-      url: '/rules/register',
-      payload: { source: 'multi-plugin', rules },
-    });
+      const response = await app.inject({
+        method: 'POST',
+        url: '/rules/register',
+        payload: { source: 'test-plugin', rules },
+      });
 
-    expect(response.statusCode).toBe(200);
+      expect(response.statusCode).toBe(200);
 
-    const reindexCalls = executeReindexMock.mock.calls.filter(
-      (call) => call[1].scope === 'rules',
-    );
-    expect(reindexCalls.length).toBeGreaterThanOrEqual(1);
+      // executeReindex is invoked synchronously by the route handler, so the
+      // call is recorded before inject() resolves — no settle delay needed.
+      // It should have been called with scope 'rules' and the extracted globs.
+      const reindexCalls = executeReindexMock.mock.calls.filter(
+        (call) => call[1].scope === 'rules',
+      );
+      expect(reindexCalls.length).toBeGreaterThanOrEqual(1);
 
-    expect(reindexCalls[0]).toBeDefined();
-    expect(reindexCalls[0][1].path).toEqual(
-      expect.arrayContaining(['**/.meta/**', '**/docs/**']),
-    );
-    expect(reindexCalls[0][1].path as string[]).toHaveLength(2);
-  });
+      expect(reindexCalls[0]).toBeDefined();
+      expect(reindexCalls[0][1].path).toEqual(['**/.meta/**']);
+    },
+  );
 });

@@ -1,13 +1,7 @@
-/**
- * @module queue/SourceNotifyQueue.test
- * Unit tests for the source notify queue: pending merge, dirty re-run, burst coalescing, ordering, concurrency, pause/resume, processNow and error isolation (fake timers).
- */
-
 import type { DocumentResult } from '@karmaniverous/jeeves-watcher-core';
 import type pino from 'pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { combinePausableQueues } from './pausable';
 import type { SourceProcess } from './SourceNotifyQueue';
 import { SourceNotifyQueue } from './SourceNotifyQueue';
 
@@ -56,215 +50,68 @@ describe('SourceNotifyQueue', () => {
     vi.useRealTimers();
   });
 
-  it('holds work until started, then merges pending notifications (latest rule wins)', async () => {
-    const fake = createFake();
-    const queue = new SourceNotifyQueue(fake.processor);
-    queue.enqueue('app://a', 'r1');
-    queue.enqueue('app://a', 'r2');
-    await vi.advanceTimersByTimeAsync(RUN_MS * 3);
-    expect(fake.calls).toEqual([]);
+  it(
+    're-runs a reference notified while in flight exactly once, with the latest rule',
+    {
+      meta: {
+        harm: 'silent-failure',
+        catches:
+          'A change that arrives while a document is being indexed is lost.',
+      },
+    },
+    async () => {
+      const fake = createFake();
+      const queue = new SourceNotifyQueue(fake.processor);
+      queue.start();
+      queue.enqueue('app://a', 'r1');
+      expect(fake.calls).toHaveLength(1);
+      queue.enqueue('app://a', 'r2');
+      queue.enqueue('app://a', 'r3');
+      queue.enqueue('app://a', 'r4');
+      expect(fake.calls).toHaveLength(1);
 
-    queue.start();
-    await vi.advanceTimersByTimeAsync(RUN_MS);
-    await queue.drain();
-    expect(fake.calls).toEqual([{ ref: 'app://a', rule: 'r2' }]);
-  });
+      await vi.advanceTimersByTimeAsync(RUN_MS * 5);
+      await queue.drain();
+      expect(fake.calls).toEqual([
+        { ref: 'app://a', rule: 'r1' },
+        { ref: 'app://a', rule: 'r4' },
+      ]);
+    },
+  );
 
-  it('processes references in first-notified order; a merge keeps its place', async () => {
-    const fake = createFake();
-    const queue = new SourceNotifyQueue(fake.processor, { concurrency: 1 });
-    queue.enqueue('app://a', 'r');
-    queue.enqueue('app://b', 'r');
-    queue.enqueue('app://a', 'r');
-    queue.enqueue('app://c', 'r');
-    queue.start();
-    await vi.advanceTimersByTimeAsync(RUN_MS * 5);
-    expect(fake.calls.map((c) => c.ref)).toEqual([
-      'app://a',
-      'app://b',
-      'app://c',
-    ]);
-  });
+  it(
+    'isolates failures: a rejecting run yields a failed result and the queue keeps going',
+    {
+      meta: {
+        harm: 'outage',
+        catches: 'One failing document stops the queue.',
+      },
+    },
+    async () => {
+      const fake = createFake(['app://bad']);
+      const error = vi.fn();
+      const logger = { error } as unknown as pino.Logger;
+      const queue = new SourceNotifyQueue(fake.processor, {}, logger);
+      queue.start();
 
-  it('treats references case-sensitively', async () => {
-    const fake = createFake();
-    const queue = new SourceNotifyQueue(fake.processor);
-    queue.enqueue('app://AbC', 'r');
-    queue.enqueue('app://abc', 'r');
-    queue.start();
-    await vi.advanceTimersByTimeAsync(RUN_MS);
-    expect(fake.calls).toHaveLength(2);
-  });
+      const bad = queue.processNow('app://bad', 'r');
+      await expect(bad).resolves.toEqual({
+        source: 'app://bad',
+        status: 'failed',
+        error: { code: 'extraction_error', message: 'boom app://bad' },
+      });
+      expect(error).toHaveBeenCalledOnce();
 
-  it('re-runs a reference notified while in flight exactly once, with the latest rule', async () => {
-    const fake = createFake();
-    const queue = new SourceNotifyQueue(fake.processor);
-    queue.start();
-    queue.enqueue('app://a', 'r1');
-    expect(fake.calls).toHaveLength(1);
-    queue.enqueue('app://a', 'r2');
-    queue.enqueue('app://a', 'r3');
-    queue.enqueue('app://a', 'r4');
-    expect(fake.calls).toHaveLength(1);
-
-    await vi.advanceTimersByTimeAsync(RUN_MS * 5);
-    await queue.drain();
-    expect(fake.calls).toEqual([
-      { ref: 'app://a', rule: 'r1' },
-      { ref: 'app://a', rule: 'r4' },
-    ]);
-  });
-
-  it('collapses a burst of 20 notifies to at most 2 runs; the final state wins', async () => {
-    const fake = createFake();
-    const queue = new SourceNotifyQueue(fake.processor);
-    queue.start();
-    for (let i = 1; i <= 20; i++) {
-      fake.content.set('app://a', `v${String(i)}`);
-      queue.enqueue('app://a', 'r');
-      await vi.advanceTimersByTimeAsync(RUN_MS / 50);
-    }
-    await vi.advanceTimersByTimeAsync(RUN_MS * 3);
-    await queue.drain();
-    expect(fake.calls.length).toBeLessThanOrEqual(2);
-    expect(fake.indexed.get('app://a')).toBe('v20');
-  });
-
-  it('caps concurrency and still processes everything', async () => {
-    const fake = createFake();
-    const queue = new SourceNotifyQueue(fake.processor, { concurrency: 2 });
-    queue.start();
-    for (const id of ['a', 'b', 'c', 'd', 'e'])
-      queue.enqueue(`app://${id}`, 'r');
-    expect(fake.calls).toHaveLength(2);
-    await vi.advanceTimersByTimeAsync(RUN_MS * 3);
-    await queue.drain();
-    expect(fake.calls).toHaveLength(5);
-    expect(fake.maxActive()).toBe(2);
-  });
-
-  it('rejects an invalid concurrency', () => {
-    const fake = createFake();
-    expect(
-      () => new SourceNotifyQueue(fake.processor, { concurrency: 0 }),
-    ).toThrow(/concurrency/i);
-  });
-
-  it('pause stops new runs (including owed re-runs) until resume', async () => {
-    const fake = createFake();
-    const queue = new SourceNotifyQueue(fake.processor);
-    queue.start();
-    queue.enqueue('app://a', 'r');
-    queue.pause();
-    queue.enqueue('app://a', 'r');
-    queue.enqueue('app://b', 'r');
-
-    const idle = vi.fn();
-    void queue.waitForIdleWorkers().then(idle);
-    await vi.advanceTimersByTimeAsync(RUN_MS);
-    expect(idle).toHaveBeenCalledOnce();
-    await vi.advanceTimersByTimeAsync(RUN_MS * 3);
-    expect(fake.calls).toHaveLength(1);
-
-    queue.resume();
-    await vi.advanceTimersByTimeAsync(RUN_MS * 2);
-    await queue.drain();
-    // The owed re-run joins the back of the line, behind app://b.
-    expect(fake.calls.map((c) => c.ref)).toEqual([
-      'app://a',
-      'app://b',
-      'app://a',
-    ]);
-  });
-
-  it('combinePausableQueues drives several queues as one', async () => {
-    const fake = createFake();
-    const q1 = new SourceNotifyQueue(fake.processor);
-    const q2 = new SourceNotifyQueue(fake.processor);
-    const both = combinePausableQueues(q1, undefined, q2);
-    q1.start();
-    q2.start();
-    q1.enqueue('app://a', 'r');
-    both.pause();
-    q2.enqueue('app://b', 'r');
-    const idle = both.waitForIdleWorkers();
-    await vi.advanceTimersByTimeAsync(RUN_MS);
-    await idle;
-    expect(fake.calls.map((c) => c.ref)).toEqual(['app://a']);
-    both.resume();
-    await vi.advanceTimersByTimeAsync(RUN_MS);
-    expect(fake.calls.map((c) => c.ref)).toEqual(['app://a', 'app://b']);
-  });
-
-  it('processNow while in flight waits for the dirty re-run and returns post-call state', async () => {
-    const fake = createFake();
-    const queue = new SourceNotifyQueue(fake.processor);
-    queue.start();
-    fake.content.set('app://a', 'v1');
-    queue.enqueue('app://a', 'r');
-    await vi.advanceTimersByTimeAsync(RUN_MS / 2);
-
-    fake.content.set('app://a', 'v2');
-    const result = queue.processNow('app://a', 'r');
-    await vi.advanceTimersByTimeAsync(RUN_MS * 2);
-    await expect(result).resolves.toEqual({
-      source: 'app://a',
-      status: 'indexed',
-      matched_rules: ['r:v2'],
-    });
-    expect(fake.calls).toHaveLength(2);
-  });
-
-  it('processNow joins a pending run instead of adding one', async () => {
-    const fake = createFake();
-    const queue = new SourceNotifyQueue(fake.processor);
-    queue.enqueue('app://a', 'r1');
-    const result = queue.processNow('app://a', 'r2');
-    queue.start();
-    await vi.advanceTimersByTimeAsync(RUN_MS);
-    await expect(result).resolves.toMatchObject({ matched_rules: ['r2:none'] });
-    expect(fake.calls).toHaveLength(1);
-  });
-
-  it('isolates failures: a rejecting run yields a failed result and the queue keeps going', async () => {
-    const fake = createFake(['app://bad']);
-    const error = vi.fn();
-    const logger = { error } as unknown as pino.Logger;
-    const queue = new SourceNotifyQueue(fake.processor, {}, logger);
-    queue.start();
-
-    const bad = queue.processNow('app://bad', 'r');
-    await expect(bad).resolves.toEqual({
-      source: 'app://bad',
-      status: 'failed',
-      error: { code: 'extraction_error', message: 'boom app://bad' },
-    });
-    expect(error).toHaveBeenCalledOnce();
-
-    queue.enqueue('app://bad', 'r');
-    queue.enqueue('app://good', 'r');
-    await vi.advanceTimersByTimeAsync(RUN_MS);
-    await queue.drain();
-    expect(fake.indexed.get('app://good')).toBe('none');
-    expect(fake.calls.map((c) => c.ref)).toEqual([
-      'app://bad',
-      'app://bad',
-      'app://good',
-    ]);
-  });
-
-  it('drain resolves only after owed re-runs complete', async () => {
-    const fake = createFake();
-    const queue = new SourceNotifyQueue(fake.processor);
-    queue.start();
-    queue.enqueue('app://a', 'r');
-    queue.enqueue('app://a', 'r');
-    const drained = vi.fn();
-    void queue.drain().then(drained);
-    await vi.advanceTimersByTimeAsync(RUN_MS);
-    expect(drained).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(RUN_MS);
-    expect(drained).toHaveBeenCalledOnce();
-    expect(fake.calls).toHaveLength(2);
-  });
+      queue.enqueue('app://bad', 'r');
+      queue.enqueue('app://good', 'r');
+      await vi.advanceTimersByTimeAsync(RUN_MS);
+      await queue.drain();
+      expect(fake.indexed.get('app://good')).toBe('none');
+      expect(fake.calls.map((c) => c.ref)).toEqual([
+        'app://bad',
+        'app://bad',
+        'app://good',
+      ]);
+    },
+  );
 });

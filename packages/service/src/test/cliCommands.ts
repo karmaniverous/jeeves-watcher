@@ -46,19 +46,6 @@ export function mockJsonResponse(
 }
 
 /**
- * Make the next fetch calls answer 200 with `text` as `text/plain`.
- *
- * @param text - Response body.
- */
-export function mockTextResponse(text: string): void {
-  mockFetch.mockImplementation(() =>
-    Promise.resolve(
-      new Response(text, { headers: { 'content-type': 'text/plain' } }),
-    ),
-  );
-}
-
-/**
  * URL of the first fetch call.
  *
  * @returns The URL, or an empty string.

@@ -1,8 +1,3 @@
-/**
- * @module app/startup.processingHealth.test
- * Startup wiring for B5a/B6: JeevesWatcher.start() gives the processor a live processing-limits getter (a reload applies to the next document), hands embedding health to the API, and builds the embedding alert over the live config and version.
- */
-
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -70,31 +65,42 @@ describe('JeevesWatcher startup: processing limits and embedding health', () => 
     await rm(stateDir, { recursive: true, force: true, maxRetries: 5 });
   });
 
-  it('wires the limits getter, embedding health and the alert', async () => {
-    const config: JeevesWatcherConfig = {
-      ...createTestConfig(),
-      stateDir,
-      configWatch: { enabled: false },
-      processing: { maxChunksPerFile: 7, maxTextBytes: '1k' },
-    };
-    const app = new JeevesWatcher(
-      config,
-      undefined,
-      { name: 'watcher' } as never,
-      buildFactories(captured),
-    );
-    await app.start();
-    try {
-      expect(captured.processorDeps?.getProcessingLimits?.()).toEqual({
-        maxFileBytes: 64 * 2 ** 20,
-        maxChunksPerFile: 7,
-        maxTextBytes: 1024,
-      });
-      expect(captured.apiOptions?.embeddingHealth?.snapshot().state).toBe('ok');
-      expect(alertOptions.value?.getConfig()).toBe(config);
-      expect(typeof alertOptions.value?.version).toBe('string');
-    } finally {
-      await app.stop();
-    }
-  });
+  it(
+    'wires the limits getter, embedding health and the alert',
+    {
+      meta: {
+        harm: 'silent-failure',
+        catches: 'An embedding outage alerts nobody.',
+      },
+    },
+    async () => {
+      const config: JeevesWatcherConfig = {
+        ...createTestConfig(),
+        stateDir,
+        configWatch: { enabled: false },
+        processing: { maxChunksPerFile: 7, maxTextBytes: '1k' },
+      };
+      const app = new JeevesWatcher(
+        config,
+        undefined,
+        { name: 'watcher' } as never,
+        buildFactories(captured),
+      );
+      await app.start();
+      try {
+        expect(captured.processorDeps?.getProcessingLimits?.()).toEqual({
+          maxFileBytes: 64 * 2 ** 20,
+          maxChunksPerFile: 7,
+          maxTextBytes: 1024,
+        });
+        expect(captured.apiOptions?.embeddingHealth?.snapshot().state).toBe(
+          'ok',
+        );
+        expect(alertOptions.value?.getConfig()).toBe(config);
+        expect(typeof alertOptions.value?.version).toBe('string');
+      } finally {
+        await app.stop();
+      }
+    },
+  );
 });

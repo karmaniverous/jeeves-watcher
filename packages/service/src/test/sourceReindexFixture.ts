@@ -208,20 +208,3 @@ export function sourceReindexFixture(responses: Responses) {
     sourceQueue,
   };
 }
-
-/**
- * Seed a stored file point.
- *
- * @param store - The fixture store.
- * @param filePath - File path.
- */
-export function seedFile(
-  store: { points: Map<string, StoredPoint> },
-  filePath: string,
-): void {
-  const id = pointId(filePath, 0);
-  store.points.set(id, {
-    id,
-    payload: { file_path: filePath, chunk_index: 0, total_chunks: 1 },
-  });
-}

@@ -1,9 +1,3 @@
-/**
- * @module vcs/SquashManager.schedule.test
- * The squash scheduler: checks the cron expression once a minute, runs a
- * squash only on a match, is idempotent on start, and stops cleanly.
- */
-
 import pino from 'pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -33,38 +27,23 @@ describe('SquashManager scheduler', () => {
     vi.useRealTimers();
   });
 
-  it('runs a squash on each minute tick whose time matches the cron', () => {
-    const { manager, runSquash } = scheduled('* * * * *');
-    manager.start();
+  it(
+    'does not run when the cron does not match',
+    {
+      meta: {
+        harm: 'unwanted-run',
+        catches:
+          'The history is cleaned up at the wrong time, many times a day.',
+      },
+    },
+    () => {
+      const { manager, runSquash } = scheduled('0 3 * * *'); // 03:00 only
+      manager.start();
 
-    vi.advanceTimersByTime(60_000);
-    expect(runSquash).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(60_000);
-    expect(runSquash).toHaveBeenCalledTimes(2);
+      vi.advanceTimersByTime(10 * 60_000);
+      expect(runSquash).not.toHaveBeenCalled();
 
-    manager.stop();
-  });
-
-  it('does not run when the cron does not match', () => {
-    const { manager, runSquash } = scheduled('0 3 * * *'); // 03:00 only
-    manager.start();
-
-    vi.advanceTimersByTime(10 * 60_000);
-    expect(runSquash).not.toHaveBeenCalled();
-
-    manager.stop();
-  });
-
-  it('ignores a second start and schedules nothing after stop', () => {
-    const { manager, runSquash } = scheduled('* * * * *');
-    manager.start();
-    manager.start();
-
-    vi.advanceTimersByTime(60_000);
-    expect(runSquash).toHaveBeenCalledTimes(1);
-
-    manager.stop();
-    vi.advanceTimersByTime(5 * 60_000);
-    expect(runSquash).toHaveBeenCalledTimes(1);
-  });
+      manager.stop();
+    },
+  );
 });

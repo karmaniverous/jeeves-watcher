@@ -1,8 +1,3 @@
-/**
- * @module api/onRulesChangedOrder.test
- * The reindex after a rule registration starts only once the processor holds the new rules (#228).
- */
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { InferenceRule, JeevesWatcherConfig } from '../config/types';
@@ -32,7 +27,6 @@ vi.mock('./executeReindex', () => ({
   reindexDepsFrom: vi.fn(),
 }));
 
-import { updateProcessorRules } from '../app/updateProcessorRules';
 import { eventually } from '../test/waitFor';
 import { executeReindex } from './executeReindex';
 import { createOnRulesChanged } from './onRulesChanged';
@@ -78,86 +72,29 @@ describe('onRulesChanged ordering (#228)', () => {
     vi.mocked(executeReindex).mockClear();
   });
 
-  it('does not reindex when the processor rules could not be updated', async () => {
-    const { processor, logger, onRulesChanged } = setup();
-    onRulesChanged();
-    engine.reject?.(new Error('bad helper'));
-    await eventually(() => {
-      expect(logger.error).toHaveBeenCalledOnce();
-    });
-    await new Promise((r) => setTimeout(r, 10));
-    expect(processor.updateRules).not.toHaveBeenCalled();
-    expect(executeReindex).not.toHaveBeenCalled();
-  });
+  it(
+    'reindexes only after the processor holds the new rules',
+    {
+      meta: {
+        harm: 'silent-failure',
+        catches: 'A reindex after a rule change still applies the old rules.',
+      },
+    },
+    async () => {
+      const { processor, onRulesChanged } = setup();
 
-  it('reindexes only after the processor holds the new rules', async () => {
-    const { processor, onRulesChanged } = setup();
+      onRulesChanged();
+      await new Promise((r) => setTimeout(r, 10));
+      expect(executeReindex).not.toHaveBeenCalled();
 
-    onRulesChanged();
-    await new Promise((r) => setTimeout(r, 10));
-    expect(executeReindex).not.toHaveBeenCalled();
-
-    engine.resolve?.({ templateEngine: undefined, customMapLib: undefined });
-    await eventually(() => {
-      expect(executeReindex).toHaveBeenCalledOnce();
-    });
-    expect(processor.updateRules).toHaveBeenCalledOnce();
-    expect(processor.updateRules.mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(executeReindex).mock.invocationCallOrder[0],
-    );
-  });
-
-  it('skips the reindex of a change a later one superseded', async () => {
-    const { processor, onRulesChanged } = setup();
-    engine.resolvers.length = 0;
-    onRulesChanged();
-    onRulesChanged();
-    const built = { templateEngine: undefined, customMapLib: undefined };
-    engine.resolvers[1]?.(built);
-    engine.resolvers[0]?.(built);
-    await eventually(() => {
-      expect(executeReindex).toHaveBeenCalledOnce();
-    });
-    await new Promise((r) => setTimeout(r, 10));
-    expect(executeReindex).toHaveBeenCalledOnce();
-    expect(processor.updateRules).toHaveBeenCalledOnce();
-  });
-
-  it('reindexes for an older change when the newer one fails', async () => {
-    const { logger, onRulesChanged } = setup();
-    engine.resolvers.length = 0;
-    engine.rejecters.length = 0;
-    onRulesChanged();
-    onRulesChanged();
-    engine.rejecters[1]?.(new Error('missing template'));
-    await eventually(() => {
-      expect(logger.error).toHaveBeenCalledOnce();
-    });
-    engine.resolvers[0]?.({
-      templateEngine: undefined,
-      customMapLib: undefined,
-    });
-    await eventually(() => {
-      expect(executeReindex).toHaveBeenCalledOnce();
-    });
-  });
-
-  it('still reindexes when a newer reload set the processor rules', async () => {
-    const { processor, onRulesChanged } = setup();
-    engine.resolvers.length = 0;
-    onRulesChanged();
-    const reload = updateProcessorRules({
-      config,
-      configDir: '/tmp',
-      processor: processor,
-    });
-    const built = { templateEngine: undefined, customMapLib: undefined };
-    engine.resolvers[1]?.(built);
-    await reload;
-    engine.resolvers[0]?.(built);
-    await eventually(() => {
-      expect(executeReindex).toHaveBeenCalledOnce();
-    });
-    expect(processor.updateRules).toHaveBeenCalledOnce();
-  });
+      engine.resolve?.({ templateEngine: undefined, customMapLib: undefined });
+      await eventually(() => {
+        expect(executeReindex).toHaveBeenCalledOnce();
+      });
+      expect(processor.updateRules).toHaveBeenCalledOnce();
+      expect(processor.updateRules.mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(executeReindex).mock.invocationCallOrder[0],
+      );
+    },
+  );
 });

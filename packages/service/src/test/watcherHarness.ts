@@ -149,19 +149,3 @@ export function eventsOf(h: WatcherHarness, type: string): string[] {
     .filter((entry) => entry.startsWith(prefix))
     .map((entry) => entry.slice(prefix.length));
 }
-
-/**
- * `count` files under `dir` (`f0.md` ...), spread over ten subdirectories.
- *
- * @param dir - Root-relative directory.
- * @param count - How many files.
- * @returns Harness `files`.
- */
-export function fileTree(dir: string, count: number): Record<string, string> {
-  const files: Record<string, string> = {};
-  for (let i = 0; i < count; i++) {
-    files[`${dir}/d${String(i % 10)}/f${String(i)}.md`] =
-      `content ${String(i)}`;
-  }
-  return files;
-}

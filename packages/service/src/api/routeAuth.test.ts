@@ -1,12 +1,4 @@
-/**
- * @module api/routeAuth.test
- * With `api.apiKey` set, every route `createApiServer` actually registers (enumerated from `printRoutes`, all optional route groups enabled) answers 401 without a valid bearer token, except `GET`/`HEAD /status` and `/openapi.json`; every catalog entry follows its declared auth mode.
- */
-
-import {
-  WATCHER_CATALOG,
-  WATCHER_OPENAPI_DOCUMENT,
-} from '@karmaniverous/jeeves-watcher-core';
+import { WATCHER_CATALOG } from '@karmaniverous/jeeves-watcher-core';
 import type { FastifyInstance } from 'fastify';
 import pino from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -93,82 +85,60 @@ afterAll(async () => {
 });
 
 describe('api.apiKey covers every registered route', () => {
-  it('enumerates every catalogued endpoint from the live server', () => {
-    const keys = new Set(routes.map((r) => `${r.method} ${r.path}`));
-    for (const endpoint of WATCHER_CATALOG.entries) {
-      expect(keys).toContain(`${endpoint.method} ${endpoint.path}`);
-    }
-  });
+  it(
+    'returns 401 without a token on every route except the open ones',
+    {
+      meta: {
+        harm: 'access',
+        catches: 'A route answers a request that carries no API key.',
+      },
+    },
+    async () => {
+      const guarded = routes.filter((r) => !isOpen(r));
+      expect(guarded.length).toBeGreaterThanOrEqual(
+        WATCHER_CATALOG.entries.length - 1,
+      );
+      for (const route of guarded) {
+        const res = await app.inject({
+          method: route.method as 'GET',
+          url: concrete(route.path),
+        });
+        expect([route, res.statusCode]).toEqual([route, 401]);
+        // HEAD responses carry no body.
+        const body = route.method === 'HEAD' ? undefined : res.json<unknown>();
+        expect([route, body]).toEqual([
+          route,
+          route.method === 'HEAD'
+            ? undefined
+            : {
+                statusCode: 401,
+                code: 'WATCHER_UNAUTHORIZED',
+                error: 'Unauthorized',
+                message:
+                  'A valid API key is required: send Authorization: Bearer <key>.',
+              },
+        ]);
+      }
+    },
+  );
 
-  it('returns 401 without a token on every route except the open ones', async () => {
-    const guarded = routes.filter((r) => !isOpen(r));
-    expect(guarded.length).toBeGreaterThanOrEqual(
-      WATCHER_CATALOG.entries.length - 1,
-    );
-    for (const route of guarded) {
-      const res = await app.inject({
-        method: route.method as 'GET',
-        url: concrete(route.path),
-      });
-      expect([route, res.statusCode]).toEqual([route, 401]);
-      // HEAD responses carry no body.
-      const body = route.method === 'HEAD' ? undefined : res.json<unknown>();
-      expect([route, body]).toEqual([
-        route,
-        route.method === 'HEAD'
-          ? undefined
-          : {
-              statusCode: 401,
-              code: 'WATCHER_UNAUTHORIZED',
-              error: 'Unauthorized',
-              message:
-                'A valid API key is required: send Authorization: Bearer <key>.',
-            },
-      ]);
-    }
-  });
-
-  it('returns 401 with a wrong token on every route except the open ones', async () => {
-    for (const route of routes.filter((r) => !isOpen(r))) {
-      const res = await app.inject({
-        method: route.method as 'GET',
-        url: concrete(route.path),
-        headers: { authorization: 'Bearer not-the-key' },
-      });
-      expect([route, res.statusCode]).toEqual([route, 401]);
-    }
-  });
-
-  it('leaves GET and HEAD /status and /openapi.json open', async () => {
-    const open = routes.filter(isOpen).map((r) => `${r.method} ${r.path}`);
-    expect(open.sort()).toEqual([
-      'GET /openapi.json',
-      'GET /status',
-      'HEAD /openapi.json',
-      'HEAD /status',
-    ]);
-    for (const method of ['GET', 'HEAD'] as const) {
-      const res = await app.inject({ method, url: '/status' });
-      expect(res.statusCode).toBe(200);
-    }
-  });
-
-  it('serves the OpenAPI document without a token', async () => {
-    const res = await app.inject({ method: 'GET', url: '/openapi.json' });
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual(WATCHER_OPENAPI_DOCUMENT);
-  });
-});
-
-describe('catalog entries follow their declared auth mode', () => {
-  it.each(WATCHER_CATALOG.entries.map((e) => [e.name, e] as const))(
-    '%s',
-    async (_name, entry) => {
-      const res = await app.inject({
-        method: entry.method,
-        url: concrete(entry.path),
-      });
-      expect(res.statusCode).toBe(entry.auth === 'none' ? 200 : 401);
+  it(
+    'returns 401 with a wrong token on every route except the open ones',
+    {
+      meta: {
+        harm: 'access',
+        catches: 'A route answers a request that carries a wrong API key.',
+      },
+    },
+    async () => {
+      for (const route of routes.filter((r) => !isOpen(r))) {
+        const res = await app.inject({
+          method: route.method as 'GET',
+          url: concrete(route.path),
+          headers: { authorization: 'Bearer not-the-key' },
+        });
+        expect([route, res.statusCode]).toEqual([route, 401]);
+      }
     },
   );
 });

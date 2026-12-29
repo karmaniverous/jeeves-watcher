@@ -46,7 +46,7 @@ import {
 } from './rateLimitError';
 import type { EmbeddingProvider, EmbedOptions } from './types';
 
-export { embeddingPauseCeilingMs, MAX_STORED_BACKOFF_MS } from './pauseState';
+export { embeddingPauseCeilingMs } from './pauseState';
 
 /**
  * Default provider attempts per call when the caller sets no budget: the
