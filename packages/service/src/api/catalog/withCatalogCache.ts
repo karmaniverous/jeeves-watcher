@@ -1,7 +1,7 @@
 /**
  * @module api/catalog/withCatalogCache
  * In-memory TTL cache for catalog handlers (`CatalogHandler<E>`), over the
- * store of `api/responseCache` (cleared by its `clearCache`). A success is cached
+ * store of `api/responseCache`. A success is cached
  * unless its headers ask `Cache-Control: no-cache`; errors are never
  * cached, so a request that must run live (`render`'s source target,
  * Decision 16.11) replies `no-cache`.

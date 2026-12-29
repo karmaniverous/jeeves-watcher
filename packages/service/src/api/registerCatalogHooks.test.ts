@@ -1,158 +1,101 @@
 /**
  * @module api/registerCatalogHooks.test
- * The hooks `registerCatalog` puts in front of the catalog handlers, on the real server. The feature gate: with VCS off, every `/vcs/*` route answers the exact not-found 404 an unregistered route sends (`RouteNotFound`, url with its query string) for `GET`, the derived `HEAD`, and `POST`, before the query or body is validated or even parsed (spec Design 3, D28, D50); with VCS on, the routes run and validate normally, and ungated routes are unaffected. The body normalisation: a bodyless `POST /rebuild-metadata` still succeeds, as in 0.20.0.
+ * The request bodies of older releases that `registerCatalog` still accepts, on the real server with a config file in a temp directory.
  */
 
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import pino from 'pino';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { captureLogger } from '../test/wire/captureLogger';
-import { startWireApp, WIRE_AUTH, type WireApp } from '../test/wire/wireApp';
-import { WATCHER_FEATURE_GATES } from './featureGates';
+import type { JeevesWatcherConfig } from '../config/types';
+import { watcherDescriptor } from '../descriptor';
+import type { IssuesManager } from '../issues';
+import type { SourceOperationsProvider } from '../processor/SourceOperations';
+import type { WatcherProcessor } from '../processor/types';
+import type { PausableQueue } from '../queue/pausable';
+import { VirtualRuleStore } from '../rules/virtualRules';
+import { stub } from '../test/stub';
+import type { ValuesManager } from '../values';
+import type { VectorStoreClient } from '../vectorStore';
+import type { ApiServerOptions } from './apiServerOptions';
+import { createApiServer } from './index';
 
-/** The not-found body an unregistered route sends (`RouteNotFound`). */
-const notFoundBody = (method: string, url: string) => ({
-  statusCode: 404,
-  code: 'WATCHER_NOT_FOUND',
-  error: 'Not Found',
-  message: `Route ${method}:${url} not found`,
-});
+const config: JeevesWatcherConfig = {
+  watch: { paths: ['**/*.md'], ignored: [] },
+  embedding: { provider: 'mock', model: 'mock', dimensions: 3 },
+  vectorStore: { url: 'http://127.0.0.1:9', collectionName: 'test' },
+};
 
-let wire: WireApp;
-const captured = captureLogger();
+let dir: string;
+let configPath: string;
+let app: FastifyInstance;
 
-beforeAll(async () => {
-  wire = await startWireApp(captured.logger);
-});
-
-afterAll(async () => {
-  await wire.close();
-});
-
-type Method = 'GET' | 'HEAD' | 'POST' | 'DELETE';
-
-const send = (
-  app: FastifyInstance,
-  method: Method,
-  url: string,
-  payload?: string | object,
-) =>
-  app.inject({
-    method,
-    url,
-    headers: {
-      ...WIRE_AUTH,
-      ...(typeof payload === 'string'
-        ? { 'content-type': 'application/json' }
-        : {}),
-    },
-    ...(payload === undefined ? {} : { payload }),
-  });
-
-/** One request per gated route (and some malformed ones). */
-const GATED: [Method, string, (string | object)?][] = [
-  ['GET', '/vcs/status'],
-  ['GET', '/vcs/history?glob=a.md&limit=2'],
-  ['GET', '/vcs/history'],
-  ['GET', '/vcs/show?path=a.md&commit=abc'],
-  ['GET', '/vcs/show'],
-  ['GET', '/vcs/diff?glob=a.md&commit=abc'],
-  ['GET', '/vcs/check-exclusion?path=a.md'],
-  ['POST', '/vcs/revert', { glob: 'a.md', commit: 'abc' }],
-  ['POST', '/vcs/revert', {}],
-  ['POST', '/vcs/exclude', { glob: '*.log' }],
-  ['POST', '/vcs/exclude', '{not json'],
-];
-
-describe('feature gate, VCS off', () => {
-  it('gates every /vcs/* catalog entry', () => {
-    expect(Object.keys(WATCHER_FEATURE_GATES).sort()).toEqual([
-      'checkVcsExclusion',
-      'diffVcs',
-      'excludeVcsPath',
-      'getVcsStatus',
-      'listVcsHistory',
-      'revertVcs',
-      'showVcsFile',
-    ]);
-  });
-
-  it.each(GATED)(
-    '%s %s answers the not-found 404 with its url',
-    async (method, url, payload) => {
-      const res = await send(wire.appWithoutVcs, method, url, payload);
-
-      expect(res.statusCode).toBe(404);
-      expect(res.json()).toEqual(notFoundBody(method, url));
-    },
-  );
-
-  it.each([
-    '/vcs/status',
-    '/vcs/show?path=a.md&commit=abc',
-    '/vcs/history',
-    '/vcs/diff',
-    '/vcs/check-exclusion',
-  ])('HEAD %s is 404 with no body', async (url) => {
-    const res = await send(wire.appWithoutVcs, 'HEAD', url);
-
-    expect(res.statusCode).toBe(404);
-    expect(res.body).toBe('');
-  });
-
-  it('answers a method no entry has like any unregistered route', async () => {
-    const res = await send(wire.appWithoutVcs, 'DELETE', '/vcs/status?x=1');
-
-    expect(res.statusCode).toBe(404);
-    expect(res.json()).toEqual(notFoundBody('DELETE', '/vcs/status?x=1'));
-  });
-
-  it('leaves ungated routes alone', async () => {
-    const res = await send(wire.appWithoutVcs, 'GET', '/issues');
-
-    expect(res.statusCode).toBe(200);
-  });
-});
-
-describe('feature gate, VCS on', () => {
-  it('runs a gated route', async () => {
-    const res = await send(wire.app, 'GET', '/vcs/status');
-
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ enabled: true });
-  });
-
-  it('validates a gated route normally', async () => {
-    const res = await send(wire.app, 'GET', '/vcs/history');
-
-    expect(res.statusCode).toBe(400);
-    expect(res.json()).toMatchObject({ code: 'FST_ERR_VALIDATION' });
-  });
-
-  it('answers HEAD on a gated GET route', async () => {
-    const res = await send(wire.app, 'HEAD', '/vcs/status');
-
-    expect(res.statusCode).toBe(200);
-  });
-});
-
-describe('body normalisation', () => {
-  it('accepts a bodyless POST /rebuild-metadata', async () => {
-    const res = await send(wire.app, 'POST', '/rebuild-metadata');
-
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ ok: true });
-  });
-
-  // /config/validate's fields are all optional, so only the missing body
-  // itself is rejected: the normalisation is for /rebuild-metadata alone.
-  it.each(['/walk', '/config/validate'])(
-    'still rejects a bodyless POST %s',
-    async (url) => {
-      const res = await send(wire.app, 'POST', url);
-
-      expect(res.statusCode).toBe(400);
-      expect(res.json()).toMatchObject({ code: 'FST_ERR_VALIDATION' });
-    },
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'jw-older-bodies-'));
+  configPath = join(dir, 'config.json');
+  await writeFile(configPath, JSON.stringify(config), 'utf8');
+  app = createApiServer(
+    stub<ApiServerOptions>({
+      config,
+      configPath,
+      descriptor: watcherDescriptor,
+      logger: pino({ level: 'silent' }),
+      queue: stub<PausableQueue>({}),
+      processor: stub<WatcherProcessor>({
+        sourceOperations: () =>
+          stub<ReturnType<SourceOperationsProvider['sourceOperations']>>({}),
+      }),
+      vectorStore: stub<VectorStoreClient>({
+        async *scroll() {
+          // An empty collection.
+        },
+      }),
+      issuesManager: stub<IssuesManager>({ getAll: () => ({}) }),
+      valuesManager: stub<ValuesManager>({}),
+      virtualRuleStore: new VirtualRuleStore(),
+    }),
   );
 });
+
+afterEach(async () => {
+  await app.close();
+  await rm(dir, { recursive: true, force: true });
+});
+
+describe(
+  'bodies of older releases',
+  {
+    meta: {
+      harm: 'broken-upgrade',
+      catches:
+        'After an update a program written for an older release is refused, because it uses the old field name or sends no body.',
+    },
+  },
+  () => {
+    it('applies the deprecated config field of POST /config/apply', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/config/apply',
+        payload: { config: { logging: { level: 'debug' } } },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(JSON.parse(await readFile(configPath, 'utf8'))).toMatchObject({
+        logging: { level: 'debug' },
+      });
+    });
+
+    it.each(['/config/apply', '/rebuild-metadata'])(
+      'accepts POST %s without a body',
+      async (url) => {
+        const res = await app.inject({ method: 'POST', url });
+
+        expect(res.statusCode).toBe(200);
+      },
+    );
+  },
+);

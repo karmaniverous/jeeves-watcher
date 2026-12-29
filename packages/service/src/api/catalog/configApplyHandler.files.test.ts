@@ -1,15 +1,4 @@
-/**
- * @module api/catalog/configApplyHandler.files.test
- * `createCatalogConfigApplySource` against a real config file: deep merge, rules merged by name, validation before write, generic 500 for an unreadable file, an allow-listed echo, a failed apply callback reported as a warning, and `replace`. Body shape (the `{ config }` alias, a non-object patch) is the catalog schema's job (`api/registerCatalog`, wire baseline).
- */
-
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -76,110 +65,133 @@ describe('createCatalogConfigApplySource over a real file', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('accepts an empty patch and keeps the running config', async () => {
-    const res = await post({ patch: {} });
-    expect(res.statusCode).toBe(200);
-    expect(readConfig()).toMatchObject(baseConfig);
-    expect(onConfigApply).toHaveBeenCalledTimes(1);
-  });
-
-  it('deep-merges a single nested key without dropping siblings', async () => {
-    const res = await post({ patch: { watch: { debounceMs: 500 } } });
-    expect(res.statusCode).toBe(200);
-    const written = readConfig();
-    expect(written.watch).toMatchObject({
-      paths: ['**/*.md'],
-      debounceMs: 500,
-    });
-    expect(written.embedding).toMatchObject(baseConfig.embedding);
-  });
-
-  it('merges inferenceRules by name', async () => {
-    const res = await post({
-      patch: {
-        inferenceRules: [
-          { name: 'new-rule', description: 'new', match: { type: 'object' } },
-        ],
+  it(
+    'deep-merges a single nested key without dropping siblings',
+    {
+      meta: {
+        harm: 'data-loss',
+        catches:
+          'Changing one setting drops the settings next to it from the config file.',
       },
-    });
-    expect(res.statusCode).toBe(200);
-    const names = (readConfig().inferenceRules as { name: string }[]).map(
-      (r) => r.name,
-    );
-    expect(names).toEqual(['keep-me', 'new-rule']);
-  });
+    },
+    async () => {
+      const res = await post({ patch: { watch: { debounceMs: 500 } } });
+      expect(res.statusCode).toBe(200);
+      const written = readConfig();
+      expect(written.watch).toMatchObject({
+        paths: ['**/*.md'],
+        debounceMs: 500,
+      });
+      expect(written.embedding).toMatchObject(baseConfig.embedding);
+    },
+  );
 
-  it('rejects a patch that makes the merged config invalid', async () => {
-    const res = await post({ patch: { embedding: { dimensions: 'three' } } });
-    expect(res.statusCode).toBe(400);
-    expect(readConfig()).toEqual(baseConfig);
-    expect(onConfigApply).not.toHaveBeenCalled();
-  });
-
-  it("answers an unreadable config file with core's 500 JEEVES_CONFIG_READ_FAILED (no path)", async () => {
-    rmSync(configPath);
-    mkdirSync(configPath); // reading a directory fails (EISDIR)
-    const res = await post({ patch: {} });
-    expect(res.statusCode).toBe(500);
-    expect(res.json()).toMatchObject({
-      statusCode: 500,
-      code: 'JEEVES_CONFIG_READ_FAILED',
-      error: 'Internal Server Error',
-    });
-    expect(res.body).not.toContain('custom-name.json');
-    expect(onConfigApply).not.toHaveBeenCalled();
-  });
-
-  it('never echoes secrets: the returned config is allow-listed like GET /config', async () => {
-    writeFileSync(
-      configPath,
-      JSON.stringify({
-        ...baseConfig,
-        embedding: { ...baseConfig.embedding, apiKey: 'embed-secret' },
-        api: { apiKey: 'api-secret' },
-        sources: {
-          app: {
-            url: 'http://x/{id}',
-            headers: { Authorization: 'Bearer source-secret' },
-          },
+  it(
+    'merges inferenceRules by name',
+    {
+      meta: {
+        harm: 'data-loss',
+        catches:
+          'Changing one rule drops all the other rules from the config file.',
+      },
+    },
+    async () => {
+      const res = await post({
+        patch: {
+          inferenceRules: [
+            { name: 'new-rule', description: 'new', match: { type: 'object' } },
+          ],
         },
-      }),
-    );
-    const res = await post({ patch: { watch: { debounceMs: 250 } } });
-    expect(res.statusCode).toBe(200);
-    const body = res.json() as { applied: boolean; config: object };
-    expect(body.applied).toBe(true);
-    for (const key of Object.keys(body.config)) {
-      expect(PUBLIC_CONFIG_KEYS).toContain(key);
-    }
-    for (const key of ['api', 'sources', 'embedding', 'vectorStore']) {
-      expect(body.config).not.toHaveProperty(key);
-    }
-    expect(body.config).toMatchObject({ watch: { debounceMs: 250 } });
-    expect(res.body).not.toMatch(/secret/);
-  });
+      });
+      expect(res.statusCode).toBe(200);
+      const names = (readConfig().inferenceRules as { name: string }[]).map(
+        (r) => r.name,
+      );
+      expect(names).toEqual(['keep-me', 'new-rule']);
+    },
+  );
 
-  it('reports a failed apply callback as 200 with warning, still redacted', async () => {
-    writeFileSync(
-      configPath,
-      JSON.stringify({ ...baseConfig, api: { apiKey: 'api-secret' } }),
-    );
-    onConfigApply.mockRejectedValueOnce(new Error('reload failed'));
-    const res = await post({ patch: {} });
-    expect(res.statusCode).toBe(200);
-    const body = res.json() as { warning: string; config: object };
-    // jeeves 0.11 sends a fixed warning; the error text goes to the log.
-    expect(body.warning).toBe(
-      'The config was written but could not be applied.',
-    );
-    expect(res.body).not.toContain('reload failed');
-    expect(body.config).not.toHaveProperty('api');
-    expect(res.body).not.toContain('api-secret');
-  });
+  it(
+    'rejects a patch that makes the merged config invalid',
+    {
+      meta: {
+        harm: 'outage',
+        catches:
+          'An invalid setting is saved, so the service cannot start again.',
+      },
+    },
+    async () => {
+      const res = await post({ patch: { embedding: { dimensions: 'three' } } });
+      expect(res.statusCode).toBe(400);
+      expect(readConfig()).toEqual(baseConfig);
+      expect(onConfigApply).not.toHaveBeenCalled();
+    },
+  );
 
-  it('replace: true validates the patch on its own', async () => {
-    const res = await post({ patch: {}, replace: true });
-    expect(res.statusCode).toBe(400);
-    expect(readConfig()).toEqual(baseConfig);
-  });
+  it(
+    'never echoes secrets: the returned config is allow-listed like GET /config',
+    {
+      meta: {
+        harm: 'secrets',
+        catches: 'The reply to a config change shows the keys in the config.',
+      },
+    },
+    async () => {
+      writeFileSync(
+        configPath,
+        JSON.stringify({
+          ...baseConfig,
+          embedding: { ...baseConfig.embedding, apiKey: 'embed-secret' },
+          api: { apiKey: 'api-secret' },
+          vcs: { defaultAccessToken: 'vcs-secret' },
+          sources: {
+            app: {
+              url: 'http://x/{id}',
+              headers: { Authorization: 'Bearer source-secret' },
+            },
+          },
+        }),
+      );
+      const res = await post({ patch: { watch: { debounceMs: 250 } } });
+      expect(res.statusCode).toBe(200);
+      const body = res.json() as { applied: boolean; config: object };
+      expect(body.applied).toBe(true);
+      for (const key of Object.keys(body.config)) {
+        expect(PUBLIC_CONFIG_KEYS).toContain(key);
+      }
+      for (const key of ['api', 'sources', 'embedding', 'vectorStore']) {
+        expect(body.config).not.toHaveProperty(key);
+      }
+      expect(body.config).toMatchObject({ watch: { debounceMs: 250 } });
+      expect(res.body).not.toMatch(/secret/);
+    },
+  );
+
+  it(
+    'reports a failed apply callback as 200 with warning, still redacted',
+    {
+      meta: {
+        harm: 'silent-failure',
+        catches:
+          'A saved setting that could not be applied is reported as applied.',
+      },
+    },
+    async () => {
+      writeFileSync(
+        configPath,
+        JSON.stringify({ ...baseConfig, api: { apiKey: 'api-secret' } }),
+      );
+      onConfigApply.mockRejectedValueOnce(new Error('reload failed'));
+      const res = await post({ patch: {} });
+      expect(res.statusCode).toBe(200);
+      const body = res.json() as { warning: string; config: object };
+      // jeeves 0.11 sends a fixed warning; the error text goes to the log.
+      expect(body.warning).toBe(
+        'The config was written but could not be applied.',
+      );
+      expect(res.body).not.toContain('reload failed');
+      expect(body.config).not.toHaveProperty('api');
+      expect(res.body).not.toContain('api-secret');
+    },
+  );
 });

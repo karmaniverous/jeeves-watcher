@@ -1,6 +1,6 @@
 /**
  * @module rules/schemaMerge
- * Merges schema references into a resolved property schema with set extraction and type coercion.
+ * Merges schema references into a resolved property schema with type coercion.
  */
 
 import { readFileSync } from 'node:fs';
@@ -154,30 +154,6 @@ export function mergeSchemas(
 
   return merged;
 }
-
-/**
- * Extract set values from a resolved schema.
- * Returns a flat object of property names to set templates.
- *
- * @param schema - Resolved schema.
- * @returns Set templates keyed by property name.
- */
-export function extractSetValues(
-  schema: ResolvedSchema,
-): Record<string, string | unknown[]> {
-  const setValues: Record<string, string | unknown[]> = {};
-
-  for (const [propName, propDef] of Object.entries(schema.properties)) {
-    const setVal = propDef.set;
-    if (setVal !== undefined) {
-      setValues[propName] = setVal;
-    }
-  }
-
-  return setValues;
-}
-
-export { coerceType } from './coerceType';
 
 /**
  * Resolve set templates against file attributes and coerce to declared types.

@@ -15,7 +15,6 @@ import {
   isCollection,
   isScalar,
   type Scalar,
-  type ScalarTag,
   type Tags,
   visit,
 } from 'yaml';
@@ -48,7 +47,7 @@ const MERGE = 'tag:yaml.org,2002:merge';
 /** Write strings, numbers, timestamps and `<<` as js-yaml does. */
 function customTags(tags: Tags): Tags {
   return tags.map((tag) => {
-    if (typeof tag === 'string') return tag;
+    if (typeof tag === 'string' || tag.collection) return tag;
     if (tag.tag === STR)
       return {
         ...tag,
@@ -61,20 +60,19 @@ function customTags(tags: Tags): Tags {
             looksTyped: looksTyped(value),
           });
         },
-      } as ScalarTag;
+      };
     if (NUMBER.includes(tag.tag))
       return {
         ...tag,
         stringify: (item: Scalar) => writeNumber(Number(item.value)),
-      } as ScalarTag;
+      };
     // A `<<` key is a string, quoted as js-yaml quotes it.
-    if (tag.tag === MERGE)
-      return { ...tag, stringify: () => "'<<'" } as ScalarTag;
+    if (tag.tag === MERGE) return { ...tag, stringify: () => "'<<'" };
     if (tag.tag === TIMESTAMP)
       return {
         ...tag,
         stringify: (item: Scalar) => (item.value as Date).toISOString(),
-      } as ScalarTag;
+      };
     return tag;
   });
 }

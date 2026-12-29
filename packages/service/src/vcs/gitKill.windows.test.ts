@@ -1,8 +1,3 @@
-/**
- * @module vcs/gitKill.windows.test
- * Windows only (D79): a 20,000-file `git add` killed by its timeout leaves no running git.exe and no `index.lock`. Runs on the Windows CI runner.
- */
-
 import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -49,15 +44,26 @@ describe.runIf(process.platform === 'win32')('git kill on Windows', () => {
     });
   });
 
-  it('kills a timed-out 20,000-file add: no git.exe left, no index.lock', async () => {
-    const error: unknown = await gitAdd(repo, paths, { timeoutMs: 300 }).catch(
-      (e: unknown) => e,
-    );
+  it(
+    'kills a timed-out 20,000-file add: no git.exe left, no index.lock',
+    {
+      meta: {
+        harm: 'outage',
+        catches:
+          'On Windows a git command that timed out keeps running and blocks the repository.',
+      },
+      timeout: 120_000,
+    },
+    async () => {
+      const error: unknown = await gitAdd(repo, paths, {
+        timeoutMs: 300,
+      }).catch((e: unknown) => e);
 
-    expect(isGitTimeout(error)).toBe(true);
-    const { pid } = error as GitTimeoutError;
-    expect(pid).toBeTypeOf('number');
-    expect(isRunning(pid ?? -1)).toBe(false);
-    await expect(stat(join(repo, '.git', 'index.lock'))).rejects.toThrow();
-  }, 120_000);
+      expect(isGitTimeout(error)).toBe(true);
+      const { pid } = error as GitTimeoutError;
+      expect(pid).toBeTypeOf('number');
+      expect(isRunning(pid ?? -1)).toBe(false);
+      await expect(stat(join(repo, '.git', 'index.lock'))).rejects.toThrow();
+    },
+  );
 });

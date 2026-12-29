@@ -231,33 +231,3 @@ export async function ensureSettledCollection(
   await store.ensureCollection();
   await store.whenSystemIndexesSettled();
 }
-
-/** One entry of Qdrant's `payload_schema`. */
-export interface PayloadSchemaEntry {
-  /** Index type, e.g. `keyword`. */
-  data_type: string;
-  /** Index parameters, e.g. `{ type: 'keyword', is_tenant: true }`. */
-  params?: Record<string, unknown>;
-}
-
-/**
- * Read a collection's payload index schema straight from Qdrant's REST API
- * (bypassing the client under test).
- *
- * @param name - Collection name.
- * @returns Field name to index info.
- */
-export async function getPayloadSchema(
-  name: string,
-): Promise<Record<string, PayloadSchemaEntry>> {
-  const res = await fetch(`${qdrantUrl()}/collections/${name}`, {
-    headers: qdrantHeaders(),
-  });
-  if (!res.ok) {
-    throw new Error(`GET collection ${name} failed: ${String(res.status)}`);
-  }
-  const body = (await res.json()) as {
-    result: { payload_schema: Record<string, PayloadSchemaEntry> };
-  };
-  return body.result.payload_schema;
-}

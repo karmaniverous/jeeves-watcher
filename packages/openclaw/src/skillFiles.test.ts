@@ -1,31 +1,40 @@
+/**
+ * @module skillFiles.test
+ * That the skill the build writes can be loaded from the folder the manifest names. Writes to a temporary directory.
+ */
+
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { validateSkillFrontmatter } from '@karmaniverous/jeeves';
+import { WATCHER_SKILL } from '@karmaniverous/jeeves-watcher-core';
+import { afterEach, expect, it } from 'vitest';
 
-import { SKILL_DIR, writeSkill } from './skillFiles.js';
+import { writeSkill } from './skillFiles.js';
 
-const manifest = JSON.parse(
-  readFileSync(new URL('../openclaw.plugin.json', import.meta.url), 'utf8'),
-) as { skills: string[] };
-
-let dir: string | undefined;
+const root = mkdtempSync(join(tmpdir(), 'watcher-skill-'));
 
 afterEach(() => {
-  if (dir) rmSync(dir, { recursive: true, force: true });
-  dir = undefined;
+  rmSync(root, { recursive: true, force: true });
 });
 
-describe('writeSkill', () => {
-  it('writes the skill verbatim to <dist>/skills/jeeves-watcher/SKILL.md', () => {
-    dir = mkdtempSync(join(tmpdir(), 'watcher-skill-'));
-    const file = writeSkill(dir, '---\nname: x\n---\n# X\n');
-    expect(file).toBe(join(dir, 'skills', 'jeeves-watcher', 'SKILL.md'));
-    expect(readFileSync(file, 'utf8')).toBe('---\nname: x\n---\n# X\n');
-  });
-
-  it('targets the folder the manifest lists', () => {
-    expect(manifest.skills).toEqual([`dist/${SKILL_DIR}`]);
-  });
-});
+it(
+  'writes a loadable skill where the manifest says it is',
+  {
+    meta: {
+      harm: 'silent-failure',
+      catches:
+        'The skill has a broken header or is in the wrong folder, so the agent works without it.',
+    },
+  },
+  () => {
+    writeSkill(join(root, 'dist'), WATCHER_SKILL);
+    const { skills } = JSON.parse(
+      readFileSync(new URL('../openclaw.plugin.json', import.meta.url), 'utf8'),
+    ) as { skills: string[] };
+    expect(skills).toHaveLength(1);
+    const text = readFileSync(join(root, skills[0], 'SKILL.md'), 'utf8');
+    expect(validateSkillFrontmatter(text).name).toBe('jeeves-watcher');
+  },
+);

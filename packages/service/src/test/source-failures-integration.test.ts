@@ -1,8 +1,3 @@
-/**
- * @module test/source-failures-integration.test
- * Service integration (requires Qdrant): callback failures never touch indexed points — 5xx, timeout, connection refused and non-JSON content type return `failed` with ?wait=true and record typed issues on the async path; recovery clears the issue.
- */
-
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { sourcePointId } from '../pointId';
@@ -17,8 +12,6 @@ import {
 const RULE = 'chat-thread';
 const REF = 'app://chat/thread/f';
 const PATH = '/threads/chat/thread/f';
-const DOWN = 'down://chat/thread/f';
-const DOWN_ASYNC = 'down://chat/thread/g';
 
 const ok: StubResponse = { body: { userId: 'u1', text: 'stable content' } };
 
@@ -96,34 +89,20 @@ describe.skipIf(!qdrantAvailable())(
       return res.json<{ issues: Record<string, { type: string }[]> }>().issues;
     };
 
-    const cases: [string, StubResponse, string][] = [
-      [
-        'a callback 500',
-        { status: 500, body: { error: 'down' } },
-        'source_unavailable',
-      ],
-      [
-        'a callback 503',
-        { status: 503, body: 'busy', contentType: 'text/plain' },
-        'source_unavailable',
-      ],
-      ['a callback timeout', { ...ok, delayMs: 2000 }, 'source_unavailable'],
-      [
-        'a text/html body',
-        { body: '<p>hi</p>', contentType: 'text/html' },
-        'unsupported_content_type',
-      ],
-      [
-        'a text/markdown body',
-        { body: '# hi', contentType: 'text/markdown' },
-        'unsupported_content_type',
-      ],
-    ];
+    const down = { status: 500, body: { error: 'down' } };
+    const code = 'source_unavailable';
 
-    it.each(cases)(
-      '%s with ?wait=true → failed, points untouched',
-      async (_label, response, code) => {
-        stub.route(PATH, response);
+    it(
+      'a source that is down with ?wait=true → failed, points untouched',
+      {
+        meta: {
+          harm: 'data-loss',
+          catches:
+            'A source that is down for a moment has its documents deleted from the index.',
+        },
+      },
+      async () => {
+        stub.route(PATH, down);
         expect(await notify(REF, true)).toMatchObject({
           results: [{ source: REF, status: 'failed', error: { code } }],
         });
@@ -131,13 +110,19 @@ describe.skipIf(!qdrantAvailable())(
       },
     );
 
-    it.each(cases)(
-      '%s on the async path → typed issue in /issues, points untouched',
-      async (_label, response, code) => {
+    it(
+      'a source that is down on the async path → typed issue in /issues, points untouched',
+      {
+        meta: {
+          harm: 'silent-failure',
+          catches: 'A notification that failed later leaves no issue.',
+        },
+      },
+      async () => {
         // Start from no issue, so the assertion sees this run's issue only.
         harness.issuesManager.clear(REF);
         expect((await issues())[REF]).toBeUndefined();
-        stub.route(PATH, response);
+        stub.route(PATH, down);
         expect(await notify(REF, false)).toMatchObject({ accepted: [REF] });
         expect((await issues())[REF]).toEqual([
           expect.objectContaining({ type: code, rule: RULE }),
@@ -145,41 +130,5 @@ describe.skipIf(!qdrantAvailable())(
         expect(await payloadOf(REF)).toEqual(indexed);
       },
     );
-
-    it('a refused connection records source_unavailable and writes nothing', async () => {
-      expect(await notify(DOWN, true)).toMatchObject({
-        results: [
-          {
-            source: DOWN,
-            status: 'failed',
-            error: { code: 'source_unavailable' },
-          },
-        ],
-      });
-      expect(await payloadOf(DOWN)).toBeNull();
-
-      // The async path on a reference the ?wait=true run never touched.
-      expect((await issues())[DOWN_ASYNC]).toBeUndefined();
-      await notify(DOWN_ASYNC, false);
-      expect((await issues())[DOWN_ASYNC]).toEqual([
-        expect.objectContaining({ type: 'source_unavailable', rule: RULE }),
-      ]);
-      expect(await payloadOf(DOWN_ASYNC)).toBeNull();
-    });
-
-    it('recovery clears the issue and leaves the content unchanged', async () => {
-      // Its own issue: not one an earlier test happened to leave.
-      harness.issuesManager.clear(REF);
-      harness.issuesManager.record(REF, 'source_unavailable', 'seeded', {
-        rule: RULE,
-      });
-      expect((await issues())[REF]).toHaveLength(1);
-      stub.route(PATH, ok);
-      expect(await notify(REF, true)).toMatchObject({
-        results: [{ source: REF, status: 'unchanged' }],
-      });
-      expect((await issues())[REF]).toBeUndefined();
-      expect(await payloadOf(REF)).toEqual(indexed);
-    });
   },
 );

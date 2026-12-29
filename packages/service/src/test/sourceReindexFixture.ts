@@ -1,6 +1,6 @@
 /**
  * @module test/sourceReindexFixture
- * Unit-test fixture for source reindex: an in-memory vector store (point map; scroll honours only the chunk-0 source-discovery filter, other filters return every point: real Qdrant filtering is covered by reindex-sources-integration.test.ts), in-memory issues, a scripted source retriever, a real DocumentProcessor and a notify queue over it, stopped when the test finishes. Call inside a test. No I/O.
+ * Unit-test fixture for source reindex: an in-memory vector store (point map; scroll gives one point a page and honours only the chunk-0 source-discovery filter, other filters return every point), in-memory issues, a scripted source retriever, a real DocumentProcessor and a notify queue over it, stopped when the test finishes. Call inside a test. No I/O.
  */
 
 import pino from 'pino';
@@ -11,11 +11,12 @@ import { createNotifyQueue } from '../app/sources';
 import type { InferenceRule } from '../config/types';
 import type { IssuesManager } from '../issues';
 import type { IssueRecord } from '../issues/types';
-import { pointId } from '../pointId';
 import { DocumentProcessor } from '../processor';
 import { compileRules } from '../rules';
 import type { SourceRetrievalResult, SourceRetriever } from '../sources';
 import type { VectorStoreClient } from '../vectorStore';
+import { onePointPage } from './onePointPages';
+import { stub } from './stub';
 
 /** The designated rule used by the fixture (no template: JSON is embedded). */
 export const RULE = 'chat';
@@ -91,12 +92,12 @@ function memoryVectorStore() {
       }
       return Promise.resolve();
     }),
-    scrollPage: vi.fn((filter?: unknown) => {
+    scrollPage: vi.fn((filter?: unknown, _limit?: number, cursor?: number) => {
       const all = [...points.values()];
       const selected = isSourceDiscovery(filter)
         ? all.filter((p) => p.payload.chunk_index === 0 && p.payload.source)
         : all;
-      return Promise.resolve({ points: selected, nextCursor: undefined });
+      return Promise.resolve(onePointPage(selected, cursor));
     }),
   };
 }
@@ -161,10 +162,10 @@ export function sourceReindexFixture(responses: Responses) {
   const processor = new DocumentProcessor({
     config: { chunkSize: 1000, chunkOverlap: 0 },
     embeddingProvider: { dimensions: 1, embed },
-    vectorStore: store as unknown as VectorStoreClient,
+    vectorStore: stub<VectorStoreClient>(store),
     compiledRules: chatRules(),
     logger,
-    issuesManager: issues as unknown as IssuesManager,
+    issuesManager: stub<IssuesManager>(issues),
     sourceRetriever: retriever,
   });
   const sourceQueue = createNotifyQueue(
@@ -176,15 +177,15 @@ export function sourceReindexFixture(responses: Responses) {
   // Never leave a started queue behind the test that built it.
   onTestFinished(() => sourceQueue.stop());
   const deps: ExecuteReindexDeps = {
-    config: {
+    config: stub<ExecuteReindexDeps['config']>({
       watch: { paths: ['src/**'], ignored: [] },
       vectorStore: { url: 'http://localhost', collectionName: 't' },
       reindex: { concurrency: 4 },
-    } as unknown as ExecuteReindexDeps['config'],
+    }),
     processor,
     logger,
     issuesManager: issues,
-    vectorStore: store as unknown as VectorStoreClient,
+    vectorStore: stub<VectorStoreClient>(store),
     sourceQueue,
     includeSources: true,
   };
@@ -207,21 +208,4 @@ export function sourceReindexFixture(responses: Responses) {
     index,
     sourceQueue,
   };
-}
-
-/**
- * Seed a stored file point.
- *
- * @param store - The fixture store.
- * @param filePath - File path.
- */
-export function seedFile(
-  store: { points: Map<string, StoredPoint> },
-  filePath: string,
-): void {
-  const id = pointId(filePath, 0);
-  store.points.set(id, {
-    id,
-    payload: { file_path: filePath, chunk_index: 0, total_chunks: 1 },
-  });
 }

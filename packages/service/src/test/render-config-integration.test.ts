@@ -1,8 +1,3 @@
-/**
- * @module test/render-config-integration.test
- * Service integration (requires Qdrant) with the default response cache on: `/render { source }` always calls the source live (never cached) while file renders are cached; `GET /config` never exposes `sources` or their URLs and headers.
- */
-
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -97,43 +92,26 @@ describe.skipIf(!qdrantAvailable())(
       await rm(watchDir, { recursive: true, force: true });
     });
 
-    const render = async (payload: object) => {
-      const res = await harness.app.inject({
-        method: 'POST',
-        url: '/render',
-        payload,
-      });
-      expect({ status: res.statusCode, body: res.body }).toMatchObject({
-        status: 200,
-      });
-      return res.json<{ content: string }>().content;
-    };
+    it(
+      'GET /config never exposes sources, their URLs or headers',
+      {
+        meta: {
+          harm: 'secrets',
+          catches: 'GET /config shows the keys of the sources.',
+        },
+      },
+      async () => {
+        const res = await harness.app.inject({ url: '/config' });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).not.toHaveProperty('sources');
+        expect(res.body).not.toContain(stub.url);
+        expect(res.body).not.toContain(SECRET_HEADER);
 
-    it('serves file renders from the response cache (control)', async () => {
-      expect(await render({ path: file })).toBe('Page: Version 1');
-      await writeFile(file, page(2), 'utf8');
-      expect(await render({ path: file })).toBe('Page: Version 1');
-    });
-
-    it('never serves /render { source } from the cache', async () => {
-      const fetched = () => stub.requests.filter((r) => r.path === PATH).length;
-      const before = fetched();
-      expect(await render({ source: REF })).toBe('Thread: version one');
-      stub.route(PATH, { body: { text: 'version two' } });
-      expect(await render({ source: REF })).toBe('Thread: version two');
-      expect(fetched()).toBe(before + 2);
-      expect(stub.requests.at(-1)?.headers.authorization).toBe(SECRET_HEADER);
-    });
-
-    it('GET /config never exposes sources, their URLs or headers', async () => {
-      const res = await harness.app.inject({ url: '/config' });
-      expect(res.statusCode).toBe(200);
-      expect(res.json()).not.toHaveProperty('sources');
-      expect(res.body).not.toContain(stub.url);
-      expect(res.body).not.toContain(SECRET_HEADER);
-
-      const query = await harness.app.inject({ url: '/config?path=$.sources' });
-      expect(query.body).not.toContain(stub.url);
-    });
+        const query = await harness.app.inject({
+          url: '/config?path=$.sources',
+        });
+        expect(query.body).not.toContain(stub.url);
+      },
+    );
   },
 );

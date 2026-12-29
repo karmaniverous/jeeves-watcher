@@ -222,7 +222,7 @@ feat: add openai embedding provider
 
 ## How the Test Infrastructure Works
 
-The test suite is intentionally integration-heavy.
+Tests of the vector store and the pipeline run against the real thing.
 
 - **Real Qdrant**: `VectorStoreClient` uses `@qdrant/js-client-rest` against the throwaway Qdrant started by the global setup (or the instance named by `QDRANT_URL`).
 - **Temp files**: tests write real files to a temp watched directory.
@@ -234,8 +234,7 @@ The test suite is intentionally integration-heavy.
 **Vitest projects** (`packages/service/vitest.config.ts`; `npm test` runs them in this order):
 
 - `unit`: everything not below, fully parallel.
-- `io`: every test bound by real git or a real Qdrant (`IO_TESTS`: the Qdrant integration suites, the VCS layer, the VCS API handlers, the wire app), a few files at a time, so their subprocess and HTTP calls never queue behind CPU-bound files. A new test that spawns git or uses the Qdrant harness must match `IO_TESTS`; `src/test/testProjects.test.ts` fails otherwise.
-- `heavy`: the spec-sized scale tests (`*.heavy.test.ts`), one file at a time.
+- `io`: every test bound by real git or a real Qdrant (`IO_TESTS`: the Qdrant integration suites, the VCS layer, the VCS API handlers and the few others named there), a few files at a time, so their subprocess and HTTP calls never queue behind CPU-bound files. A new test that spawns git or uses the Qdrant harness must match `IO_TESTS`.
 
 Start points:
 

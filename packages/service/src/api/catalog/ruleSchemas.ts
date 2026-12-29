@@ -19,6 +19,12 @@ export function isFacetProperty(prop: ResolvedProperty): boolean {
   return prop.uiHint !== undefined || prop.enum !== undefined;
 }
 
+/** The parts of the config that rule names and schemas are read from. */
+export type RuleSchemaConfig = Pick<
+  JeevesWatcherConfig,
+  'inferenceRules' | 'schemas'
+>;
+
 /** One rule's resolved schema properties. */
 export interface RuleSchema {
   /** Rule name. */
@@ -59,7 +65,7 @@ function hashRules(rules: RuleList): string {
  */
 export function resolveRuleSchemas(
   rules: RuleList,
-  config: JeevesWatcherConfig,
+  config: RuleSchemaConfig,
   configDir: string,
 ): RuleSchema[] {
   const options = { globalSchemas: config.schemas, configDir };
@@ -88,7 +94,7 @@ export function resolveRuleSchemas(
 export function createRuleSchemas(
   configDir: string,
 ): (
-  config: JeevesWatcherConfig,
+  config: RuleSchemaConfig,
   virtualRules?: Record<string, InferenceRule[]>,
 ) => RuleSchemas {
   let cached: { key: string; schemas: RuleSchemas } | undefined;
@@ -151,7 +157,7 @@ export function requireResolved(schemas: RuleSchema[]): RuleSchema[] {
  * @returns The rule names.
  */
 export function heldRuleNames(
-  config: JeevesWatcherConfig,
+  config: RuleSchemaConfig,
   virtualRules: Record<string, InferenceRule[]> = {},
 ): Set<string> {
   return new Set([

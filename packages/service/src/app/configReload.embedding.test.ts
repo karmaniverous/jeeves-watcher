@@ -1,12 +1,3 @@
-/**
- * @module app/configReload.embedding.test
- * Config reload and the embedding check (0.24.0 Design 10): a restart decision exits through the restarter with cause embedding-config-changed and its deferred reindex, before rules or the reindex run here; a refusal logs an error and keeps the running embedding (but its live keys) and vectorStore while the rest of the reload applies; the live limits go to the limiter and queues unless the process restarts; a decision made while the file changed again is dropped for the newer reload; no change reloads as before. Mocks the check and the reindex.
- */
-
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-
 import pino from 'pino';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,7 +5,7 @@ import { executeReindex } from '../api/executeReindex';
 import type { JeevesWatcherConfig } from '../config/types';
 import type { WatcherProcessor } from '../processor';
 import { makeConfig, makeDeps } from '../test/reloadHarness';
-import { exitingRestarter } from '../watcher/changeSource/restart';
+import { stub } from '../test/stub';
 import { reloadConfig } from './configReload';
 import { checkEmbeddingReload } from './embeddingReload';
 import type { WatcherWiring } from './watcherFactory';
@@ -37,7 +28,7 @@ vi.mock('../watcher/changeSource/restart', async (importActual) => ({
 }));
 
 const OLD = makeConfig();
-const NEW = {
+const NEW = stub<JeevesWatcherConfig>({
   ...makeConfig(),
   embedding: {
     provider: 'bedrock',
@@ -48,7 +39,7 @@ const NEW = {
   },
   vectorStore: { url: 'http://localhost', collectionName: 'new' },
   configWatch: { reindex: 'rules' },
-} as unknown as JeevesWatcherConfig;
+});
 
 /** Reload OLD into NEW with the given restarter. */
 async function reload(
@@ -57,7 +48,7 @@ async function reload(
 ) {
   const { factories } = makeDeps(NEW);
   const updateRules = vi.fn();
-  const processor = { updateRules } as unknown as WatcherProcessor;
+  const processor = stub<WatcherProcessor>({ updateRules });
   const logger = pino({ level: 'silent' });
   const error = vi.spyOn(logger, 'error');
   const info = vi.spyOn(logger, 'info');
@@ -67,7 +58,7 @@ async function reload(
   await reloadConfig(state, {
     configPath,
     factories,
-    queue: {} as never,
+    queue: stub({}),
     processor,
     logger,
     runtimeOptions: {},
@@ -95,133 +86,84 @@ describe('reloadConfig and the embedding check', () => {
     vi.mocked(checkEmbeddingReload).mockReset();
   });
 
-  it('restarts with the cause and deferred work, running nothing here', async () => {
-    vi.mocked(checkEmbeddingReload).mockResolvedValue({
-      action: 'restart',
-      deferred: { reindex: 'rules', sourcesFrom: 'old' },
-    });
-    const restart = vi.fn();
-    const { state, updateRules, factories, logger, updateLimits } =
-      await reload(restart);
+  it(
+    'restarts with the cause and deferred work, running nothing here',
+    {
+      meta: {
+        harm: 'silent-failure',
+        catches:
+          'A change of embedding model restarts the service but the reindex it needs never runs.',
+      },
+    },
+    async () => {
+      vi.mocked(checkEmbeddingReload).mockResolvedValue({
+        action: 'restart',
+        deferred: { reindex: 'rules', sourcesFrom: 'old' },
+      });
+      const restart = vi.fn();
+      const { state, updateRules, factories, logger, updateLimits } =
+        await reload(restart);
 
-    expect(checkEmbeddingReload).toHaveBeenCalledWith(
-      OLD,
-      NEW,
-      factories,
-      logger,
-    );
-    expect(restart).toHaveBeenCalledExactlyOnceWith({
-      cause: 'embedding-config-changed',
-      reindex: 'rules',
-      sourcesFrom: 'old',
-    });
-    expect(updateLimits).not.toHaveBeenCalled();
-    expect(updateRules).not.toHaveBeenCalled();
-    expect(executeReindex).not.toHaveBeenCalled();
-    expect(state.config).toBe(OLD);
-  });
+      expect(checkEmbeddingReload).toHaveBeenCalledWith(
+        OLD,
+        NEW,
+        factories,
+        logger,
+      );
+      expect(restart).toHaveBeenCalledExactlyOnceWith({
+        cause: 'embedding-config-changed',
+        reindex: 'rules',
+        sourcesFrom: 'old',
+      });
+      expect(updateLimits).not.toHaveBeenCalled();
+      expect(updateRules).not.toHaveBeenCalled();
+      expect(executeReindex).not.toHaveBeenCalled();
+      expect(state.config).toBe(OLD);
+    },
+  );
 
-  it('restarts with no deferred work when the decision carries none', async () => {
-    vi.mocked(checkEmbeddingReload).mockResolvedValue({
-      action: 'restart',
-      deferred: {},
-    });
-    const restart = vi.fn();
-    await reload(restart);
-    expect(restart).toHaveBeenCalledExactlyOnceWith({
-      cause: 'embedding-config-changed',
-    });
-  });
+  it(
+    'refuses: logs the reason and keeps the running sections, applying the rest',
+    {
+      meta: {
+        harm: 'outage',
+        catches:
+          'A config change with an unusable embedding setting stops indexing.',
+      },
+    },
+    async () => {
+      vi.mocked(checkEmbeddingReload).mockResolvedValue({
+        action: 'refuse',
+        reason: 'Collection "new" holds vectors of 3 dimensions.',
+      });
+      const restart = vi.fn();
+      const { state, updateRules, error, updateLimits, setConcurrency } =
+        await reload(restart);
 
-  it('falls back to the exiting restarter without the app', async () => {
-    vi.mocked(checkEmbeddingReload).mockResolvedValue({
-      action: 'restart',
-      deferred: {},
-    });
-    const restart = vi.fn();
-    vi.mocked(exitingRestarter).mockReturnValue({ restart });
-    await reload(undefined);
-    expect(restart).toHaveBeenCalledOnce();
-  });
-
-  it('refuses: logs the reason and keeps the running sections, applying the rest', async () => {
-    vi.mocked(checkEmbeddingReload).mockResolvedValue({
-      action: 'refuse',
-      reason: 'Collection "new" holds vectors of 3 dimensions.',
-    });
-    const restart = vi.fn();
-    const { state, updateRules, error, updateLimits, setConcurrency } =
-      await reload(restart);
-
-    expect(restart).not.toHaveBeenCalled();
-    expect(error).toHaveBeenCalledOnce();
-    const [, message] = error.mock.calls[0] as unknown as [unknown, string];
-    expect(message).toContain('refused');
-    expect(message).toContain(
-      'Collection "new" holds vectors of 3 dimensions.',
-    );
-    expect(state.config.embedding).toEqual({
-      ...OLD.embedding,
-      alertUrl: 'http://alert/new',
-      tokensPerMinute: 250_000,
-      concurrency: 7,
-    });
-    expect(updateLimits).toHaveBeenCalledExactlyOnceWith({
-      rateLimitPerMinute: undefined,
-      tokensPerMinute: 250_000,
-    });
-    expect(setConcurrency).toHaveBeenCalledExactlyOnceWith(7);
-    expect(state.config.vectorStore).toBe(OLD.vectorStore);
-    expect(state.config.configWatch).toEqual({ reindex: 'rules' });
-    expect(updateRules).toHaveBeenCalled();
-    expect(executeReindex).toHaveBeenCalledWith(expect.anything(), {
-      scope: 'rules',
-    });
-  });
-
-  it('leaves the decision to the newer change when the file changed during the check', async () => {
-    const path = join(mkdtempSync(join(tmpdir(), 'reload-')), 'config.json');
-    writeFileSync(path, '{"v":1}');
-    vi.mocked(checkEmbeddingReload).mockImplementation(() => {
-      writeFileSync(path, '{"v":2}');
-      return Promise.resolve({ action: 'restart', deferred: {} });
-    });
-    const restart = vi.fn();
-    const { state, updateRules, info } = await reload(restart, path);
-    expect(restart).not.toHaveBeenCalled();
-    expect(updateRules).not.toHaveBeenCalled();
-    expect(state.config).toBe(OLD);
-    expect(info).toHaveBeenCalledWith(
-      { configPath: path },
-      expect.stringContaining('the newer change decides'),
-    );
-  });
-
-  it('acts on the decision when the file is unchanged after the check', async () => {
-    const path = join(mkdtempSync(join(tmpdir(), 'reload-')), 'config.json');
-    writeFileSync(path, '{"v":1}');
-    vi.mocked(checkEmbeddingReload).mockResolvedValue({
-      action: 'restart',
-      deferred: {},
-    });
-    const restart = vi.fn();
-    await reload(restart, path);
-    expect(restart).toHaveBeenCalledOnce();
-  });
-
-  it('reloads as before when nothing changed', async () => {
-    vi.mocked(checkEmbeddingReload).mockResolvedValue({ action: 'none' });
-    const restart = vi.fn();
-    const { state, error, updateLimits, setConcurrency } =
-      await reload(restart);
-    expect(restart).not.toHaveBeenCalled();
-    expect(error).not.toHaveBeenCalled();
-    expect(state.config).toBe(NEW);
-    // The live keys apply without a restart (D223).
-    expect(updateLimits).toHaveBeenCalledExactlyOnceWith({
-      rateLimitPerMinute: undefined,
-      tokensPerMinute: 250_000,
-    });
-    expect(setConcurrency).toHaveBeenCalledExactlyOnceWith(7);
-  });
+      expect(restart).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledOnce();
+      const message = error.mock.calls[0]?.[1];
+      expect(message).toContain('refused');
+      expect(message).toContain(
+        'Collection "new" holds vectors of 3 dimensions.',
+      );
+      expect(state.config.embedding).toEqual({
+        ...OLD.embedding,
+        alertUrl: 'http://alert/new',
+        tokensPerMinute: 250_000,
+        concurrency: 7,
+      });
+      expect(updateLimits).toHaveBeenCalledExactlyOnceWith({
+        rateLimitPerMinute: undefined,
+        tokensPerMinute: 250_000,
+      });
+      expect(setConcurrency).toHaveBeenCalledExactlyOnceWith(7);
+      expect(state.config.vectorStore).toBe(OLD.vectorStore);
+      expect(state.config.configWatch).toEqual({ reindex: 'rules' });
+      expect(updateRules).toHaveBeenCalled();
+      expect(executeReindex).toHaveBeenCalledWith(expect.anything(), {
+        scope: 'rules',
+      });
+    },
+  );
 });

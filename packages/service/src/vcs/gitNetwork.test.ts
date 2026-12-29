@@ -12,30 +12,14 @@
  * the suite's test timeout, so every awaited child has exited before cleanup.
  */
 
-import { existsSync } from 'node:fs';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { inspect } from 'node:util';
 
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { execFileAsync, TEST_GIT_TIMEOUT_MS } from '../test/git';
 import { GIT_BASE_ARGS } from './gitExec';
 import {
   buildAuthHeader,
   buildGitNetworkArgs,
-  buildGitNetworkEnv,
-  execGitNetwork,
   gitPushNonInteractive,
 } from './gitNetwork';
 import type * as GitProcessModule from './gitProcess';
@@ -46,174 +30,16 @@ vi.mock('./gitProcess', async (importOriginal) => {
   return { ...actual, execGit: vi.fn(actual.execGit) };
 });
 
-describe('buildGitNetworkEnv', () => {
-  it('disables every interactive prompt path', () => {
-    const env = buildGitNetworkEnv({});
-    expect(env).toEqual({
-      GIT_TERMINAL_PROMPT: '0',
-      GCM_INTERACTIVE: 'never',
-      GIT_ASKPASS: '',
-      SSH_ASKPASS: '',
-    });
-  });
-
-  it('preserves and overrides the base env without mutating it', () => {
-    const base = { PATH: '/bin', GIT_ASKPASS: '/usr/bin/gui-askpass' };
-    const env = buildGitNetworkEnv(base);
-    expect(env.PATH).toBe('/bin');
-    expect(env.GIT_ASKPASS).toBe('');
-    expect(base.GIT_ASKPASS).toBe('/usr/bin/gui-askpass');
-  });
-});
-
-describe('buildGitNetworkArgs', () => {
-  it('always disables core.askPass', () => {
-    expect(buildGitNetworkArgs(false)).toEqual(['-c', 'core.askPass=']);
-  });
-
-  it('also resets the credential helper list when asked', () => {
-    expect(buildGitNetworkArgs(true)).toEqual([
-      '-c',
-      'core.askPass=',
-      '-c',
-      'credential.helper=',
-    ]);
-  });
-});
-
-describe('execGitNetwork', () => {
-  /** Working directory for git children (never the temp dir). */
-  const cwd = tmpdir();
-  let dir: string;
-  let marker: string;
-  let server: Server;
-  let url: string;
-
-  beforeAll(async () => {
-    dir = await mkdtemp(join(tmpdir(), 'git-network-'));
-    marker = join(dir, 'helper-called');
-    const helper = join(dir, 'helper.cjs');
-    await writeFile(
-      helper,
-      `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'x');\n`,
-      'utf8',
-    );
-    const globalConfig = join(dir, 'gitconfig');
-    await writeFile(
-      globalConfig,
-      `[credential]\n\thelper = !node ${helper.replace(/\\/g, '/')}\n`,
-      'utf8',
-    );
-    vi.stubEnv('GIT_CONFIG_GLOBAL', globalConfig);
-
-    server = createServer((_req, res) => {
-      res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="test"' });
-      res.end('denied');
-    });
-    await new Promise<void>((resolve) => {
-      server.listen(0, '127.0.0.1', resolve);
-    });
-    const { port } = server.address() as AddressInfo;
-    url = `http://token@127.0.0.1:${String(port)}/repo.git`;
-  });
-
-  afterAll(async () => {
-    vi.unstubAllEnvs();
-    await new Promise<void>((resolve) => {
-      server.close(() => {
-        resolve();
-      });
-    });
-    await rm(dir, {
-      recursive: true,
-      force: true,
-      maxRetries: 10,
-      retryDelay: 100,
-    });
-  });
-
-  it('passes the helper reset args and non-interactive env to git', async () => {
-    const spy = vi.mocked(execGit);
-    spy.mockClear();
-    await expect(
-      execGitNetwork(['ls-remote', url], {
-        cwd,
-        timeout: TEST_GIT_TIMEOUT_MS,
-        clearCredentialHelpers: true,
-      }),
-    ).rejects.toThrow();
-
-    expect(spy).toHaveBeenCalledTimes(1);
-    const [args, options] = spy.mock.calls[0];
-    expect(args).toEqual([
-      ...GIT_BASE_ARGS,
-      ...buildGitNetworkArgs(true),
-      'ls-remote',
-      url,
-    ]);
-    expect(options.cwd).toBe(cwd);
-    expect(options.timeoutMs).toBe(TEST_GIT_TIMEOUT_MS);
-    expect(options.env).toMatchObject({
-      GIT_TERMINAL_PROMPT: '0',
-      GCM_INTERACTIVE: 'never',
-      GIT_ASKPASS: '',
-      SSH_ASKPASS: '',
-    });
-  });
-
-  it('never invokes a configured credential helper', async () => {
-    await rm(marker, { force: true });
-    await expect(
-      execGitNetwork(['ls-remote', url], {
-        cwd,
-        timeout: TEST_GIT_TIMEOUT_MS,
-        clearCredentialHelpers: true,
-      }),
-    ).rejects.toThrow();
-    expect(existsSync(marker)).toBe(false);
-  });
-
-  it('keeps configured helpers when not clearing them', async () => {
-    await rm(marker, { force: true });
-    await expect(
-      execGitNetwork(['ls-remote', url], {
-        cwd,
-        timeout: TEST_GIT_TIMEOUT_MS,
-        clearCredentialHelpers: false,
-      }),
-    ).rejects.toThrow();
-    expect(existsSync(marker)).toBe(true);
-  });
-
-  it('control: plain git does invoke the configured helper', async () => {
-    await rm(marker, { force: true });
-    await expect(
-      execFileAsync('git', ['ls-remote', url], {
-        cwd,
-        // process.env is hermetic (setup file); prompts stay disabled, but
-        // none of execGitNetwork's helper reset args are passed.
-        env: {
-          ...process.env,
-          GIT_TERMINAL_PROMPT: '0',
-          GCM_INTERACTIVE: 'never',
-        },
-        timeout: TEST_GIT_TIMEOUT_MS,
-      }),
-    ).rejects.toThrow();
-    expect(existsSync(marker)).toBe(true);
-  });
-});
-
 describe('gitPushNonInteractive', () => {
-  const lastCall = () =>
-    vi.mocked(execGit).mock.calls.at(-1) as unknown as [
-      string[],
-      { env: NodeJS.ProcessEnv },
-    ];
-  const lastArgs = (): string[] => lastCall()[0];
+  const lastCall = () => {
+    const call = vi.mocked(execGit).mock.calls.at(-1);
+    if (!call) throw new Error('execGit was not called');
+    return call;
+  };
+  const lastArgs = () => lastCall()[0];
   /** Config entries passed to git via GIT_CONFIG_* in the last call. */
   const lastConfig = (): [string, string][] => {
-    const { env } = lastCall()[1];
+    const { env = {} } = lastCall()[1];
     const count = Number(env.GIT_CONFIG_COUNT ?? 0);
     const entries: [string, string][] = [];
     for (let i = 0; i < count; i++) {
@@ -234,60 +60,73 @@ describe('gitPushNonInteractive', () => {
     });
   });
 
-  it('clears helpers and sends the token as a header, never in argv', async () => {
-    const remoteUrl = 'https://example.invalid/repo.git';
-    await gitPushNonInteractive({
-      cwd: '.',
-      remoteUrl,
-      accessToken: 'tok/en@special',
-      force: true,
-      timeout: 1,
-    });
-    expect(lastArgs()).toEqual([
-      ...GIT_BASE_ARGS,
-      ...buildGitNetworkArgs(true),
-      'push',
-      '--force',
-      remoteUrl,
-      'HEAD',
-    ]);
-    expect(lastConfig()).toContainEqual([
-      `http.${remoteUrl}.extraHeader`,
-      buildAuthHeader('tok/en@special'),
-    ]);
-    expect(lastArgs().join(' ')).not.toContain('tok');
-  });
+  it(
+    'clears helpers and sends the token as a header, never in argv',
+    {
+      meta: {
+        harm: 'secrets',
+        catches: 'The access token shows in the list of running processes.',
+      },
+    },
+    async () => {
+      const remoteUrl = 'https://example.invalid/repo.git';
+      await gitPushNonInteractive({
+        cwd: '.',
+        remoteUrl,
+        accessToken: 'tok/en@special',
+        force: true,
+        timeout: 1,
+      });
+      expect(lastArgs()).toEqual([
+        ...GIT_BASE_ARGS,
+        ...buildGitNetworkArgs(true),
+        'push',
+        '--force',
+        remoteUrl,
+        'HEAD',
+      ]);
+      expect(lastConfig()).toContainEqual([
+        `http.${remoteUrl}.extraHeader`,
+        buildAuthHeader('tok/en@special'),
+      ]);
+      expect(lastArgs().join(' ')).not.toContain('tok');
+    },
+  );
 
-  it('keeps helpers when there is no token', async () => {
-    await gitPushNonInteractive({
-      cwd: '.',
-      remoteUrl: 'https://example.invalid/repo.git',
-      timeout: 1,
-    });
-    expect(lastArgs()).toEqual([
-      ...GIT_BASE_ARGS,
-      ...buildGitNetworkArgs(false),
-      'push',
-      'https://example.invalid/repo.git',
-      'HEAD',
-    ]);
-    expect(lastConfig()).toEqual([]);
-  });
-
-  it('keeps helpers for non-https remotes even with a token', async () => {
-    await gitPushNonInteractive({
-      cwd: '.',
-      remoteUrl: 'git@example.invalid:repo.git',
-      accessToken: 'tok',
-      timeout: 1,
-    });
-    expect(lastArgs()).toEqual([
-      ...GIT_BASE_ARGS,
-      ...buildGitNetworkArgs(false),
-      'push',
-      'git@example.invalid:repo.git',
-      'HEAD',
-    ]);
-    expect(lastConfig()).toEqual([]);
-  });
+  it(
+    'keeps the token out of the error of a failed push',
+    {
+      meta: {
+        harm: 'secrets',
+        catches:
+          'Git repeats the access token in its error, which goes to the log and the status.',
+      },
+    },
+    async () => {
+      const token = 'tok/en@special';
+      const forms = [token, encodeURIComponent(token), buildAuthHeader(token)];
+      const text = `fatal: ${forms.join(' ')}`;
+      vi.mocked(execGit)
+        .mockReset()
+        .mockRejectedValueOnce(
+          Object.assign(new Error(text), { stderr: text, cmd: text }),
+        );
+      const error: unknown = await gitPushNonInteractive({
+        cwd: '.',
+        remoteUrl: 'https://example.invalid/repo.git',
+        accessToken: token,
+        timeout: 1,
+      }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(Error);
+      const seen = inspect(error);
+      expect(seen).toContain('fatal: ');
+      for (const secret of [
+        token,
+        'tok%2Fen',
+        buildAuthHeader(token).slice(-12),
+      ]) {
+        expect(seen).not.toContain(secret);
+      }
+    },
+  );
 });

@@ -4,6 +4,7 @@
  */
 
 import type { JeevesWatcherConfig } from '../config/types';
+import { stub } from './stub';
 
 /**
  * A minimal config for watch-config tests.
@@ -14,9 +15,9 @@ import type { JeevesWatcherConfig } from '../config/types';
 export function makeWatchConfig(
   overrides: Partial<JeevesWatcherConfig['watch']> = {},
 ): JeevesWatcherConfig {
-  return {
-    watch: { paths: ['**/*.md'], respectGitignore: false, ...overrides },
+  return stub<JeevesWatcherConfig>({
+    watch: stub({ paths: ['**/*.md'], respectGitignore: false, ...overrides }),
     embedding: { provider: 'mock', model: 'test' },
     vectorStore: { url: 'http://localhost', collectionName: 'test' },
-  } as unknown as JeevesWatcherConfig;
+  });
 }

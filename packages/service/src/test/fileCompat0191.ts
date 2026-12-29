@@ -1,6 +1,6 @@
 /**
  * @module test/fileCompat0191
- * Fixture: what jeeves-watcher 0.19.1 writes for file points — point-ID namespace and key derivation, golden IDs, and the exact payload keys, chunking and hash for a sample rule-matched file. No I/O.
+ * Fixture: what jeeves-watcher 0.19.1 writes for file points — point-ID namespace and key derivation, and the exact payload keys, chunking and hash for a sample rule-matched file. No I/O.
  * Every value was produced by running the published `@karmaniverous/jeeves-watcher@0.19.1` (DocumentProcessor, mock embeddings, chunkSize 250, overlap 0, one rule projecting `domain`) on {@link SAMPLE_0191}.
  */
 
@@ -20,19 +20,6 @@ export const NAMESPACE_0191 = '6a6f686e-6761-4c74-ad6a-656576657321';
 export function idKey0191(filePath: string, chunk: number): string {
   return `${filePath.replace(/\\/g, '/').toLowerCase()}#${String(chunk)}`;
 }
-
-/** Golden `[path, chunk, id]` triples computed with the 0.19.1 algorithm. */
-export const GOLDEN_IDS_0191: readonly (readonly [
-  string,
-  number | undefined,
-  string,
-])[] = [
-  ['C:\\Docs\\A.md', 0, 'e8769851-9954-511d-8ef7-03878dae29fd'],
-  ['c:/docs/a.md', 1, '524e829d-c402-592b-9618-10ede66d87fd'],
-  ['C:/Docs/A.md', undefined, '04bf0dc1-9708-5f13-94ec-932cb0f1f6e7'],
-  ['/home/user/notes/readme.md', 0, 'a8888d96-6b25-5e78-9b54-e6be93a8a7ee'],
-  ['C:\\Users\\X\\My File.txt', 3, '72b32538-4b69-5ec4-b566-4eafcde9e1e3'],
-];
 
 /**
  * Payload keys 0.19.1 writes on every chunk of a file matched by one rule

@@ -10,16 +10,11 @@ import { createKnipConfig } from '@karmaniverous/repo-tools/knip';
 export default createKnipConfig({
   root: import.meta.dirname,
   overrides: {
+    // Run by hand, as the configuration guide says.
+    '.': { entry: ['scripts/corpus-survey.mjs'] },
     'packages/service': {
-      entry: [
-        // Loaded by scripts/capture-wire-0.20.0.ts, in another checkout.
-        'vitest.wire-record.config.mts',
-        'src/test/wire/*.record.ts',
-        'src/test/wire/afterBaseline.standIn.ts',
-      ],
-      // PlantUML is installed on the machine that renders the diagrams, and
-      // reg is Windows' own.
-      ignoreBinaries: ['plantuml', 'reg'],
+      // PlantUML is installed on the machine that renders the diagrams.
+      ignoreBinaries: ['plantuml'],
     },
   },
 });

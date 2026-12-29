@@ -21,6 +21,7 @@ import { initRepo } from '../vcs/vcsBootstrap';
 import { VcsCoordinator } from '../vcs/VcsCoordinator';
 import { registerCatalogEntries } from './catalogRoutes';
 import { execFileAsync } from './git';
+import { stub } from './stub';
 
 export const silentLogger = pino({ level: 'silent' });
 
@@ -73,9 +74,9 @@ export async function serveVcsCatalog(
 
 /** Build a VcsCoordinator watching `root` with default VCS config. */
 export function makeVcsApiCoordinator(root: string): VcsCoordinator {
-  const config = {
-    vcs: { enabled: true, commitThrottleMs: 60000, maxBatchSize: 1000 },
+  const config = stub<JeevesWatcherConfig>({
+    vcs: stub({ enabled: true, commitThrottleMs: 60000, maxBatchSize: 1000 }),
     watch: { paths: [root], ignored: [] },
-  } as unknown as JeevesWatcherConfig;
+  });
   return new VcsCoordinator(config, silentLogger);
 }

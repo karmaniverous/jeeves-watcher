@@ -1,6 +1,6 @@
 /**
  * @module scripts/generate-skill
- * Writes `src/skill.generated.ts` from `skills/jeeves-watcher/SKILL.md`, formatted with the repo's Prettier config. Run with `npm run skill` after editing the skill; the drift test fails until you do.
+ * Writes `src/skill.generated.ts` from `skills/jeeves-watcher/SKILL.md`, formatted with the repo's Prettier config. The build runs it, as does `npm run skill`; commit the result.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';

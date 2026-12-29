@@ -1,8 +1,3 @@
-/**
- * @module watcher/FileSystemWatcher.walkFailed.test
- * A root whose start walk fails is marked for the index check (D197): its inventory is incomplete, so `indexCheckView.skipReason` answers `walkFailed` once the initial scan is done. The walker is mocked to fail; the parcel source is real.
- */
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { eventually } from '../test/waitFor';
@@ -28,16 +23,26 @@ describe('FileSystemWatcher: a failed start walk (parcel source)', () => {
     harness = undefined;
   });
 
-  it('marks the root walk-failed for the index check', async () => {
-    harness = await startWatcherHarness({
-      files: { 'a.md': 'a' },
-      watch: () => ({ changeSource: 'parcel' }),
-    });
-    const view = harness.watcher.indexCheckView;
-    if (!view) throw new Error('no view after start');
-    const [root] = view.roots;
-    await eventually(() => {
-      expect(view.skipReason(root)).toBe('walkFailed');
-    });
-  });
+  it(
+    'marks the root walk-failed for the index check',
+    {
+      meta: {
+        harm: 'data-loss',
+        catches:
+          'A folder that could not be read at the start has its files deleted from the index.',
+      },
+    },
+    async () => {
+      harness = await startWatcherHarness({
+        files: { 'a.md': 'a' },
+        watch: () => ({ changeSource: 'parcel' }),
+      });
+      const view = harness.watcher.indexCheckView;
+      if (!view) throw new Error('no view after start');
+      const [root] = view.roots;
+      await eventually(() => {
+        expect(view.skipReason(root)).toBe('walkFailed');
+      });
+    },
+  );
 });

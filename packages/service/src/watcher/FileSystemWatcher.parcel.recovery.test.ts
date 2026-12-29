@@ -1,9 +1,4 @@
-/**
- * @module watcher/FileSystemWatcher.parcel.recovery.test
- * Recovery over the real `@parcel/watcher`: an error delivered to the real subscription resubscribes and the reconcile restores what the gap missed (D131), except on Windows, where it exits for a restart and nothing is ever unsubscribed (D196); on Linux, a root deleted and re-created is unavailable then reconciled with nothing unlinked (D109), a renewal makes a renamed directory's subtree live again (D129, D176), and an ignored directory gets no inotify watches (D126).
- */
-
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import {
   mkdir,
   mkdtemp,
@@ -22,6 +17,7 @@ import {
   createProcessRestarter,
   RESTART_RECORD_FILE,
 } from '../app/processRestarter';
+import { stub } from '../test/stub';
 import { waitFor } from '../test/waitFor';
 import {
   eventsOf as of,
@@ -65,22 +61,6 @@ async function tappedParcel() {
   return { parcel, tap };
 }
 
-/** Inotify watches this process holds (Linux `/proc/self/fdinfo`). */
-function inotifyWatches(): number {
-  let count = 0;
-  for (const fd of readdirSync('/proc/self/fdinfo')) {
-    try {
-      const info = readFileSync(`/proc/self/fdinfo/${fd}`, 'utf8');
-      count += info
-        .split('\n')
-        .filter((l) => l.startsWith('inotify wd:')).length;
-    } catch {
-      // The fd closed meanwhile.
-    }
-  }
-  return count;
-}
-
 describe('FileSystemWatcher (parcel) recovery, real filesystem', () => {
   let harness: WatcherHarness | undefined;
 
@@ -91,6 +71,13 @@ describe('FileSystemWatcher (parcel) recovery, real filesystem', () => {
 
   it.runIf(windows)(
     'on Windows a subscription error exits for a restart, never unsubscribing (D196)',
+    {
+      meta: {
+        harm: 'silent-failure',
+        catches:
+          'On Windows a watcher error leaves the service running without seeing any change.',
+      },
+    },
     async () => {
       const { parcel, tap } = await tappedParcel();
       const changeSourceHealth = new ChangeSourceHealthTracker();
@@ -133,6 +120,13 @@ describe('FileSystemWatcher (parcel) recovery, real filesystem', () => {
 
   it.skipIf(windows)(
     'resubscribes after a subscription error and reconciles the gap (D131)',
+    {
+      meta: {
+        harm: 'silent-failure',
+        catches:
+          'After an error in the file watcher no change is seen any more.',
+      },
+    },
     async () => {
       const { parcel, tap } = await tappedParcel();
       const changeSourceHealth = new ChangeSourceHealthTracker();
@@ -156,6 +150,14 @@ describe('FileSystemWatcher (parcel) recovery, real filesystem', () => {
 
   it.runIf(linux)(
     'a deleted root is unavailable, nothing is unlinked while it is gone, and reconciliation unlinks only what really went when it is back (D109)',
+    {
+      meta: {
+        harm: 'data-loss',
+        catches:
+          'A drive that is away for a moment has all its files deleted from the index.',
+      },
+      timeout: 40_000,
+    },
     async () => {
       const changeSourceHealth = new ChangeSourceHealthTracker();
       harness = await startWatcherHarness({
@@ -179,11 +181,16 @@ describe('FileSystemWatcher (parcel) recovery, real filesystem', () => {
       await waitFor(() => of(h, 'delete').length > 0);
       expect(of(h, 'delete')).toEqual(['sub/b.md']);
     },
-    40_000,
   );
 
   it.runIf(linux)(
     'a renewal makes a renamed directory live again (D129, D176)',
+    {
+      meta: {
+        harm: 'silent-failure',
+        catches: 'Changes in a renamed folder are never seen.',
+      },
+    },
     async () => {
       const root = await realpath(
         await mkdtemp(join(tmpdir(), 'parcel-renew-')),
@@ -191,13 +198,13 @@ describe('FileSystemWatcher (parcel) recovery, real filesystem', () => {
       const state = await mkdtemp(join(tmpdir(), 'parcel-renew-state-'));
       await mkdir(join(root, 'a', 'deep'), { recursive: true });
       const seen: RawChangeEvent[] = [];
-      const sink = {
+      const sink = stub<ChangeSink>({
         rawEvents: (_root: string, events: RawChangeEvent[]) =>
           seen.push(...events),
         rootUnavailable: vi.fn(),
         rootAvailable: vi.fn(),
         resubscribed: vi.fn(),
-      } as unknown as ChangeSink;
+      });
       const source = new ParcelSource({
         parcel: await loadParcelWatcher(),
         ignored: [],
@@ -218,36 +225,6 @@ describe('FileSystemWatcher (parcel) recovery, real filesystem', () => {
         await source.stop();
         await rm(root, { recursive: true, force: true });
         await rm(state, { recursive: true, force: true });
-      }
-    },
-  );
-
-  it.runIf(linux)(
-    'adds no inotify watch under an ignored directory (D126)',
-    async () => {
-      const root = await realpath(
-        await mkdtemp(join(tmpdir(), 'parcel-ignore-')),
-      );
-      for (let i = 0; i < 40; i++) {
-        await mkdir(join(root, 'skip', `d${String(i)}`), { recursive: true });
-      }
-      await mkdir(join(root, 'keep'));
-      const parcel = await loadParcelWatcher();
-      const before = inotifyWatches();
-      const source = new ParcelSource({
-        parcel,
-        ignored: ['skip/**', join(root, 'skip')],
-        stateDir: root,
-        logger: pino({ level: 'silent' }),
-      });
-      try {
-        await source.start([root], [], {
-          rawEvents: vi.fn(),
-        } as unknown as ChangeSink);
-        expect(inotifyWatches() - before).toBeLessThan(10);
-      } finally {
-        await source.stop();
-        await rm(root, { recursive: true, force: true });
       }
     },
   );

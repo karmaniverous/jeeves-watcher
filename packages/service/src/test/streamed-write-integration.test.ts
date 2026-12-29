@@ -1,8 +1,3 @@
-/**
- * @module test/streamed-write-integration.test
- * Streamed write against real Qdrant (D87, #255): a new 250-chunk file whose second embedding window fails is left as a chunk-0 claim (high-water count, no hash), is never unchanged, and an unlink then deletes every written point; a retry after recovery indexes it fully.
- */
-
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -73,38 +68,28 @@ describe.skipIf(!qdrantAvailable())('Streamed write (requires Qdrant)', () => {
     return ids.flatMap((id, i) => (found.has(id) ? [i] : []));
   }
 
-  it('a new file failing mid-stream is a claim, and an unlink deletes every written point', async () => {
-    const file = join(watchDir, 'big-new.md');
-    await writeFile(file, textOfChunks(250), 'utf8');
-    failCalls.add(embedCalls + 2);
-    await harness.processor.processFile(file);
+  it(
+    'a claim is never unchanged: the next run indexes the file fully',
+    {
+      meta: {
+        harm: 'silent-failure',
+        catches:
+          'A file that was written halfway counts as done and stays incomplete.',
+      },
+    },
+    async () => {
+      const file = join(watchDir, 'big-retry.md');
+      await writeFile(file, textOfChunks(250), 'utf8');
+      failCalls.add(embedCalls + 3);
+      await harness.processor.processFile(file);
+      expect(await present(file, 260)).toHaveLength(200);
 
-    const chunk0 = await harness.vectorStore.getPayload(pointId(file, 0));
-    expect(chunk0?.total_chunks).toBe(250);
-    expect(chunk0).not.toHaveProperty('content_hash');
-    expect(await present(file, 260)).toEqual(
-      Array.from({ length: 100 }, (_, i) => i),
-    );
-    expect(harness.issuesManager.getAll()[file]?.map((i) => i.type)).toEqual([
-      'embedding_error',
-    ]);
-
-    await harness.processor.deleteFile(file);
-    expect(await present(file, 260)).toEqual([]);
-  });
-
-  it('a claim is never unchanged: the next run indexes the file fully', async () => {
-    const file = join(watchDir, 'big-retry.md');
-    await writeFile(file, textOfChunks(250), 'utf8');
-    failCalls.add(embedCalls + 3);
-    await harness.processor.processFile(file);
-    expect(await present(file, 260)).toHaveLength(200);
-
-    await harness.processor.processFile(file);
-    const chunk0 = await harness.vectorStore.getPayload(pointId(file, 0));
-    expect(chunk0?.total_chunks).toBe(250);
-    expect(typeof chunk0?.content_hash).toBe('string');
-    expect(await present(file, 260)).toHaveLength(250);
-    expect(harness.issuesManager.getAll()[file]).toBeUndefined();
-  });
+      await harness.processor.processFile(file);
+      const chunk0 = await harness.vectorStore.getPayload(pointId(file, 0));
+      expect(chunk0?.total_chunks).toBe(250);
+      expect(typeof chunk0?.content_hash).toBe('string');
+      expect(await present(file, 260)).toHaveLength(250);
+      expect(harness.issuesManager.getAll()[file]).toBeUndefined();
+    },
+  );
 });

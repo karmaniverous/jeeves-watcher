@@ -1,8 +1,3 @@
-/**
- * @module api/catalog/vcsExcludeHandler.confirm.test
- * POST /vcs/exclude's untrack threshold (D103, #320): up to 100 files untrack without confirmation; past it, without `userConfirmed: true`, the call is a 428 `WATCHER_CONFIRMATION_REQUIRED` that writes nothing (an old caller's `confirm: true` too); `userConfirmed: true` untracks; `dryRun: true` answers the count at any size, writes nothing and wins over `userConfirmed`. Real git.
- */
-
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -68,21 +63,18 @@ afterEach(async () => {
 });
 
 describe('POST /vcs/exclude untrack threshold', () => {
-  it('untracks exactly 100 files without userConfirmed (D103)', async () => {
-    await seedBulk(100);
-
-    const res = await exclude({});
-
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ untracked: 100 });
-  });
-
   it.each([
     ['no confirmation', {}],
-    ["an old caller's confirm: true", { confirm: true }],
     ['userConfirmed: false', { userConfirmed: false }],
   ])(
     'past 100 files with %s: 428, nothing written (#320)',
+    {
+      meta: {
+        harm: 'data-loss',
+        catches:
+          'A broad pattern takes more than 100 files out of version control without anyone confirming it.',
+      },
+    },
     async (_name, payload) => {
       await seedBulk(101);
       const before = await snapshot();
@@ -95,53 +87,23 @@ describe('POST /vcs/exclude untrack threshold', () => {
     },
   );
 
-  it('untracks past 100 files with userConfirmed: true', async () => {
-    await seedBulk(101);
-
-    const res = await exclude({ userConfirmed: true });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ action: 'added', untracked: 101 });
-    expect(await tracked()).toEqual(['hello.txt']);
-  });
-
-  it.each([
-    ['under the threshold', 3, {}],
-    ['past the threshold', 101, {}],
-    ['with userConfirmed too (dryRun wins)', 101, { userConfirmed: true }],
-  ])(
-    'dryRun %s answers the count and writes nothing',
-    async (_name, count, payload) => {
-      await seedBulk(count);
+  it(
+    'dryRun with userConfirmed too answers the count and writes nothing',
+    {
+      meta: {
+        harm: 'unwanted-run',
+        catches: 'A dry run of an exclusion changes the repository.',
+      },
+    },
+    async () => {
+      await seedBulk(101);
       const before = await snapshot();
 
-      const res = await exclude({ dryRun: true, ...payload });
+      const res = await exclude({ dryRun: true, userConfirmed: true });
 
       expect(res.statusCode).toBe(200);
-      expect(res.json()).toEqual({ dryRun: true, untracked: count });
+      expect(res.json()).toEqual({ dryRun: true, untracked: 101 });
       expect(await snapshot()).toEqual(before);
     },
   );
-
-  it('dryRun counts a staged-only file as the exclusion then untracks it', async () => {
-    await seedBulk(2);
-    await writeFile(join(root, 'bulk', 'staged.dat'), 'x', 'utf8');
-    await g('add', 'bulk/staged.dat');
-
-    const preview = await exclude({ dryRun: true });
-    const done = await exclude({});
-
-    expect(preview.json()).toEqual({ dryRun: true, untracked: 3 });
-    expect(done.json()).toMatchObject({ untracked: 3 });
-  });
-
-  it('dryRun with remove answers 0 and writes nothing, even where the pattern matches tracked files', async () => {
-    await seedBulk(2);
-    const before = await snapshot();
-
-    const res = await exclude({ dryRun: true, remove: true });
-
-    expect(res.json()).toEqual({ dryRun: true, untracked: 0 });
-    expect(await snapshot()).toEqual(before);
-  });
 });

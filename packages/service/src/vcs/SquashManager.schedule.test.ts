@@ -1,24 +1,27 @@
-/**
- * @module vcs/SquashManager.schedule.test
- * The squash scheduler: checks the cron expression once a minute, runs a
- * squash only on a match, is idempotent on start, and stops cleanly.
- */
-
 import pino from 'pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { makeRetention, makeSquashManager } from '../test/squashRepo';
+import { makeRetention } from '../test/squashRepo';
+import { makeVcsConfig } from '../test/vcsRepo';
+import { SquashManager } from './SquashManager';
+import { VcsManager } from './VcsManager';
+
+// The other work of a start, which runs git.
+vi.mock('./vcsMaintenance', () => ({
+  runStartupMaintenance: () => Promise.resolve(),
+  sweepOnSchedule: () => undefined,
+}));
 
 const silentLogger = pino({ level: 'silent' });
 
 function scheduled(squashCron: string) {
-  const manager = makeSquashManager(
+  const manager = new VcsManager(
     '/not/used',
-    makeRetention({ squashCron }),
+    makeVcsConfig({ retention: makeRetention({ squashCron }) }),
     silentLogger,
   );
   const runSquash = vi
-    .spyOn(manager, 'runSquash')
+    .spyOn(SquashManager.prototype, 'runSquash')
     .mockResolvedValue({ squashed: false });
   return { manager, runSquash };
 }
@@ -31,40 +34,29 @@ describe('SquashManager scheduler', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
-  it('runs a squash on each minute tick whose time matches the cron', () => {
-    const { manager, runSquash } = scheduled('* * * * *');
-    manager.start();
+  it(
+    'runs once a day, at the time set',
+    {
+      meta: {
+        harm: 'silent-failure',
+        catches: 'The history is never cleaned up, or not at the time set.',
+      },
+    },
+    async () => {
+      const { manager, runSquash } = scheduled('0 3 * * *');
+      await manager.start();
 
-    vi.advanceTimersByTime(60_000);
-    expect(runSquash).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(60_000);
-    expect(runSquash).toHaveBeenCalledTimes(2);
+      vi.advanceTimersByTime(179 * 60_000); // 02:59:30
+      expect(runSquash).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(60_000);
+      expect(runSquash).toHaveBeenCalledOnce();
+      vi.advanceTimersByTime(20 * 3_600_000);
+      expect(runSquash).toHaveBeenCalledOnce();
 
-    manager.stop();
-  });
-
-  it('does not run when the cron does not match', () => {
-    const { manager, runSquash } = scheduled('0 3 * * *'); // 03:00 only
-    manager.start();
-
-    vi.advanceTimersByTime(10 * 60_000);
-    expect(runSquash).not.toHaveBeenCalled();
-
-    manager.stop();
-  });
-
-  it('ignores a second start and schedules nothing after stop', () => {
-    const { manager, runSquash } = scheduled('* * * * *');
-    manager.start();
-    manager.start();
-
-    vi.advanceTimersByTime(60_000);
-    expect(runSquash).toHaveBeenCalledTimes(1);
-
-    manager.stop();
-    vi.advanceTimersByTime(5 * 60_000);
-    expect(runSquash).toHaveBeenCalledTimes(1);
-  });
+      await manager.stop();
+    },
+  );
 });

@@ -1,8 +1,3 @@
-/**
- * @module app/startup.processingHealth.test
- * Startup wiring for B5a/B6: JeevesWatcher.start() gives the processor a live processing-limits getter (a reload applies to the next document), hands embedding health to the API, and builds the embedding alert over the live config and version.
- */
-
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,7 +8,9 @@ import type { ApiServerOptions } from '../api';
 import type { JeevesWatcherConfig } from '../config/types';
 import type { EmbeddingAlertOptions } from '../embedding/healthAlert';
 import type { DocumentProcessorDeps } from '../processor';
+import { stubApiServer, stubFactories } from '../test/appFactories';
 import { createTestConfig } from '../test/helpers';
+import { stub } from '../test/stub';
 import type { JeevesWatcherFactories } from './factories';
 import { JeevesWatcher } from './index';
 
@@ -34,26 +31,16 @@ interface Captured {
 }
 
 function buildFactories(captured: Captured): Partial<JeevesWatcherFactories> {
-  return {
-    createVectorStoreClient: () =>
-      ({
-        ensureCollection: vi.fn().mockResolvedValue(undefined),
-        ensureTextIndex: vi.fn().mockResolvedValue(undefined),
-      }) as never,
+  return stubFactories({
     createDocumentProcessor: (deps) => {
       captured.processorDeps = deps;
-      return { sourceOperations: () => ({}) } as never;
+      return stub({ sourceOperations: () => stub({}) });
     },
-    createFileSystemWatcher: () =>
-      ({ start: vi.fn(), stop: vi.fn().mockResolvedValue(undefined) }) as never,
     createApiServer: (options) => {
       captured.apiOptions = options;
-      return {
-        listen: vi.fn().mockResolvedValue(''),
-        close: vi.fn().mockResolvedValue(undefined),
-      } as never;
+      return stubApiServer();
     },
-  };
+  });
 }
 
 describe('JeevesWatcher startup: processing limits and embedding health', () => {
@@ -70,31 +57,42 @@ describe('JeevesWatcher startup: processing limits and embedding health', () => 
     await rm(stateDir, { recursive: true, force: true, maxRetries: 5 });
   });
 
-  it('wires the limits getter, embedding health and the alert', async () => {
-    const config: JeevesWatcherConfig = {
-      ...createTestConfig(),
-      stateDir,
-      configWatch: { enabled: false },
-      processing: { maxChunksPerFile: 7, maxTextBytes: '1k' },
-    };
-    const app = new JeevesWatcher(
-      config,
-      undefined,
-      { name: 'watcher' } as never,
-      buildFactories(captured),
-    );
-    await app.start();
-    try {
-      expect(captured.processorDeps?.getProcessingLimits?.()).toEqual({
-        maxFileBytes: 64 * 2 ** 20,
-        maxChunksPerFile: 7,
-        maxTextBytes: 1024,
-      });
-      expect(captured.apiOptions?.embeddingHealth?.snapshot().state).toBe('ok');
-      expect(alertOptions.value?.getConfig()).toBe(config);
-      expect(typeof alertOptions.value?.version).toBe('string');
-    } finally {
-      await app.stop();
-    }
-  });
+  it(
+    'wires the limits getter, embedding health and the alert',
+    {
+      meta: {
+        harm: 'silent-failure',
+        catches: 'An embedding outage alerts nobody.',
+      },
+    },
+    async () => {
+      const config: JeevesWatcherConfig = {
+        ...createTestConfig(),
+        stateDir,
+        configWatch: { enabled: false },
+        processing: { maxChunksPerFile: 7, maxTextBytes: '1k' },
+      };
+      const app = new JeevesWatcher(
+        config,
+        undefined,
+        stub({ name: 'watcher' }),
+        buildFactories(captured),
+      );
+      await app.start();
+      try {
+        expect(captured.processorDeps?.getProcessingLimits?.()).toEqual({
+          maxFileBytes: 64 * 2 ** 20,
+          maxChunksPerFile: 7,
+          maxTextBytes: 1024,
+        });
+        expect(captured.apiOptions?.embeddingHealth?.snapshot().state).toBe(
+          'ok',
+        );
+        expect(alertOptions.value?.getConfig()).toBe(config);
+        expect(typeof alertOptions.value?.version).toBe('string');
+      } finally {
+        await app.stop();
+      }
+    },
+  );
 });

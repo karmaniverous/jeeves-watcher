@@ -61,7 +61,7 @@ export function createWatcherClient(
     timeoutMs: resolved.timeoutMs,
     fetch: resolved.fetch,
   });
-  const methods = Object.fromEntries(
+  const byName: object = Object.fromEntries(
     WATCHER_CATALOG.entries.map(({ name }) => {
       const call = catalogClient[name] as (input?: unknown) => Promise<unknown>;
       const method = (input?: unknown) =>
@@ -70,7 +70,8 @@ export function createWatcherClient(
         });
       return [name, method];
     }),
-  ) as unknown as CatalogClient<WatcherCatalog>;
+  );
+  const methods = byName as CatalogClient<WatcherCatalog>;
   const { notifyDocuments, deleteDocuments, ...rest } = methods;
   return {
     ...rest,

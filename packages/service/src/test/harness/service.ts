@@ -33,6 +33,7 @@ import { buildTemplateEngine } from '../../templates';
 import { ValuesManager } from '../../values';
 import { VectorStoreClient } from '../../vectorStore';
 import { createTestConfig } from '../helpers';
+import { stub } from '../stub';
 import { countingProvider, type EmbedCounter } from './countingProvider';
 import {
   assertTestVectorStore,
@@ -215,7 +216,7 @@ async function setUp(
   cleanup.push(() => sourceQueue.stop());
 
   const app = createApiServer({
-    descriptor: { name: 'watcher' } as never,
+    descriptor: stub({ name: 'watcher' }),
     processor,
     vectorStore,
     embeddingProvider,

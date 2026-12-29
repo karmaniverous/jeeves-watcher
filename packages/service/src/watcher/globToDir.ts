@@ -123,30 +123,10 @@ export function resolveWatchPaths(globs: string[]): {
 }
 
 /**
- * Convert ignored glob patterns to picomatch matcher functions.
- *
- * Chokidar v5 replaced the external `anymatch` dependency with an inline
- * implementation that does **exact string equality** for string matchers,
- * breaking glob-based `ignored` patterns. This function converts glob strings
- * to picomatch functions that chokidar's `createPattern` passes through
- * unchanged (`typeof matcher === 'function'`).
- *
- * Non-string entries (functions, RegExps) are passed through as-is.
- *
- * @param ignored - Array of ignored patterns (globs, functions, RegExps).
- * @returns Array with glob strings replaced by picomatch matcher functions.
- */
-export function resolveIgnored(
-  ignored: (string | RegExp | ((path: string) => boolean))[],
-): (string | RegExp | ((path: string) => boolean))[] {
-  return ignored.map((entry) =>
-    typeof entry === 'string' ? ignoreMatcher(entry) : entry,
-  );
-}
-
-/**
  * Convert one `watch.ignored` pattern (a glob or a literal path) to a
- * case-insensitive picomatch matcher over slash-normalized paths.
+ * case-insensitive picomatch matcher over slash-normalized paths. Chokidar 5
+ * compares string matchers for exact equality, so globs must reach it as
+ * functions.
  *
  * @param pattern - The pattern.
  * @returns The matcher.

@@ -9,6 +9,7 @@ import { type Mock, vi } from 'vitest';
 import type { ExecuteReindexDeps } from '../api/executeReindex';
 import { ReindexTracker } from '../api/ReindexTracker';
 import { withoutSourceSupport } from '../app/sources';
+import { stub } from './stub';
 
 /** Mocks and spies returned by {@link makeDeps}. */
 interface MockRefs {
@@ -48,7 +49,7 @@ export function makeDeps(overrides: Partial<ExecuteReindexDeps> = {}): {
     .mockResolvedValue(undefined);
 
   const deps: ExecuteReindexDeps = {
-    config: {
+    config: stub<ExecuteReindexDeps['config']>({
       watch: { paths: ['src/**'], ignored: [] },
       vectorStore: {
         url: 'http://localhost',
@@ -57,7 +58,7 @@ export function makeDeps(overrides: Partial<ExecuteReindexDeps> = {}): {
       },
       stateDir: '.meta',
       ...((overrides.config ?? {}) as Record<string, unknown>),
-    } as unknown as ExecuteReindexDeps['config'],
+    }),
     processor: withoutSourceSupport({
       processFile,
       deleteFile: vi.fn().mockResolvedValue(undefined),
@@ -69,10 +70,10 @@ export function makeDeps(overrides: Partial<ExecuteReindexDeps> = {}): {
     }),
     logger: pino({ level: 'silent' }),
     reindexTracker: tracker,
-    valuesManager: {
+    valuesManager: stub<ExecuteReindexDeps['valuesManager']>({
       clearAll,
       update: vi.fn(),
-    } as unknown as ExecuteReindexDeps['valuesManager'],
+    }),
     ...overrides,
   };
 

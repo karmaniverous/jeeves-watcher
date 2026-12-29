@@ -1,6 +1,6 @@
 /**
  * @module api/responseCache
- * The in-memory response cache behind `api/catalog/withCatalogCache`: the store, the deterministic input hash its keys use, and `clearCache`. In-memory only.
+ * The in-memory response cache behind `api/catalog/withCatalogCache`: the store and the deterministic input hash its keys use. In-memory only.
  */
 
 import crypto from 'crypto';
@@ -29,11 +29,4 @@ export function hashObject(obj: unknown): string {
 
   const str = typeof obj === 'string' ? obj : JSON.stringify(obj);
   return crypto.createHash('sha256').update(str).digest('hex');
-}
-
-/**
- * Clear the entire response cache (useful for testing or forced resets).
- */
-export function clearCache(): void {
-  sharedResponseCache.clear();
 }
