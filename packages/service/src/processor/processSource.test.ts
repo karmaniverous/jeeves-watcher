@@ -9,6 +9,7 @@ import { pointId, sourcePointId } from '../pointId';
 import { compileRules } from '../rules';
 import type { SourceRetrievalResult, SourceRetriever } from '../sources';
 import { stub } from '../test/stub';
+import { normalizeDocumentKey } from '../util/documentKey';
 import type { VectorStoreClient } from '../vectorStore';
 import { DocumentProcessor } from './index';
 
@@ -137,6 +138,8 @@ describe('DocumentProcessor source processing', () => {
       const { processor, mocks } = setup();
       await run(processor);
       expect(mocks.getPayload).toHaveBeenCalledWith(sourcePointId(REF, 0));
+      // The stores beside the vector store key by it as well.
+      expect(normalizeDocumentKey(REF)).toBe(REF);
     },
   );
 
@@ -155,6 +158,7 @@ describe('DocumentProcessor source processing', () => {
       enrichmentStore.get.mockReturnValue({ note: 'kept' });
       expect(await run(processor)).toMatchObject({ status: 'unchanged' });
       expect(enrichmentStore.get).toHaveBeenCalledWith(REF);
+      expect(enrichmentStore.delete).not.toHaveBeenCalled();
       expect(mocks.deletePayload).not.toHaveBeenCalled();
       expect(mocks.setPayload).not.toHaveBeenCalled();
     },

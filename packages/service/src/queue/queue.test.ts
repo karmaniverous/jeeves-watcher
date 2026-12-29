@@ -42,4 +42,30 @@ describe('EventQueue', () => {
       expect(types).toEqual(['modify']);
     },
   );
+
+  it(
+    'works through more files than it takes at once',
+    {
+      meta: {
+        harm: 'outage',
+        catches: 'The queue stops after its first files.',
+      },
+    },
+    async () => {
+      const done: string[] = [];
+      const fn: ProcessFn = (event) => {
+        done.push(event.path);
+      };
+      const queue = new EventQueue({ debounceMs: 0, concurrency: 1 });
+      for (const path of ['/a', '/b', '/c']) {
+        queue.enqueue({ type: 'create', path, priority: 'normal' }, fn);
+      }
+      await vi.advanceTimersByTimeAsync(1);
+      queue.start();
+
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(done).toEqual(['/a', '/b', '/c']);
+    },
+  );
 });

@@ -144,6 +144,28 @@ describe('DocumentProcessor issue recording (#255)', () => {
   );
 
   it(
+    'records a rule that failed on a file it still indexes',
+    {
+      meta: {
+        harm: 'silent-failure',
+        catches:
+          'A file is stored without the metadata of a broken rule, and no issue says so.',
+      },
+    },
+    async () => {
+      mockedBuild.mockResolvedValue({
+        ...merged(),
+        ruleErrors: [{ rule: 'chat', stage: 'schema', message: 'bad path' }],
+      });
+      await processor.processFile(FILE);
+      expect(vectorStore.upsert).toHaveBeenCalledOnce();
+      expect(issues.get(FILE)?.[0]?.message).toBe(
+        'Rule "chat" schema failed: bad path',
+      );
+    },
+  );
+
+  it(
     'keeps an upsert_error when content is unchanged on retry',
     {
       meta: {

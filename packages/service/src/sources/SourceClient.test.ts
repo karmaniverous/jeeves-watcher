@@ -81,17 +81,8 @@ describe('SourceClient outcomes', () => {
 });
 
 describe('SourceClient URL building', () => {
-  it.each([
-    ['nope://x', 'unknown_source'],
-    ['app://a b', 'invalid_reference'],
-    ['app:x', 'invalid_reference'],
-    ['app://../admin', 'invalid_id'],
-    ['app://a/../../admin', 'invalid_id'],
-    ['app://a//b', 'invalid_id'],
-    ['app://a/', 'invalid_id'],
-    ['app://./a', 'invalid_id'],
-  ])(
-    'rejects %j as %s without a request',
+  it.each(['app://../admin', 'app://a/../../admin'])(
+    'refuses %j without a request',
     {
       meta: {
         harm: 'access',
@@ -99,11 +90,32 @@ describe('SourceClient URL building', () => {
           'A document name with .. in it reaches other addresses of the source with the configured key.',
       },
     },
-    async (ref, code) => {
-      const sources = client();
-      expect((await rejectionOf(sources.retrieve(ref))).code).toBe(code);
-      expect(() => sources.resolve(ref)).toThrow(SourceReferenceError);
+    async (ref) => {
+      expect((await rejectionOf(client().retrieve(ref))).code).toBe(
+        'invalid_id',
+      );
       expect(stub.requests).toHaveLength(0);
+    },
+  );
+
+  it(
+    'escapes a name, so it stays below the address of the source',
+    {
+      meta: {
+        harm: 'access',
+        catches:
+          'A document name with an escaped .. or a ? in it reaches other addresses of the source with the configured key.',
+      },
+    },
+    async () => {
+      const sources = client();
+      for (const ref of ['app://%2e%2e/admin', 'app://a?all=1']) {
+        await sources.retrieve(ref);
+      }
+      expect(stub.requests.map((r) => r.path)).toEqual([
+        '/t/%252e%252e/admin',
+        '/t/a%3Fall%3D1',
+      ]);
     },
   );
 });

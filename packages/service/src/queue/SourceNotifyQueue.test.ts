@@ -22,7 +22,9 @@ function createFake(failRefs: string[] = []) {
   const processor: SourceProcess = {
     process: (ref, rule) => {
       calls.push({ ref, rule });
-      if (failRefs.includes(ref)) throw new Error(`boom ${ref}`);
+      if (failRefs.includes(ref)) {
+        return Promise.reject(new Error(`boom ${ref}`));
+      }
       const seen = content.get(ref) ?? 'none';
       active += 1;
       maxActive = Math.max(maxActive, active);
