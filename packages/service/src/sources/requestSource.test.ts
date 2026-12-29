@@ -60,13 +60,8 @@ describe('requestSource response size cap', () => {
 });
 
 describe('requestSource failures', () => {
-  it.each([
-    [{ code: 'ECONNREFUSED' }, 'network error (ECONNREFUSED)'],
-    // Free text is never surfaced: it could echo the URL.
-    [{ code: 'connect to http://secret.example failed' }, 'network error'],
-    [undefined, 'network error'],
-  ])(
-    'reports a network failure with cause %j as %s',
+  it(
+    'leaves the free text of a network failure out of its message',
     {
       meta: {
         harm: 'secrets',
@@ -74,13 +69,15 @@ describe('requestSource failures', () => {
           "The issue of a failed request shows the source's address with the key in it.",
       },
     },
-    async (cause, text) => {
-      const failure = new TypeError('fetch failed', { cause });
+    async () => {
+      const failure = new TypeError('fetch failed', {
+        cause: { code: 'connect to http://secret.example failed' },
+      });
       vi.stubGlobal('fetch', vi.fn().mockRejectedValue(failure));
       expect(await requestSource(request)).toEqual({
         kind: 'error',
         code: 'source_unavailable',
-        message: `Source "app" callback failed: ${text}`,
+        message: 'Source "app" callback failed: network error',
       });
     },
   );

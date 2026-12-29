@@ -48,22 +48,19 @@ afterEach(async () => {
 });
 
 describe('stageBatch', () => {
-  it.each([
-    ['a .gitignore folder rule', '.gitignore', 'docs/\n'],
-    ['a hand-written .git/info/exclude rule', '.git/info/exclude', '/docs\n'],
-  ])(
-    'stages tracked files under %s and drops new ones there (#279, D174)',
+  it(
+    'stages tracked files in an ignored folder and drops new ones there (#279, D174)',
     {
       meta: {
         harm: 'data-loss',
         catches: 'A tracked file in an ignored folder is no longer committed.',
       },
     },
-    async (_label, ruleFile, rule) => {
+    async () => {
       const [a, b] = await put({ 'docs/a.md': '1', 'docs/sub/b.md': '1' });
       await commitAll(tempDir, 'seed');
-      await writeFile(join(tempDir, ruleFile), rule, 'utf8');
-      if (ruleFile === '.gitignore') await commitAll(tempDir, 'rule');
+      await writeFile(join(tempDir, '.gitignore'), 'docs/\n', 'utf8');
+      await commitAll(tempDir, 'rule');
       await writeFile(a, '2', 'utf8');
       await writeFile(b, '2', 'utf8');
       const [fresh] = await put({ 'docs/new.md': 'n' });

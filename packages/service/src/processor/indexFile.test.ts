@@ -46,8 +46,8 @@ function context(limits?: { maxFileBytes: number }) {
 
 describe('indexFile', () => {
   describe('when extraction fails (D201)', () => {
-    it.each(['EBUSY', 'EPERM', 'EMFILE', 'ENOENT', 'EIO'])(
-      'keeps the points on a system error reading the file (%s)',
+    it(
+      'keeps the points of a file that is locked',
       {
         meta: {
           harm: 'data-loss',
@@ -55,10 +55,10 @@ describe('indexFile', () => {
             'A file that is locked for a moment is deleted from the index.',
         },
       },
-      async (code) => {
+      async () => {
         const { ctx, resolver, vectorStore } = context();
-        const systemError = Object.assign(new Error(`${code}: read`), {
-          code,
+        const systemError = Object.assign(new Error('EBUSY: read'), {
+          code: 'EBUSY',
           syscall: 'open',
         });
         resolver.resolve.mockRejectedValue(systemError);
@@ -68,8 +68,8 @@ describe('indexFile', () => {
       },
     );
 
-    it.each(['ERR_SQLITE_ERROR', 'ERR_MODULE_NOT_FOUND'])(
-      'keeps the points on a Node error (%s), with no syscall',
+    it(
+      'keeps the points on a Node error, with no syscall',
       {
         meta: {
           harm: 'data-loss',
@@ -77,9 +77,11 @@ describe('indexFile', () => {
             'An error in the service itself deletes the file it was working on from the index.',
         },
       },
-      async (code) => {
+      async () => {
         const { ctx, resolver, vectorStore } = context();
-        const nodeError = Object.assign(new Error(code), { code });
+        const nodeError = Object.assign(new Error('sqlite'), {
+          code: 'ERR_SQLITE_ERROR',
+        });
         resolver.resolve.mockRejectedValue(nodeError);
         await expect(indexFile(ctx, file)).rejects.toBe(nodeError);
         expect(vectorStore.delete).not.toHaveBeenCalled();

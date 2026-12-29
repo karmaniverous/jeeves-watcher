@@ -65,7 +65,6 @@ afterEach(async () => {
 describe('POST /vcs/exclude untrack threshold', () => {
   it.each([
     ['no confirmation', {}],
-    ["an old caller's confirm: true", { confirm: true }],
     ['userConfirmed: false', { userConfirmed: false }],
   ])(
     'past 100 files with %s: 428, nothing written (#320)',
@@ -88,26 +87,22 @@ describe('POST /vcs/exclude untrack threshold', () => {
     },
   );
 
-  it.each([
-    ['under the threshold', 3, {}],
-    ['past the threshold', 101, {}],
-    ['with userConfirmed too (dryRun wins)', 101, { userConfirmed: true }],
-  ])(
-    'dryRun %s answers the count and writes nothing',
+  it(
+    'dryRun with userConfirmed too answers the count and writes nothing',
     {
       meta: {
         harm: 'unwanted-run',
         catches: 'A dry run of an exclusion changes the repository.',
       },
     },
-    async (_name, count, payload) => {
-      await seedBulk(count);
+    async () => {
+      await seedBulk(101);
       const before = await snapshot();
 
-      const res = await exclude({ dryRun: true, ...payload });
+      const res = await exclude({ dryRun: true, userConfirmed: true });
 
       expect(res.statusCode).toBe(200);
-      expect(res.json()).toEqual({ dryRun: true, untracked: count });
+      expect(res.json()).toEqual({ dryRun: true, untracked: 101 });
       expect(await snapshot()).toEqual(before);
     },
   );

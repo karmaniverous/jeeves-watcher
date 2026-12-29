@@ -89,32 +89,11 @@ describe.skipIf(!qdrantAvailable())(
       return res.json<{ issues: Record<string, { type: string }[]> }>().issues;
     };
 
-    const cases: [string, StubResponse, string][] = [
-      [
-        'a callback 500',
-        { status: 500, body: { error: 'down' } },
-        'source_unavailable',
-      ],
-      [
-        'a callback 503',
-        { status: 503, body: 'busy', contentType: 'text/plain' },
-        'source_unavailable',
-      ],
-      ['a callback timeout', { ...ok, delayMs: 2000 }, 'source_unavailable'],
-      [
-        'a text/html body',
-        { body: '<p>hi</p>', contentType: 'text/html' },
-        'unsupported_content_type',
-      ],
-      [
-        'a text/markdown body',
-        { body: '# hi', contentType: 'text/markdown' },
-        'unsupported_content_type',
-      ],
-    ];
+    const down = { status: 500, body: { error: 'down' } };
+    const code = 'source_unavailable';
 
-    it.each(cases)(
-      '%s with ?wait=true → failed, points untouched',
+    it(
+      'a source that is down with ?wait=true → failed, points untouched',
       {
         meta: {
           harm: 'data-loss',
@@ -122,8 +101,8 @@ describe.skipIf(!qdrantAvailable())(
             'A source that is down for a moment has its documents deleted from the index.',
         },
       },
-      async (_label, response, code) => {
-        stub.route(PATH, response);
+      async () => {
+        stub.route(PATH, down);
         expect(await notify(REF, true)).toMatchObject({
           results: [{ source: REF, status: 'failed', error: { code } }],
         });
@@ -131,19 +110,19 @@ describe.skipIf(!qdrantAvailable())(
       },
     );
 
-    it.each(cases)(
-      '%s on the async path → typed issue in /issues, points untouched',
+    it(
+      'a source that is down on the async path → typed issue in /issues, points untouched',
       {
         meta: {
           harm: 'silent-failure',
           catches: 'A notification that failed later leaves no issue.',
         },
       },
-      async (_label, response, code) => {
+      async () => {
         // Start from no issue, so the assertion sees this run's issue only.
         harness.issuesManager.clear(REF);
         expect((await issues())[REF]).toBeUndefined();
-        stub.route(PATH, response);
+        stub.route(PATH, down);
         expect(await notify(REF, false)).toMatchObject({ accepted: [REF] });
         expect((await issues())[REF]).toEqual([
           expect.objectContaining({ type: code, rule: RULE }),

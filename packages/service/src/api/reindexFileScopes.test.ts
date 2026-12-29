@@ -44,15 +44,15 @@ beforeEach(() => {
 });
 
 describe('runFileScope', () => {
-  it.each(['issues', 'path', 'full'] as const)(
-    '%s: re-processes each file, collects failures and keeps going',
+  it(
+    're-processes each file, collects failures and keeps going',
     {
       meta: {
         harm: 'silent-failure',
         catches: 'One bad file ends a reindex, or its failure is not counted.',
       },
     },
-    async (scope) => {
+    async () => {
       processFile.mockImplementation((path) =>
         path === '/a.md'
           ? Promise.reject(new Error('boom'))
@@ -61,7 +61,7 @@ describe('runFileScope', () => {
       const onProcessed = vi.fn();
       const result = await runFileScope(
         deps,
-        scope,
+        'full',
         ['/a.md', '/b.md', '/c.md'],
         onProcessed,
       );

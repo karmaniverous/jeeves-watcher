@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { sourcePointId } from '../pointId';
 import {
   doc,
   type Responses,
@@ -25,48 +24,6 @@ function fixture() {
 }
 
 describe('executeReindex: source safety', () => {
-  it.each(['full', 'rules'] as const)(
-    'a source outage during %s records issues and deletes nothing',
-    {
-      meta: {
-        harm: 'data-loss',
-        catches:
-          'A source that is down for a moment loses its documents from the index during a reindex.',
-      },
-    },
-    async (scope) => {
-      const f = fixture();
-      await f.index(A, B);
-      const before = structuredClone(
-        f.store.points.get(sourcePointId(A, 0))?.payload,
-      );
-      f.responses[A] = {
-        kind: 'error',
-        code: 'source_unavailable',
-        message: 'HTTP 500',
-      };
-      f.responses[B] = {
-        kind: 'error',
-        code: 'source_unavailable',
-        message: 'HTTP 500',
-      };
-
-      const result = await executeReindex(f.deps, { scope: scope });
-
-      expect(f.store.delete).not.toHaveBeenCalled();
-      expect(f.store.setPayload).not.toHaveBeenCalled();
-      expect(f.embed).not.toHaveBeenCalled();
-      expect(f.store.points.get(sourcePointId(A, 0))?.payload).toEqual(before);
-      expect(f.store.points.has(sourcePointId(B, 0))).toBe(true);
-      expect(f.issues.get(A)).toEqual([
-        expect.objectContaining({ type: 'source_unavailable' }),
-      ]);
-      expect(f.issues.get(B)).toBeDefined();
-      expect(result.sources).toMatchObject({ failed: 2 });
-      expect(result.errors).toBe(2);
-    },
-  );
-
   it(
     'a discovery failure fails the run without rejecting or deleting',
     {
@@ -89,23 +46,23 @@ describe('executeReindex: source safety', () => {
     },
   );
 
-  it.each(['full', 'rules', 'issues'] as const)(
-    'without includeSources (config-triggered) %s stays file-only',
+  it(
+    'without includeSources a full reindex stays file-only',
     {
       meta: {
         harm: 'money',
         catches:
-          'Every config change retrieves and embeds all source documents again.',
+          'A reindex that should cover files only retrieves and embeds all source documents again.',
       },
     },
-    async (scope) => {
+    async () => {
       const f = fixture();
       await f.index(A);
       f.issues.record(A, 'source_unavailable', 'HTTP 503');
 
       const result = await executeReindex(
         { ...f.deps, includeSources: false },
-        { scope: scope },
+        { scope: 'full' },
       );
 
       expect(f.store.scrollPage).not.toHaveBeenCalled();

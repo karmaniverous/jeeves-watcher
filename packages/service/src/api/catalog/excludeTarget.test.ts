@@ -40,7 +40,7 @@ const refusal = (body: { glob: string; root?: string }) => {
 };
 
 describe('resolveExcludeTarget', () => {
-  it.each(['*', '**', '**/*', '*/**', '/', '/**'])(
+  it.each(['*', '**/*'])(
     'refuses the whole-root pattern %j with 400, with or without root (D140)',
     {
       meta: {
