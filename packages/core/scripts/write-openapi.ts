@@ -1,6 +1,6 @@
 /**
  * @module scripts/write-openapi
- * Writes watcher-core's `openapi.json` from `WATCHER_CATALOG`. The build runs it, as does `npm run openapi`; commit the result.
+ * Writes watcher-core's `openapi.json` from `WATCHER_CATALOG`. The build and release-it (after each version bump) run it, as does `npm run openapi`; commit the result.
  */
 
 import { writeOpenApiDocument } from '@karmaniverous/jeeves/openapi';

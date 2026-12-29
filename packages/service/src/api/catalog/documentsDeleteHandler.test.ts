@@ -13,6 +13,7 @@ import {
 import { DocumentLocks } from '../../processor/DocumentLocks';
 import type { SourceOperationsInterface } from '../../processor/SourceOperations';
 import { registerCatalogEntries } from '../../test/catalogRoutes';
+import { onePointPage } from '../../test/onePointPages';
 import { stub } from '../../test/stub';
 import type { ScrolledPoint } from '../../vectorStore';
 import { createCatalogDocumentsDeleteHandler } from './documentsDeleteHandler';
@@ -44,12 +45,20 @@ function matches(
 }
 
 const vectorStore = {
-  scrollPage: vi.fn((filter?: Record<string, unknown>) =>
-    Promise.resolve({
-      points: [...points]
-        .filter(([, p]) => matches(p, filter ?? {}))
-        .map(([id, payload]): ScrolledPoint => ({ id, payload })),
-    }),
+  scrollPage: vi.fn(
+    (
+      filter?: Record<string, unknown>,
+      _limit?: number,
+      cursor?: string | number,
+    ) =>
+      Promise.resolve(
+        onePointPage(
+          [...points]
+            .filter(([, p]) => matches(p, filter ?? {}))
+            .map(([id, payload]): ScrolledPoint => ({ id, payload })),
+          cursor,
+        ),
+      ),
   ),
   delete: vi.fn((ids: string[]) => {
     for (const id of ids) points.delete(id);
@@ -113,6 +122,38 @@ async function post(payload: unknown) {
 }
 
 describe('POST /documents/delete', () => {
+  it(
+    'deletes every match, over several pages',
+    {
+      meta: {
+        harm: 'silent-failure',
+        catches:
+          'A delete by filter stops after the first page of points and reports success.',
+      },
+    },
+    async () => {
+      const { body } = await post({
+        filter: { must: [{ key: 'user_id', match: { any: ['u1', 'u2'] } }] },
+      });
+      expect(body).toEqual({ deleted: 2 });
+      expect([...points.keys()]).toEqual(['f0']);
+    },
+  );
+
+  it(
+    'refuses a filter without a condition',
+    {
+      meta: {
+        harm: 'data-loss',
+        catches: 'An empty filter deletes every source document.',
+      },
+    },
+    async () => {
+      expect((await post({ filter: { must: [] } })).status).toBe(400);
+      expect(points.size).toBe(4);
+    },
+  );
+
   it(
     'answers 503 with Retry-After: 10 when a document stays locked, keeping documents already deleted (D118)',
     {

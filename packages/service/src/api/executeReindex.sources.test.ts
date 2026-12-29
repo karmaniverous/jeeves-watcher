@@ -62,4 +62,34 @@ describe('executeReindex: source documents', () => {
       expect(result.sources).toMatchObject({ indexed: 1, failed: 0 });
     },
   );
+
+  it(
+    'covers every indexed document, over several pages',
+    {
+      meta: {
+        harm: 'silent-failure',
+        catches:
+          'A reindex of the source documents stops after the first page and is reported as complete.',
+      },
+    },
+    async () => {
+      const f = fixture();
+      for (const ref of [A, B, C]) {
+        const id = sourcePointId(ref, 0);
+        f.store.points.set(id, {
+          id,
+          payload: { source: ref, source_rule: RULE, chunk_index: 0 },
+        });
+      }
+
+      const result = await executeReindex(f.deps, { scope: 'full' });
+
+      expect(f.retrieve.mock.calls.map(([ref]) => ref).sort()).toEqual([
+        A,
+        B,
+        C,
+      ]);
+      expect(result.sources).toMatchObject({ indexed: 3, failed: 0 });
+    },
+  );
 });

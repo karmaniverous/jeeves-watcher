@@ -3,11 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import pino from 'pino';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { execFileAsync } from '../test/git';
 import { createCommit, initTestRepo, makeRetention } from '../test/squashRepo';
 import { makeVcsConfig } from '../test/vcsRepo';
+import * as gitNetwork from './gitNetwork';
 import { VcsManager } from './VcsManager';
 
 const silentLogger = pino({ level: 'silent' });
@@ -21,6 +22,7 @@ describe('SquashManager.runSquash', () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await rm(tempDir, { recursive: true, force: true });
   });
 
@@ -74,10 +76,16 @@ describe('SquashManager.runSquash', () => {
         silentLogger,
         undefined,
         remoteUrl,
+        'token',
       );
+      const push = vi.spyOn(gitNetwork, 'gitPushNonInteractive');
 
       const result = await manager.runSquash();
       expect(result?.squashed).toBe(true);
+      // A private remote refuses a push without it.
+      expect(push).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ accessToken: 'token' }),
+      );
 
       // Verify remote was force-pushed (commit count changed)
       const { stdout: remoteLog } = await execFileAsync(

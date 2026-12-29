@@ -99,6 +99,8 @@ describe('SquashManager.runSquash', () => {
         new Date(now.getTime() - 1 * 86400000).toISOString(),
       );
 
+      await git(tempDir, 'commit', '--amend', '-m', 'subject', '-m', 'body');
+
       expect(await commitCount(tempDir)).toBe(5);
 
       const manager = makeSquashManager(
@@ -107,7 +109,7 @@ describe('SquashManager.runSquash', () => {
         silentLogger,
       );
 
-      const kept = () => git(tempDir, 'log', '-2', '--format=%aI %cI %an %s');
+      const kept = () => git(tempDir, 'log', '-2', '--format=%aI %cI %an %B');
       const before = await kept();
 
       const result = await manager.runSquash();

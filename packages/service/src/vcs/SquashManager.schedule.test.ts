@@ -41,8 +41,8 @@ describe('SquashManager scheduler', () => {
     'runs once a day, at the time set',
     {
       meta: {
-        harm: 'unwanted-run',
-        catches: 'The history is cleaned up every hour, or never.',
+        harm: 'silent-failure',
+        catches: 'The history is never cleaned up, or not at the time set.',
       },
     },
     async () => {

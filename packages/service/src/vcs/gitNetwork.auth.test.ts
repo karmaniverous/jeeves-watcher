@@ -1,12 +1,11 @@
 /**
  * Tests for how git network calls carry and protect an access token (#245).
  *
- * The behavioural tests run real git against a local HTTP server that records
- * the Authorization header and always answers 401, and against a local bare
- * repository. The vitest setup file makes git ignore system and global
+ * They run real git against a local HTTP server that records the
+ * Authorization header and always answers 401. The vitest setup file makes git ignore system and global
  * config and disables every prompt path (see `test/git`), so the machine's
- * real git config is never read or touched. Network calls run from outside
- * the temp dir, with a kill timeout below the suite's test timeout.
+ * real git config is never read or touched. The kill timeout is below the
+ * suite's test timeout.
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -28,8 +27,6 @@ import {
 const TOKEN = 'ghp_T0k/en@sp:ec+ial%20&=?#~';
 
 describe('token transport against real git', () => {
-  /** Working directory for git network children (never the temp dir). */
-  const cwd = tmpdir();
   let dir: string;
   let server: Server;
   let httpUrl: string;
@@ -76,7 +73,7 @@ describe('token transport against real git', () => {
       seenAuth.length = 0;
       await expect(
         execGitNetwork(['ls-remote', httpUrl], {
-          cwd,
+          cwd: tmpdir(),
           timeout: TEST_GIT_TIMEOUT_MS,
           clearCredentialHelpers: true,
           config: [buildAuthHeaderConfig('https://other.invalid/r.git', TOKEN)],

@@ -1,6 +1,6 @@
 /**
  * @module test/filter-integration.test
- * That every read of the vector store applies its filter, on a real Qdrant.
+ * That reads and writes of the vector store apply their filter, and that a read finds its next page, on a real Qdrant.
  */
 
 import pino from 'pino';
@@ -76,7 +76,7 @@ describe.skipIf(!qdrantAvailable())(
         meta: {
           harm: 'silent-failure',
           catches:
-            'A delete by filter or a move to a new collection stops after the first page and reports success.',
+            'The store never reports a second page, so a delete by filter or a move to a new collection ends after the first and reports success.',
         },
       },
       async () => {
@@ -85,30 +85,42 @@ describe.skipIf(!qdrantAvailable())(
       },
     );
 
-    it(
-      'writes the metadata of a source document to that document only',
+    it.each([
+      {
+        fields: [{ source: 'app://one' }, { source: 'app://two' }],
+        identity: { kind: 'source', ref: 'app://one', rule: 'r' } as const,
+      },
+      {
+        fields: [{ file_path: 'c:/one.md' }, { file_path: 'c:/two.md' }],
+        identity: { kind: 'file', filePath: 'c:/one.md' } as const,
+      },
+    ])(
+      'changes the metadata of a $identity.kind document only on that document',
       {
         meta: {
           harm: 'data-loss',
           catches:
-            'Setting the metadata of one source document overwrites that of every other.',
+            'A change to the metadata of one document sets or removes fields of every other.',
         },
       },
-      async () => {
-        const refs = ['app://one', 'app://two'];
+      async ({ fields, identity }) => {
         await Promise.all(
-          IDS.map((id, i) => store.setPayload([id], { source: refs[i] })),
+          IDS.map((id, i) => store.setPayload([id], fields[i])),
         );
-        const identity = { kind: 'source', ref: refs[0], rule: 'r' } as const;
         const written = await writeDocumentPayload(
           store,
           identity,
           {},
-          { set: { note: 'mine' } },
+          { set: { note: identity.kind }, remove: ['user_id'] },
         );
         expect(written.by).toBe('filter');
-        expect(await store.getPayload(IDS[0])).toHaveProperty('note', 'mine');
-        expect(await store.getPayload(IDS[1])).not.toHaveProperty('note');
+        const [changed, other] = await Promise.all(
+          IDS.map((id) => store.getPayload(id)),
+        );
+        expect(changed).toHaveProperty('note', identity.kind);
+        expect(changed).not.toHaveProperty('user_id');
+        expect(other).not.toHaveProperty('note');
+        expect(other).toMatchObject({ ...fields[1], user_id: 'u2' });
       },
     );
   },

@@ -80,6 +80,10 @@ describe('VcsManager failure handling (#249)', () => {
         });
         expect(countCalls(error, 'circuit breaker tripped')).toBe(1);
 
+        // A change during the cooldown is held back, not dropped.
+        await change(['meanwhile.txt']);
+        await manager?.flush();
+
         // Fix the cause. No new file event: the cooldown timer must retry.
         await fixCommits(tempDir);
         await waitFor(async () => (await commitCount(tempDir)) === 1);
@@ -92,7 +96,11 @@ describe('VcsManager failure handling (#249)', () => {
           lastError: null,
           pendingCount: 0,
         });
-        expect((await git(tempDir, 'ls-files')).trim()).toBe('cb.txt');
+        expect((await git(tempDir, 'ls-files')).split('\n')).toEqual([
+          'cb.txt',
+          'meanwhile.txt',
+          '',
+        ]);
       },
     );
   });
