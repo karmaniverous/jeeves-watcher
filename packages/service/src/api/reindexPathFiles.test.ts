@@ -71,7 +71,8 @@ describe('collectPathFiles', () => {
     async () => {
       const gitignoreFilter = stub<GitignoreFilter>({
         hasExemptions: false,
-        isIgnored: (path) => path === `${root}/docs/a.md`,
+        // A listed file comes with the separators of the OS.
+        isIgnored: (path) => normalizeSlashes(path) === `${root}/docs/a.md`,
       });
       await expect(
         collectPathFiles([`${root}/docs/a.md`], config, gitignoreFilter),
