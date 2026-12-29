@@ -3,7 +3,11 @@ import type pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 
 import { stub } from '../test/stub';
-import { checkCollectionEmbedding } from './collectionEmbedding';
+import {
+  checkCollectionEmbedding,
+  CollectionEmbeddingMismatchError,
+} from './collectionEmbedding';
+import { ensureCollection } from './ensureCollection';
 
 const bedrock = {
   provider: 'bedrock',
@@ -38,6 +42,33 @@ function makeLogger() {
   const logger = { info: vi.fn(), warn: vi.fn() };
   return { logger, log: stub<pino.Logger>(logger) };
 }
+
+describe('ensureCollection', () => {
+  it(
+    'refuses a collection built with another model',
+    {
+      meta: {
+        harm: 'silent-failure',
+        catches:
+          'The service starts on a collection of another model of the same size, and searches return nonsense.',
+      },
+    },
+    async () => {
+      const { client } = makeClient(
+        info(1536, { embedding: { ...bedrock, model: 'other' } }),
+      );
+      client.getCollections = () =>
+        Promise.resolve({ collections: [{ name: 'docs' }] });
+      await expect(
+        ensureCollection(client, {
+          collectionName: 'docs',
+          dimensions: 1536,
+          embedding: bedrock,
+        }),
+      ).rejects.toBeInstanceOf(CollectionEmbeddingMismatchError);
+    },
+  );
+});
 
 describe('checkCollectionEmbedding', () => {
   it(

@@ -82,11 +82,10 @@ describe('Reconciler', () => {
           prune: () => false,
           include: (p) => !p.endsWith('two.md'),
         }),
-        isGone: (p) =>
-          p.endsWith('locked.md') ? Promise.resolve(false) : isGone(p),
       });
       s.fill();
-      s.inventory.set(join(root, 'locked.md'));
+      // Reading its state fails, but not because it is absent.
+      s.inventory.set(join(root, 'unreadable\0.md'));
       await s.reconciler.reconcile(root);
       expect(s.unlinked).toEqual([]);
       expect(s.entered).toEqual([]);
@@ -122,10 +121,10 @@ describe('Reconciler', () => {
       },
     },
     async () => {
-      const s = setup({
-        walkOptions: () => ({ prune: () => true, include: () => false }),
-      });
+      const s = setup();
       s.fill();
+      await rm(root, { recursive: true });
+      await mkdir(root);
       await s.reconciler.reconcile(root);
       expect(s.unlinked).toEqual([]);
       expect(s.health.snapshot().reconcileErrors).toBe(1);

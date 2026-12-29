@@ -6,6 +6,7 @@
 import pino from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { writeDocumentPayload } from '../processor/documentPayloadWrite';
 import { FIELD_CHUNK_TEXT } from '../processor/payloadFields';
 import { VectorStoreClient } from '../vectorStore';
 import {
@@ -67,6 +68,23 @@ describe.skipIf(!qdrantAvailable())(
       expect(
         ids(await store.hybridSearch(VECTOR, 'invoice', 5, 0.5, filter)),
       ).toEqual([IDS[0]]);
+    });
+
+    it('writes the metadata of a source document to that document only', async () => {
+      const refs = ['app://one', 'app://two'];
+      await Promise.all(
+        IDS.map((id, i) => store.setPayload([id], { source: refs[i] })),
+      );
+      const identity = { kind: 'source', ref: refs[0], rule: 'r' } as const;
+      const written = await writeDocumentPayload(
+        store,
+        identity,
+        {},
+        { set: { note: 'mine' } },
+      );
+      expect(written.by).toBe('filter');
+      expect(await store.getPayload(IDS[0])).toHaveProperty('note', 'mine');
+      expect(await store.getPayload(IDS[1])).not.toHaveProperty('note');
     });
   },
 );

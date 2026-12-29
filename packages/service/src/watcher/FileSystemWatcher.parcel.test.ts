@@ -46,4 +46,27 @@ describe('FileSystemWatcher (parcel source, real filesystem)', () => {
       expect(h.watcher.getWatchedFiles()).toHaveLength(2);
     },
   );
+
+  it(
+    'unlinks every file of a deleted folder',
+    {
+      meta: {
+        harm: 'silent-failure',
+        catches: 'The files of a deleted folder stay in the search.',
+      },
+    },
+    async () => {
+      harness = await startWatcherHarness({
+        files: { 'a.md': 'a', 'sub/b.md': 'b', 'sub/deep/c.md': 'c' },
+        watch: () => ({
+          changeSource: 'parcel',
+          moveDetection: { enabled: true, bufferMs: 50 },
+        }),
+      });
+      const h = harness;
+      await rm(join(h.root, 'sub'), { recursive: true });
+      await waitFor(() => of(h, 'delete').length === 2);
+      expect(of(h, 'delete').sort()).toEqual(['sub/b.md', 'sub/deep/c.md']);
+    },
+  );
 });
