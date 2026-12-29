@@ -145,7 +145,8 @@ describe('POST /documents/delete', () => {
     {
       meta: {
         harm: 'data-loss',
-        catches: 'An empty filter deletes every source document.',
+        catches:
+          'The route does not check its body, so an empty filter deletes every source document.',
       },
     },
     async () => {

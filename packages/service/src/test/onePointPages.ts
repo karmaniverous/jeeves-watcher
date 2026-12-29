@@ -1,6 +1,6 @@
 /**
  * @module test/onePointPages
- * Pages of one point each for a stubbed `scrollPage`, so that a caller that stops after the first page misses points. Pure.
+ * Pages of one point each for a stubbed `scrollPage`, so that a caller that stops after the first page misses points. The cursor is a position among the points that match now, not a point ID as in Qdrant: don't delete between two pages. Pure.
  */
 
 import type { ScrolledPoint, ScrollPageResult } from '../vectorStore';

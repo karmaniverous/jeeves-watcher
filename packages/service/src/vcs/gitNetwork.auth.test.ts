@@ -2,10 +2,10 @@
  * Tests for how git network calls carry and protect an access token (#245).
  *
  * They run real git against a local HTTP server that records the
- * Authorization header and always answers 401. The vitest setup file makes git ignore system and global
- * config and disables every prompt path (see `test/git`), so the machine's
- * real git config is never read or touched. The kill timeout is below the
- * suite's test timeout.
+ * Authorization header and always answers 401. The vitest setup file makes
+ * git ignore system and global config and disables every prompt path (see
+ * `test/git`), so the machine's real git config is never read or touched.
+ * The kill timeout is below the suite's test timeout.
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';

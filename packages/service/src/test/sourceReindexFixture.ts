@@ -1,6 +1,6 @@
 /**
  * @module test/sourceReindexFixture
- * Unit-test fixture for source reindex: an in-memory vector store (point map; scroll gives one point a page and honours only the chunk-0 source-discovery filter, other filters return every point: real Qdrant filtering is covered by reindex-sources-integration.test.ts), in-memory issues, a scripted source retriever, a real DocumentProcessor and a notify queue over it, stopped when the test finishes. Call inside a test. No I/O.
+ * Unit-test fixture for source reindex: an in-memory vector store (point map; scroll gives one point a page and honours only the chunk-0 source-discovery filter, other filters return every point), in-memory issues, a scripted source retriever, a real DocumentProcessor and a notify queue over it, stopped when the test finishes. Call inside a test. No I/O.
  */
 
 import pino from 'pino';

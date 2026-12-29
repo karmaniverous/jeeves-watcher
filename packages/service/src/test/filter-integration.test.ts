@@ -4,7 +4,7 @@
  */
 
 import pino from 'pino';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { writeDocumentPayload } from '../processor/documentPayloadWrite';
 import { FIELD_CHUNK_TEXT } from '../processor/payloadFields';
@@ -44,6 +44,9 @@ describe.skipIf(!qdrantAvailable())(
     beforeAll(async () => {
       await ensureSettledCollection(store);
       await store.ensureTextIndex(FIELD_CHUNK_TEXT);
+    });
+
+    beforeEach(async () => {
       await store.upsert(
         IDS.map((id, i) => ({
           id,

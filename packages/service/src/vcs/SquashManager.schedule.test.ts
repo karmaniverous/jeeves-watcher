@@ -49,9 +49,11 @@ describe('SquashManager scheduler', () => {
       const { manager, runSquash } = scheduled('0 3 * * *');
       await manager.start();
 
-      vi.advanceTimersByTime(2 * 3_600_000);
+      vi.advanceTimersByTime(179 * 60_000); // 02:59:30
       expect(runSquash).not.toHaveBeenCalled();
-      vi.advanceTimersByTime(22 * 3_600_000);
+      vi.advanceTimersByTime(60_000);
+      expect(runSquash).toHaveBeenCalledOnce();
+      vi.advanceTimersByTime(20 * 3_600_000);
       expect(runSquash).toHaveBeenCalledOnce();
 
       await manager.stop();
