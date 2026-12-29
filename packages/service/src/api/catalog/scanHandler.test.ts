@@ -14,7 +14,7 @@ describe('createCatalogScanHandler', () => {
   const logger = pino({ level: 'silent' });
 
   it(
-    'passes filter, limit, cursor and fields through and answers a last page with a null cursor',
+    'passes the filter on to a scan and to a count',
     {
       meta: {
         harm: 'access',
@@ -24,8 +24,9 @@ describe('createCatalogScanHandler', () => {
     },
     async () => {
       const scrollPage = vi.fn().mockResolvedValue({ points: [] });
+      const count = vi.fn().mockResolvedValue(1);
       const handler = createCatalogScanHandler({
-        vectorStore: stub({ scrollPage, count: vi.fn() }),
+        vectorStore: stub({ scrollPage, count }),
         logger,
       });
       const filter = { must: [{ key: 'domain', match: { value: 'x' } }] };
@@ -40,6 +41,9 @@ describe('createCatalogScanHandler', () => {
         status: 200,
         body: { points: [], cursor: null },
       });
+
+      await handler(input({ filter, countOnly: true }), stub({}));
+      expect(count).toHaveBeenCalledWith(filter);
     },
   );
 });

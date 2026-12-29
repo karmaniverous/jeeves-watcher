@@ -1,0 +1,72 @@
+/**
+ * @module test/filter-integration.test
+ * That every read of the vector store applies its filter, on a real Qdrant.
+ */
+
+import pino from 'pino';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { FIELD_CHUNK_TEXT } from '../processor/payloadFields';
+import { VectorStoreClient } from '../vectorStore';
+import {
+  dropCollection,
+  ensureSettledCollection,
+  qdrantAvailable,
+  qdrantUrl,
+  uniqueCollectionName,
+} from './harness/qdrant';
+
+const IDS = [
+  '00000000-0000-4000-8000-000000000001',
+  '00000000-0000-4000-8000-000000000002',
+] as const;
+const VECTOR = [1, 0, 0];
+const filter = { must: [{ key: 'user_id', match: { value: 'u1' } }] };
+
+describe.skipIf(!qdrantAvailable())(
+  'filters of the vector store (requires Qdrant)',
+  {
+    meta: {
+      harm: 'access',
+      catches:
+        "A read leaves its filter out, so one user sees, counts or deletes another user's documents.",
+    },
+  },
+  () => {
+    const collectionName = uniqueCollectionName('filter');
+    const store = new VectorStoreClient(
+      { url: qdrantUrl(), collectionName },
+      VECTOR.length,
+      pino({ level: 'silent' }),
+    );
+
+    beforeAll(async () => {
+      await ensureSettledCollection(store);
+      await store.ensureTextIndex(FIELD_CHUNK_TEXT);
+      await store.upsert(
+        IDS.map((id, i) => ({
+          id,
+          vector: VECTOR,
+          payload: {
+            user_id: `u${String(i + 1)}`,
+            [FIELD_CHUNK_TEXT]: 'invoice',
+          },
+        })),
+      );
+    });
+
+    afterAll(() => dropCollection(collectionName));
+
+    it('counts, scrolls and searches only what the filter matches', async () => {
+      const ids = (points: { id: string }[]) => points.map((p) => p.id);
+      expect(await store.count()).toBe(2);
+      const { points } = await store.scrollPage(filter);
+      expect(await store.count(filter)).toBe(1);
+      expect(ids(points)).toEqual([IDS[0]]);
+      expect(ids(await store.search(VECTOR, 5, filter))).toEqual([IDS[0]]);
+      expect(
+        ids(await store.hybridSearch(VECTOR, 'invoice', 5, 0.5, filter)),
+      ).toEqual([IDS[0]]);
+    });
+  },
+);
