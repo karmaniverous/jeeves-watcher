@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { executeReindex } from '../api/executeReindex';
 import { makeConfig, makeDeps } from '../test/reloadHarness';
 import { stub } from '../test/stub';
 import { reloadConfig } from './configReload';
@@ -64,6 +65,38 @@ describe('reloadConfig', () => {
       expect(newStart).toHaveBeenCalledOnce();
       expect(state.watcher).toBe(newWatcher);
       expect(state.config).toBe(newConfig);
+    },
+  );
+
+  it(
+    'leaves source documents out of the reindex of a config change',
+    {
+      meta: {
+        harm: 'money',
+        catches:
+          'Every change of the config file embeds all source documents again.',
+      },
+    },
+    async () => {
+      const { logger, processor, factories } = makeDeps(makeConfig());
+      vi.mocked(executeReindex).mockClear();
+
+      await reloadConfig(
+        stub<Parameters<typeof reloadConfig>[0]>({ config: makeConfig() }),
+        {
+          configPath: '/path/to/config.json',
+          factories,
+          queue: stub({}),
+          processor,
+          logger,
+          runtimeOptions: {},
+          wiring: {},
+        },
+      );
+
+      expect(executeReindex).toHaveBeenCalledOnce();
+      const [deps] = vi.mocked(executeReindex).mock.calls[0];
+      expect(deps.includeSources ?? false).toBe(false);
     },
   );
 });

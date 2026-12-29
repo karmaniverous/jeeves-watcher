@@ -54,4 +54,36 @@ describe('rebuildWatcher', () => {
       expect(createFileSystemWatcher).not.toHaveBeenCalled();
     },
   );
+
+  it(
+    'restarts the process instead of stopping a source that cannot stop in it (D196)',
+    {
+      meta: {
+        harm: 'outage',
+        catches:
+          'On Windows a changed watch config stops a file watcher that hangs or crashes the process when stopped.',
+      },
+    },
+    async () => {
+      const old = fakeWatcher(true);
+      const restart = vi.fn();
+      const state = await rebuildWatcher(
+        makeWatchConfig({ changeSource: 'chokidar' }),
+        stub<JeevesWatcherFactories>({}),
+        stub({}),
+        stub({}),
+        logger,
+        {},
+        { watcher: old.watcher },
+        { restarter: { restart } },
+        'rules',
+      );
+      expect(restart).toHaveBeenCalledExactlyOnceWith({
+        cause: 'watch-config-changed',
+        reindex: 'rules',
+      });
+      expect(state.restarting).toBe(true);
+      expect(old.stop).not.toHaveBeenCalled();
+    },
+  );
 });

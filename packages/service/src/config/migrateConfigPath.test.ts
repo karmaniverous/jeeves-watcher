@@ -58,7 +58,7 @@ describe('migrateConfigPath', () => {
       // Create old file
       await writeFile(
         join(dir, 'jeeves-watcher.config.json'),
-        SAMPLE_CONFIG,
+        '{"old":true}',
         'utf8',
       );
 
@@ -71,7 +71,7 @@ describe('migrateConfigPath', () => {
 
       expect(result.migrated).toBe(false);
       expect(result.configPath).toBe(join(newDir, 'config.json'));
-      expect(result.warning).toBeDefined();
+      expect(readFileSync(result.configPath, 'utf8')).toBe(SAMPLE_CONFIG);
       expect(result.warning).toContain('legacy');
     },
   );

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { JeevesWatcherConfig } from '../config/types';
+import type { GitignoreFilter } from '../gitignore';
 import { stub } from '../test/stub';
 import { normalizeSlashes } from '../util/normalizeSlashes';
 import { PathNotWatched } from './errors';
@@ -63,6 +64,26 @@ describe('collectPathFiles', () => {
         code: 'WATCHER_PATH_NOT_WATCHED',
         message: 'The path is outside the watched scope or is gitignored.',
       });
+    },
+  );
+
+  it(
+    'rejects a gitignored file',
+    {
+      meta: {
+        harm: 'access',
+        catches:
+          'A reindex request puts a gitignored file, such as one with passwords, into the search.',
+      },
+    },
+    async () => {
+      const gitignoreFilter = stub<GitignoreFilter>({
+        hasExemptions: false,
+        isIgnored: (path) => path === `${root}/docs/a.md`,
+      });
+      await expect(
+        collectPathFiles([`${root}/docs/a.md`], config, gitignoreFilter),
+      ).rejects.toBeInstanceOf(PathNotWatched);
     },
   );
 });

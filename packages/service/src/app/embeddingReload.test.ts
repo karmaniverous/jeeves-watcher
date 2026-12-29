@@ -119,6 +119,31 @@ describe('checkEmbeddingReload', () => {
   );
 
   it(
+    'reindexes after a move to another collection that exists',
+    {
+      meta: {
+        harm: 'silent-failure',
+        catches:
+          'The service moves to a collection built earlier and never brings it up to date.',
+      },
+    },
+    async () => {
+      expect(
+        await checkEmbeddingReload(
+          OLD,
+          changed(
+            BEDROCK,
+            { collectionName: 'b' },
+            { configWatch: { reindex: 'full' } },
+          ),
+          deps({ size: 1536, recorded: RECORDED }),
+          logger,
+        ),
+      ).toEqual({ action: 'restart', deferred: { reindex: 'full' } });
+    },
+  );
+
+  it(
     'restarts with no reindex when the collection is kept',
     {
       meta: {
