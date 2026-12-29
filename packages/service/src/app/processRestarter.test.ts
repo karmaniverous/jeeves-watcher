@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createMockLogger } from '../test/parcelStub';
+import { stub } from '../test/stub';
 import { eventually } from '../test/waitFor';
 import { RESTART_EXIT_CODE } from '../watcher/changeSource/restart';
 import {
@@ -43,7 +44,7 @@ describe('process restarter (D196)', () => {
       exit,
       restarter: createProcessRestarter({
         stateDir,
-        logger: () => logger as never,
+        logger: () => stub(logger),
         stop,
         deadlineMs: DEADLINE_MS,
         exit,
@@ -96,7 +97,7 @@ describe('process restarter (D196)', () => {
       const exit = vi.fn();
       createProcessRestarter({
         stateDir: file,
-        logger: () => logger as never,
+        logger: () => stub(logger),
         stop: () => Promise.resolve(),
         deadlineMs: DEADLINE_MS,
         exit,
@@ -137,7 +138,7 @@ describe('process restarter (D196)', () => {
       };
       writeFileSync(recordPath(), JSON.stringify(record));
       const health = { recordRestart: vi.fn() };
-      expect(resumeAfterRestart(stateDir, logger as never, health)).toEqual(
+      expect(resumeAfterRestart(stateDir, stub(logger), health)).toEqual(
         record,
       );
       expect(health.recordRestart).toHaveBeenCalledExactlyOnceWith(record);
@@ -147,7 +148,7 @@ describe('process restarter (D196)', () => {
       );
       // A refused start leaves it for the next one.
       expect(existsSync(recordPath())).toBe(true);
-      expect(resumeAfterRestart(stateDir, logger as never, health)).toEqual(
+      expect(resumeAfterRestart(stateDir, stub(logger), health)).toEqual(
         record,
       );
     },
@@ -167,7 +168,7 @@ describe('process restarter (D196)', () => {
         `{"cause":"root-gone","at":"x","reindex":"prune"}`,
       ]) {
         writeFileSync(recordPath(), text);
-        expect(readRestartRecord(stateDir, logger as never)).toBeUndefined();
+        expect(readRestartRecord(stateDir, stub(logger))).toBeUndefined();
         expect(existsSync(recordPath())).toBe(false);
       }
       expect(logger.warn).toHaveBeenCalledWith(

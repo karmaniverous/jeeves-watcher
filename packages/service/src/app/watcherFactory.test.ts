@@ -1,6 +1,7 @@
 import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../test/stub';
 import { makeWatchConfig } from '../test/watchConfig';
 import type { FileSystemWatcher } from '../watcher';
 import type { JeevesWatcherFactories } from './factories';
@@ -10,11 +11,11 @@ import { rebuildWatcher } from './watcherFactory';
 function fakeWatcher(restartsToRebuild = false) {
   const start = vi.fn(() => Promise.resolve());
   const stop = vi.fn(() => Promise.resolve());
-  const watcher = {
+  const watcher = stub<FileSystemWatcher>({
     start,
     stop,
     restartsToRebuild,
-  } as unknown as FileSystemWatcher;
+  });
   return { watcher, start, stop };
 }
 
@@ -40,9 +41,9 @@ describe('rebuildWatcher', () => {
       const createFileSystemWatcher = vi.fn();
       const state = await rebuildWatcher(
         makeWatchConfig({ changeSource: 'parcel' }),
-        { createFileSystemWatcher } as unknown as JeevesWatcherFactories,
-        {} as never,
-        {} as never,
+        stub<JeevesWatcherFactories>({ createFileSystemWatcher }),
+        stub({}),
+        stub({}),
         logger,
         {},
         { watcher: old.watcher },

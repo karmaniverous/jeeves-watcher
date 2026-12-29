@@ -11,6 +11,7 @@ import type {
 } from '../../processor';
 import { compileRules } from '../../rules/compile';
 import { registerCatalogEntries } from '../../test/catalogRoutes';
+import { stub } from '../../test/stub';
 import { createCatalogMetadataHandler } from './metadataHandler';
 
 const REF = 'app://chat/1';
@@ -23,10 +24,10 @@ const typedRule = (name: string): InferenceRule => ({
   schema: [{ type: 'object', properties: { priority: { type: 'integer' } } }],
 });
 
-const config = {
+const config = stub<JeevesWatcherConfig>({
   watch: { paths: ['**/*.md'], ignored: [] },
   inferenceRules: [typedRule('docs')],
-} as unknown as JeevesWatcherConfig;
+});
 
 let app: FastifyInstance | undefined;
 
@@ -54,13 +55,15 @@ function build(options: {
   const processMetadataUpdate = vi.fn(() => Promise.resolve(null));
   const processor =
     options.sources === false
-      ? withoutSourceSupport({
+      ? withoutSourceSupport(
+          stub<DocumentProcessorInterface>({
+            processMetadataUpdate,
+          }),
+        )
+      : stub<WatcherProcessor>({
           processMetadataUpdate,
-        } as unknown as DocumentProcessorInterface)
-      : ({
-          processMetadataUpdate,
-          sourceOperations: () => ops,
-        } as unknown as WatcherProcessor);
+          sourceOperations: () => stub(ops),
+        });
   const server = Fastify();
   app = server;
   void registerCatalogEntries(server, {

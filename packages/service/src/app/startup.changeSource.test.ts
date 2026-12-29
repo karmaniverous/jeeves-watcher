@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestConfig } from '../test/helpers';
+import { stub } from '../test/stub';
 import type { JeevesWatcherFactories } from './factories';
 import { JeevesWatcher } from './index';
 
@@ -33,14 +34,14 @@ describe('JeevesWatcher startup: change source', () => {
   ): Partial<JeevesWatcherFactories> {
     return {
       createVectorStoreClient: () =>
-        ({
+        stub({
           ensureCollection: vi.fn().mockResolvedValue(undefined),
           ensureTextIndex: vi.fn().mockResolvedValue(undefined),
-        }) as never,
+        }),
       createDocumentProcessor: () =>
-        ({ sourceOperations: () => ({ process: vi.fn() }) }) as never,
-      createFileSystemWatcher: createFileSystemWatcher as never,
-      createApiServer: createApiServer as never,
+        stub({ sourceOperations: () => stub({ process: vi.fn() }) }),
+      createFileSystemWatcher: stub(createFileSystemWatcher),
+      createApiServer: stub(createApiServer),
       importParcel,
     };
   }
@@ -54,7 +55,7 @@ describe('JeevesWatcher startup: change source', () => {
     return new JeevesWatcher(
       { ...base, stateDir, watch: { ...base.watch, changeSource } },
       join(stateDir, 'config.json'),
-      { name: 'watcher' } as never,
+      stub({ name: 'watcher' }),
       factories(importParcel),
     );
   }

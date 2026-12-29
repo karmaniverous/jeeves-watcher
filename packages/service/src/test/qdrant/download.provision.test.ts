@@ -6,6 +6,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../stub';
 import { QDRANT_VERSION, type QdrantAsset } from './assets';
 import { type DownloadDeps, ensureQdrantBinary } from './download';
 
@@ -46,7 +47,7 @@ function fakeDeps(options: FakeOptions = {}) {
     return { stdout: `${version}\n` };
   });
   const deps: DownloadDeps = {
-    fetch: fetch as unknown as typeof globalThis.fetch,
+    fetch: stub<typeof globalThis.fetch>(fetch),
     execFile,
     asset: ASSET,
   };

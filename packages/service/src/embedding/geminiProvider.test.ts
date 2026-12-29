@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { EmbeddingConfig } from '../config/types';
+import { stub } from '../test/stub';
 import { createGeminiProvider } from './geminiProvider';
 
 interface FakeResponse {
@@ -50,12 +51,12 @@ function installFakeRequest() {
   );
 }
 
-const config = {
+const config = stub<EmbeddingConfig>({
   provider: 'gemini',
   model: 'gemini-embedding-001',
   dimensions: 2,
   apiKey: 'test-key',
-} as EmbeddingConfig;
+});
 
 const okBody = JSON.stringify({
   embeddings: [{ values: [0.1, 0.2] }],

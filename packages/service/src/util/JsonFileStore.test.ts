@@ -4,17 +4,18 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../test/stub';
 import type { JsonFileStoreOptions } from './JsonFileStore';
 import { TestJsonFileStore } from './TestJsonFileStore';
 
 function makeLogger() {
-  return {
+  return stub<JsonFileStoreOptions['logger']>({
     info: vi.fn(),
     warn: vi.fn(),
     error: vi.fn(),
     debug: vi.fn(),
     child: vi.fn().mockReturnThis(),
-  } as unknown as JsonFileStoreOptions['logger'];
+  });
 }
 
 describe('JsonFileStore', () => {

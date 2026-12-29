@@ -4,18 +4,19 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../test/stub';
 import { assertResolvedSecrets } from './assertResolvedSecrets';
 import { loadConfig } from './loadConfig';
 import type { JeevesWatcherConfig } from './types';
 
 const base = {
-  watch: { paths: ['**/*.md'] },
-  embedding: {},
+  watch: { paths: ['**/*.md'], ignored: [] },
+  embedding: { provider: 'mock', model: 'test' },
   vectorStore: { url: 'http://localhost:6333', collectionName: 'test' },
 };
 
 const asConfig = (extra: Record<string, unknown>) =>
-  ({ ...base, ...extra }) as unknown as JeevesWatcherConfig;
+  stub<JeevesWatcherConfig>({ ...base, ...extra });
 
 const ref = (name: string) => '$' + `{${name}}`;
 

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../test/stub';
 import { normalizeSlashes } from '../util/normalizeSlashes';
 import type { IndexCheckView } from '../watcher/indexCheck/view';
 import { IndexCheckAtStart, type IndexCheckHost } from './indexCheckAtStart';
@@ -33,20 +34,20 @@ function fixture(options: { enabled?: boolean; root?: string } = {}) {
       points: payloads.map((payload, i) => ({ id: String(i), payload })),
     }),
   );
-  const host = {
-    config: {
-      watch: {
+  const host = stub<IndexCheckHost>({
+    config: stub({
+      watch: stub({
         paths: [`${tmp}/**`],
         ...(options.enabled === undefined
           ? {}
           : { indexCheckOnStart: options.enabled }),
-      },
-    },
-    vectorStore: { scrollPage },
-    processor: { deleteFile },
-    vcsCoordinator: { onFileChange },
+      }),
+    }),
+    vectorStore: stub({ scrollPage }),
+    processor: stub({ deleteFile }),
+    vcsCoordinator: stub({ onFileChange }),
     logger: pino({ level: 'silent' }),
-  } as unknown as IndexCheckHost;
+  });
   return { host, view, deleteFile, onFileChange, scrollPage };
 }
 

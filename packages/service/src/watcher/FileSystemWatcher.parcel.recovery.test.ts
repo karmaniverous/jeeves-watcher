@@ -17,6 +17,7 @@ import {
   createProcessRestarter,
   RESTART_RECORD_FILE,
 } from '../app/processRestarter';
+import { stub } from '../test/stub';
 import { waitFor } from '../test/waitFor';
 import {
   eventsOf as of,
@@ -197,13 +198,13 @@ describe('FileSystemWatcher (parcel) recovery, real filesystem', () => {
       const state = await mkdtemp(join(tmpdir(), 'parcel-renew-state-'));
       await mkdir(join(root, 'a', 'deep'), { recursive: true });
       const seen: RawChangeEvent[] = [];
-      const sink = {
+      const sink = stub<ChangeSink>({
         rawEvents: (_root: string, events: RawChangeEvent[]) =>
           seen.push(...events),
         rootUnavailable: vi.fn(),
         rootAvailable: vi.fn(),
         resubscribed: vi.fn(),
-      } as unknown as ChangeSink;
+      });
       const source = new ParcelSource({
         parcel: await loadParcelWatcher(),
         ignored: [],

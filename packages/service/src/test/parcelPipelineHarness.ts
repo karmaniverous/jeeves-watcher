@@ -17,6 +17,7 @@ import type { WatchFilter } from '../watcher/pathFilter';
 import { WatchRoots } from '../watcher/roots';
 import type { StabilityTicker } from '../watcher/stability/StabilityTicker';
 import type { WalkedFile } from '../watcher/walk/Walker';
+import { stub } from './stub';
 
 export const ROOT = '/r';
 
@@ -27,12 +28,12 @@ export function setup(
 ) {
   const calls: string[] = [];
   const inventory = new Inventory(true);
-  const filter = {
+  const filter = stub<WatchFilter>({
     globMatches: (path: string) => path.endsWith('.md'),
     isGitignored: () => false,
     isRootGit: () => false,
-  } as unknown as WatchFilter;
-  const events = {
+  });
+  const events = stub<FilteredEvents>({
     unlink: (path: string) => {
       inventory.delete(path);
       calls.push(`unlink ${path}`);
@@ -42,12 +43,12 @@ export function setup(
       inventory.set(to, { size: 1, mtimeMs: 1 });
       calls.push(`move ${from} -> ${to}`);
     },
-  } as unknown as FilteredEvents;
-  const ticker = {
+  });
+  const ticker = stub<StabilityTicker>({
     enter: (_key: string, path: string, synthetic: boolean) =>
       calls.push(`stability ${path}${synthetic ? ' synthetic' : ''}`),
     dropUnder: (dir: string) => calls.push(`drop ${dir}`),
-  } as unknown as StabilityTicker;
+  });
   const walked = new Map<string, Map<string, WalkedFile>>();
   const pipeline = new ParcelPipeline({
     roots: new WatchRoots([ROOT]),
@@ -57,12 +58,12 @@ export function setup(
     events,
     ticker,
     reconcile: (dir) => calls.push(`reconcile ${dir}`),
-    logger: {
+    logger: stub({
       debug: vi.fn(),
       error: vi.fn(),
       info: vi.fn(),
       warn: vi.fn(),
-    } as never,
+    }),
     platform: 'linux',
     lstat: (path) =>
       Promise.resolve({ [ROOT]: 'dir' as const, ...disk }[path] ?? 'absent'),

@@ -27,14 +27,15 @@ vi.mock('./executeReindex', () => ({
   reindexDepsFrom: vi.fn(),
 }));
 
+import { stub } from '../test/stub';
 import { eventually } from '../test/waitFor';
 import { executeReindex } from './executeReindex';
 import { createOnRulesChanged } from './onRulesChanged';
 
-const config = {
+const config = stub<JeevesWatcherConfig>({
   inferenceRules: [],
   watch: { paths: [], ignored: [] },
-} as unknown as JeevesWatcherConfig;
+});
 
 const META_RULE: InferenceRule = {
   name: 'meta',
@@ -60,8 +61,8 @@ function setup() {
   const onRulesChanged = createOnRulesChanged({
     configPath: '/tmp/config.json',
     getConfig: () => config,
-    logger: logger as never,
-    processor: processor as never,
+    logger: stub(logger),
+    processor: stub(processor),
     virtualRuleStore: store,
   });
   return { processor, logger, onRulesChanged };

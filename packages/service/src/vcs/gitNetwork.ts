@@ -167,11 +167,11 @@ export function sanitizeGitError(
   const clean = new Error(redactSecret(error.message, secret));
   clean.name = error.name;
   clean.stack = redactSecret(error.stack ?? '', secret);
-  const target = clean as unknown as Record<string, unknown>;
-  for (const [key, value] of Object.entries(error)) {
+  for (const [key, value] of Object.entries(error) as [string, unknown][]) {
     if (key === 'cause') continue;
-    target[key] =
-      typeof value === 'string' ? redactSecret(value, secret) : value;
+    Object.assign(clean, {
+      [key]: typeof value === 'string' ? redactSecret(value, secret) : value,
+    });
   }
   return clean;
 }

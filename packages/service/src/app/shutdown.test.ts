@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../test/stub';
 import { shutdownComponents } from './shutdown';
 
 function components(sourceStop: () => Promise<void>) {
@@ -61,9 +62,13 @@ describe('shutdownComponents', () => {
         () => new Promise<void>(() => undefined),
       );
       const warn = vi.fn();
-      const done = shutdownComponents(parts, 1000, {
-        warn,
-      } as unknown as Parameters<typeof shutdownComponents>[2]);
+      const done = shutdownComponents(
+        parts,
+        1000,
+        stub<Parameters<typeof shutdownComponents>[2]>({
+          warn,
+        }),
+      );
       await vi.advanceTimersByTimeAsync(1000);
       await done;
       expect(store.close).not.toHaveBeenCalled();

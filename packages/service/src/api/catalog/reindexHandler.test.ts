@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JeevesWatcherConfig } from '../../config/types';
 import type { IssuesManager } from '../../issues';
 import type { DocumentProcessor } from '../../processor';
+import { stub } from '../../test/stub';
 import type { ValuesManager } from '../../values';
 import { executeReindex, prepareReindex } from '../executeReindex';
 import { ReindexTracker } from '../ReindexTracker';
@@ -38,21 +39,21 @@ beforeEach(() => {
 function createDeps() {
   return {
     getConfig: () =>
-      ({
-        watch: { paths: ['**/*.md'] },
+      stub<JeevesWatcherConfig>({
+        watch: stub({ paths: ['**/*.md'] }),
         embedding: { provider: 'mock', model: 'test', dimensions: 3 },
         vectorStore: { url: 'http://localhost:6333', collectionName: 'test' },
-      }) as unknown as JeevesWatcherConfig,
-    processor: {} as unknown as DocumentProcessor,
+      }),
+    processor: stub<DocumentProcessor>({}),
     logger: pino({ level: 'silent' }),
     reindexTracker: new ReindexTracker(),
-    valuesManager: {
+    valuesManager: stub<ValuesManager>({
       clearAll: vi.fn(),
       getAll: vi.fn().mockReturnValue({}),
-    } as unknown as ValuesManager,
-    issuesManager: {
+    }),
+    issuesManager: stub<IssuesManager>({
       getAll: vi.fn().mockReturnValue({}),
-    } as unknown as IssuesManager,
+    }),
   } satisfies CatalogReindexDeps;
 }
 
@@ -60,7 +61,7 @@ function createDeps() {
 async function run(deps: CatalogReindexDeps, body: object = {}) {
   const result = await createCatalogReindexHandler(deps)(
     { params: {}, query: {}, body },
-    {} as never,
+    stub({}),
   );
   return { status: result.status, sent: result.body as unknown };
 }

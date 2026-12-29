@@ -2,6 +2,7 @@ import Fastify from 'fastify';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { registerCatalogEntries } from '../../test/catalogRoutes';
+import { stub } from '../../test/stub';
 import { type CatalogWalkDeps, createCatalogWalkHandler } from './walkHandler';
 
 interface WalkBody {
@@ -33,13 +34,13 @@ describe('POST /walk', () => {
 
   const makeDeps = (): CatalogWalkDeps => ({
     getWatchPaths: () => ['c:/data/**/*.md', 'c:/config/**/*.json'],
-    getFileSystemWatcher: () => mockWatcher as never,
-    logger: {
+    getFileSystemWatcher: () => stub(mockWatcher),
+    logger: stub({
       debug: vi.fn(),
       warn: vi.fn(),
       error: vi.fn(),
       info: vi.fn(),
-    } as never,
+    }),
   });
 
   it(
@@ -71,7 +72,7 @@ describe('POST /walk', () => {
         .mockReturnValue(newWatcher);
       const walk = await serve({
         ...makeDeps(),
-        getFileSystemWatcher: getFileSystemWatcher as never,
+        getFileSystemWatcher: stub(getFileSystemWatcher),
       });
       const globs = { globs: ['**/.meta/meta.json'] };
 

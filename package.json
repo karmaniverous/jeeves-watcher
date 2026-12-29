@@ -7,7 +7,6 @@
     "packages/*"
   ],
   "scripts": {
-    "test:root": "node --test scripts/*.test.mjs",
     "format": "prettier --check .",
     "format:fix": "prettier --write .",
     "lint": "npm run lint:root && npm run lint --workspaces --if-present",

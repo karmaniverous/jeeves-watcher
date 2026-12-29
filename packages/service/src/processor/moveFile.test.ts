@@ -18,6 +18,7 @@ vi.mock('node:fs/promises', async (importOriginal) => ({
   readFile: vi.fn().mockResolvedValue(Buffer.from('mock')),
 }));
 
+import { stub } from '../test/stub';
 import { buildMergedMetadata } from './buildMetadata';
 
 const mockedBuildMergedMetadata = buildMergedMetadata as Mock;
@@ -169,12 +170,12 @@ describe('DocumentProcessor.moveFile', () => {
       const processor = new DocumentProcessor({
         config,
         embeddingProvider,
-        vectorStore: vectorStore as unknown as VectorStoreClient,
+        vectorStore: stub<VectorStoreClient>(vectorStore),
         compiledRules: [],
         logger,
         enrichmentStore,
-        issuesManager: issuesManager as unknown as IssuesManager,
-        contentHashCache: contentHashCache as never,
+        issuesManager: stub<IssuesManager>(issuesManager),
+        contentHashCache: stub(contentHashCache),
       });
       await processor.moveFile('/old.txt', '/new.txt');
 

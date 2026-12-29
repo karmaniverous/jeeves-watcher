@@ -1,15 +1,18 @@
 import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../../test/stub';
 import { createCatalogRenderHandler } from './renderHandler';
 
-function input(body: Record<string, unknown>) {
-  return { params: {}, query: {}, body } as never;
+type Input = Parameters<ReturnType<typeof createCatalogRenderHandler>>[0];
+
+function input(body: Input['body']): Input {
+  return stub({ params: {}, query: {}, body });
 }
 
-function deps(overrides: Record<string, unknown> = {}) {
+function deps(): Parameters<typeof createCatalogRenderHandler>[0] {
   return {
-    processor: {
+    processor: stub({
       renderFile: vi.fn().mockResolvedValue({
         renderAs: 'md',
         content: '# Rendered',
@@ -17,21 +20,7 @@ function deps(overrides: Record<string, unknown> = {}) {
         metadata: { title: 'Rendered' },
         transformed: true,
       }),
-      sourceOperations: () => ({
-        storedRule: () => Promise.resolve('chat'),
-        render: () =>
-          Promise.resolve({
-            kind: 'ok',
-            result: {
-              renderAs: 'md',
-              content: '# Chat',
-              rules: ['chat'],
-              metadata: {},
-            },
-          }),
-      }),
-      ...overrides,
-    } as never,
+    }),
     getWatch: () => ({ paths: ['**/*.md'], ignored: [] }),
     logger: pino({ level: 'silent' }),
   };
@@ -51,7 +40,7 @@ describe('createCatalogRenderHandler', () => {
 
       // 'docs/a.txt' is not matched by the watch config's '**/*.md'.
       await expect(
-        handler(input({ path: 'docs/a.txt' }), {} as never),
+        handler(input({ path: 'docs/a.txt' }), stub({})),
       ).rejects.toMatchObject({
         statusCode: 403,
         code: 'WATCHER_PATH_NOT_WATCHED',

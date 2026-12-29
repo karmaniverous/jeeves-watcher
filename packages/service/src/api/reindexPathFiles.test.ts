@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { JeevesWatcherConfig } from '../config/types';
+import { stub } from '../test/stub';
 import { normalizeSlashes } from '../util/normalizeSlashes';
 import { PathNotWatched } from './errors';
 import { collectPathFiles } from './reindexPathFiles';
@@ -26,9 +27,9 @@ beforeAll(async () => {
   await mkdir(`${root}/docs2`, { recursive: true });
   await writeFile(`${root}/docs2/c.md`, 'c');
   await writeFile(`${root}/other.md`, 'x');
-  config = {
+  config = stub<JeevesWatcherConfig>({
     watch: { paths: [`${root}/docs/**`, `${root}/docs2/**`], ignored: [] },
-  } as unknown as JeevesWatcherConfig;
+  });
 });
 
 afterAll(async () => {

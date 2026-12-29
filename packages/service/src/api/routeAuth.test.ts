@@ -5,35 +5,36 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { JeevesWatcherConfig } from '../config/types';
 import { VirtualRuleStore } from '../rules/virtualRules';
+import { stub } from '../test/stub';
 import type { ApiServerOptions } from './apiServerOptions';
 import { createApiServer } from './index';
 
 const API_KEY = 'route-auth-test-key';
 
-const config = {
+const config = stub<JeevesWatcherConfig>({
   watch: { paths: ['**/*.md'], ignored: [] },
   embedding: { provider: 'mock', model: 'test', dimensions: 3 },
   vectorStore: { url: 'http://127.0.0.1:9', collectionName: 'test' },
   api: { apiKey: API_KEY, cacheTtlMs: 0 },
-} as unknown as JeevesWatcherConfig;
+});
 
 /** Stub collaborators: auth rejects before any handler runs. */
-const options = {
+const options = stub<ApiServerOptions>({
   config,
   configPath: '/tmp/jeeves-watcher-route-auth/config.json',
-  processor: {},
-  vectorStore: {
+  processor: stub({}),
+  vectorStore: stub({
     getCollectionInfo: () =>
       Promise.resolve({ pointCount: 0, dimensions: 3, payloadFields: {} }),
-  },
-  embeddingProvider: {},
+  }),
+  embeddingProvider: stub({}),
   logger: pino({ level: 'silent' }),
-  descriptor: {},
-  issuesManager: {},
-  valuesManager: {},
+  descriptor: stub({}),
+  issuesManager: stub({}),
+  valuesManager: stub({}),
   virtualRuleStore: new VirtualRuleStore(),
-  vcsCoordinator: { getRoots: () => [] },
-} as unknown as ApiServerOptions;
+  vcsCoordinator: stub({ getRoots: () => [] }),
+});
 
 /** One registered method + path. */
 interface RegisteredRoute {

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../test/stub';
 import { hybridSearch } from './hybridSearch';
 
 function makeMockClient(
@@ -11,7 +12,7 @@ function makeMockClient(
 ) {
   const queryFn = vi.fn().mockResolvedValue({ points });
   return {
-    client: { query: queryFn } as unknown as Parameters<typeof hybridSearch>[0],
+    client: stub<Parameters<typeof hybridSearch>[0]>({ query: queryFn }),
     queryFn,
   };
 }

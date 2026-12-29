@@ -30,6 +30,7 @@ vi.mock('../app/initialization', () => ({
   }),
 }));
 
+import { stub } from '../test/stub';
 import { executeReindex } from './executeReindex';
 
 const executeReindexMock = vi.mocked(executeReindex);
@@ -39,34 +40,34 @@ describe('onRulesChanged auto-reindex (Fix 21)', () => {
 
   function makeServer(virtualRuleStore: VirtualRuleStore) {
     const app = createApiServer({
-      descriptor: { name: 'watcher' } as never,
-      processor: {
+      descriptor: stub({ name: 'watcher' }),
+      processor: stub({
         updateRules: vi.fn(),
-      } as never,
-      vectorStore: {} as never,
-      embeddingProvider: {} as never,
-      queue: {} as never,
-      config: {
+      }),
+      vectorStore: stub({}),
+      embeddingProvider: stub({}),
+      queue: stub({}),
+      config: stub({
         watch: { paths: ['c:/data/**/*.md'], ignored: [] },
         api: {},
-        vectorStore: { collectionName: 'test' },
+        vectorStore: stub({ collectionName: 'test' }),
         inferenceRules: [],
-      } as never,
+      }),
       getConfig: () =>
-        ({
+        stub({
           watch: { paths: ['c:/data/**/*.md'], ignored: [] },
           api: {},
-          vectorStore: { collectionName: 'test' },
+          vectorStore: stub({ collectionName: 'test' }),
           inferenceRules: [],
-        }) as never,
-      logger: {
+        }),
+      logger: stub({
         info: vi.fn(),
         warn: vi.fn(),
         error: vi.fn(),
         child: vi.fn().mockReturnThis(),
-      } as never,
-      issuesManager: { getAll: vi.fn().mockReturnValue({}) } as never,
-      valuesManager: {} as never,
+      }),
+      issuesManager: stub({ getAll: vi.fn().mockReturnValue({}) }),
+      valuesManager: stub({}),
       configPath: '/tmp/config.json',
       virtualRuleStore,
     });

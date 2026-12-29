@@ -10,6 +10,7 @@ import { withoutSourceSupport } from '../../app/sources';
 import type { DocumentProcessorInterface } from '../../processor';
 import type { SourceOperationsInterface } from '../../processor/SourceOperations';
 import { registerCatalogEntries } from '../../test/catalogRoutes';
+import { stub } from '../../test/stub';
 import { registerApiKeyAuth } from '../apiKeyAuth';
 import { createCatalogDocumentsHandler } from './documentsHandler';
 
@@ -42,8 +43,8 @@ function setup(
   const ops = { validate: vi.fn(validate) };
   const processor =
     options.ops === false
-      ? withoutSourceSupport({} as unknown as DocumentProcessorInterface)
-      : { sourceOperations: () => ops as unknown as SourceOperationsInterface };
+      ? withoutSourceSupport(stub<DocumentProcessorInterface>({}))
+      : { sourceOperations: () => stub<SourceOperationsInterface>(ops) };
   const queue = {
     enqueue: vi.fn().mockReturnValue(options.enqueue ?? true),
     processNow: vi.fn(

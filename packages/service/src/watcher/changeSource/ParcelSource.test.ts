@@ -13,6 +13,7 @@ import {
 } from 'vitest';
 
 import { createMockLogger, stubParcel, stubSink } from '../../test/parcelStub';
+import { stub } from '../../test/stub';
 import { ParcelSource } from './ParcelSource';
 
 const R1 = join('/srv', 'r1');
@@ -20,7 +21,7 @@ const R1 = join('/srv', 'r1');
 const STATE = mkdtempSync(join(tmpdir(), 'parcel-source-state-'));
 
 describe('ParcelSource', () => {
-  let stub: ReturnType<typeof stubParcel>;
+  let parcel: ReturnType<typeof stubParcel>;
   let sink: ReturnType<typeof stubSink>;
   let logger: ReturnType<typeof createMockLogger>;
   let missing: Set<string>;
@@ -32,10 +33,10 @@ describe('ParcelSource', () => {
 
   function source(platform: NodeJS.Platform = 'linux', ignored: string[] = []) {
     return new ParcelSource({
-      parcel: stub.parcel,
+      parcel: parcel.parcel,
       ignored,
       stateDir: STATE,
-      logger: logger as never,
+      logger: stub(logger),
       platform,
       lstat,
     });
@@ -43,7 +44,7 @@ describe('ParcelSource', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    stub = stubParcel();
+    parcel = stubParcel();
     sink = stubSink();
     logger = createMockLogger();
     missing = new Set();
@@ -72,13 +73,13 @@ describe('ParcelSource', () => {
       });
       const batch = [{ path: join(R1, 'a.md'), type: 'create' as const }];
       expect(() => {
-        stub.latest(R1).callback(null, batch);
+        parcel.latest(R1).callback(null, batch);
       }).not.toThrow();
       expect(logger.error).toHaveBeenCalledWith(
         expect.objectContaining({ root: R1, events: 1 }),
         expect.any(String),
       );
-      stub.latest(R1).callback(null, batch);
+      parcel.latest(R1).callback(null, batch);
       expect(sink.rawEvents).toHaveBeenCalledTimes(2);
     },
   );

@@ -11,11 +11,11 @@ import { createNotifyQueue } from '../app/sources';
 import type { InferenceRule } from '../config/types';
 import type { IssuesManager } from '../issues';
 import type { IssueRecord } from '../issues/types';
-import { pointId } from '../pointId';
 import { DocumentProcessor } from '../processor';
 import { compileRules } from '../rules';
 import type { SourceRetrievalResult, SourceRetriever } from '../sources';
 import type { VectorStoreClient } from '../vectorStore';
+import { stub } from './stub';
 
 /** The designated rule used by the fixture (no template: JSON is embedded). */
 export const RULE = 'chat';
@@ -161,10 +161,10 @@ export function sourceReindexFixture(responses: Responses) {
   const processor = new DocumentProcessor({
     config: { chunkSize: 1000, chunkOverlap: 0 },
     embeddingProvider: { dimensions: 1, embed },
-    vectorStore: store as unknown as VectorStoreClient,
+    vectorStore: stub<VectorStoreClient>(store),
     compiledRules: chatRules(),
     logger,
-    issuesManager: issues as unknown as IssuesManager,
+    issuesManager: stub<IssuesManager>(issues),
     sourceRetriever: retriever,
   });
   const sourceQueue = createNotifyQueue(
@@ -176,15 +176,15 @@ export function sourceReindexFixture(responses: Responses) {
   // Never leave a started queue behind the test that built it.
   onTestFinished(() => sourceQueue.stop());
   const deps: ExecuteReindexDeps = {
-    config: {
+    config: stub<ExecuteReindexDeps['config']>({
       watch: { paths: ['src/**'], ignored: [] },
       vectorStore: { url: 'http://localhost', collectionName: 't' },
       reindex: { concurrency: 4 },
-    } as unknown as ExecuteReindexDeps['config'],
+    }),
     processor,
     logger,
     issuesManager: issues,
-    vectorStore: store as unknown as VectorStoreClient,
+    vectorStore: stub<VectorStoreClient>(store),
     sourceQueue,
     includeSources: true,
   };

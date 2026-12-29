@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import pino from 'pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../test/stub';
 import { createLogger, flushLogger } from './index';
 
 let dir: string;
@@ -26,7 +27,7 @@ afterEach(async () => {
 
 /** Close a file logger's destination and wait for it. */
 async function close(logger: pino.Logger): Promise<void> {
-  const stream = (logger as unknown as Record<symbol, unknown>)[
+  const stream = stub<Record<symbol, unknown>>(logger)[
     pino.symbols.streamSym
   ] as (NodeJS.EventEmitter & { end: () => void }) | undefined;
   if (!stream) return;
@@ -143,9 +144,10 @@ describe('log file errors', () => {
         level: 'info',
         file: join(dir, 'watcher.log'),
       });
-      const stream = (logger as unknown as Record<symbol, NodeJS.EventEmitter>)[
-        pino.symbols.streamSym
-      ];
+      const stream =
+        stub<Record<symbol, NodeJS.EventEmitter>>(logger)[
+          pino.symbols.streamSym
+        ];
 
       stream.emit('error', new Error('ENOSPC: no space left'));
 

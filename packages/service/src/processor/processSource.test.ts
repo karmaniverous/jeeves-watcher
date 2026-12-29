@@ -8,6 +8,7 @@ import type { IssuesManager } from '../issues';
 import { pointId, sourcePointId } from '../pointId';
 import { compileRules } from '../rules';
 import type { SourceRetrievalResult, SourceRetriever } from '../sources';
+import { stub } from '../test/stub';
 import type { VectorStoreClient } from '../vectorStore';
 import { DocumentProcessor } from './index';
 
@@ -80,15 +81,15 @@ function setup(
   const processor = new DocumentProcessor({
     config: { chunkSize: 1000, chunkOverlap: 0 },
     embeddingProvider,
-    vectorStore: mocks as unknown as VectorStoreClient,
+    vectorStore: stub<VectorStoreClient>(mocks),
     compiledRules: compileRules(rules),
     logger: pino({ level: 'silent' }),
     enrichmentStore,
-    issuesManager: {
+    issuesManager: stub<IssuesManager>({
       record: mocks.record,
       clear: mocks.clear,
       get: vi.fn(),
-    } as unknown as IssuesManager,
+    }),
     sourceRetriever: retriever,
   });
   return { processor, mocks, enrichmentStore };

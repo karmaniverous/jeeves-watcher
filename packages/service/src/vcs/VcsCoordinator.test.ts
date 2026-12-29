@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { JeevesWatcherConfig } from '../config/types';
 import { execFileAsync } from '../test/git';
+import { stub } from '../test/stub';
 import { initRepo } from './vcsBootstrap';
 import { VcsCoordinator } from './VcsCoordinator';
 
@@ -63,10 +64,14 @@ describe('VcsCoordinator', () => {
       },
     },
     async () => {
-      const config = {
-        vcs: { enabled: false, commitThrottleMs: 5000, maxBatchSize: 1000 },
+      const config = stub<JeevesWatcherConfig>({
+        vcs: stub({
+          enabled: false,
+          commitThrottleMs: 5000,
+          maxBatchSize: 1000,
+        }),
         watch: { paths: [rootA], ignored: [] },
-      } as unknown as JeevesWatcherConfig;
+      });
 
       const coordinator = new VcsCoordinator(config, silentLogger);
       await coordinator.start();

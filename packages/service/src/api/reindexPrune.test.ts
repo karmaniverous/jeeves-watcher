@@ -1,6 +1,7 @@
 import pino from 'pino';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../test/stub';
 import { computePrunePlan } from './prunePlan';
 import { reportReindexCompletion } from './reindexCallback';
 import { executePrune } from './reindexPrune';
@@ -23,14 +24,14 @@ function makeDeps() {
   };
   const vectorStore = { delete: vi.fn(() => Promise.resolve()) };
   const reindexTracker = { start: vi.fn(), complete: vi.fn() };
-  const deps = {
-    config: {},
-    processor: {},
+  const deps = stub<ExecuteReindexDeps>({
+    config: stub({}),
+    processor: stub({}),
     logger: pino({ level: 'silent' }),
     queue,
-    vectorStore,
-    reindexTracker,
-  } as unknown as ExecuteReindexDeps;
+    vectorStore: stub(vectorStore),
+    reindexTracker: stub(reindexTracker),
+  });
   return { deps, queue, vectorStore, reindexTracker, order };
 }
 

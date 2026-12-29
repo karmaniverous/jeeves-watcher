@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { stub } from '../../test/stub';
 import { createCatalogStatusSource } from './statusHandler';
 
 describe('GET /status with a slow vector store (#317)', () => {
@@ -23,7 +24,7 @@ describe('GET /status with a slow vector store (#317)', () => {
               : new Promise(() => undefined), // Qdrant hangs from now on
         },
         getConfig: () => ({ vectorStore: { collectionName: 'watcher' } }),
-        reindexTracker: { getStatus: () => ({ active: false }) } as never,
+        reindexTracker: stub({ getStatus: () => ({ active: false }) }),
         collectionInfo: {
           now: () => now,
           refreshMs: 1_000,

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../../test/stub';
 import { BatchFifo } from './BatchFifo';
 
 describe('BatchFifo', () => {
@@ -14,7 +15,7 @@ describe('BatchFifo', () => {
     },
     async () => {
       const error = vi.fn();
-      const fifo = new BatchFifo({ error } as never);
+      const fifo = new BatchFifo(stub({ error }));
       const log: string[] = [];
       fifo.push('/r', () => {
         throw new Error('bug');

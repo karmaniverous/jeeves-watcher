@@ -2,6 +2,7 @@ import type { DocumentResult } from '@karmaniverous/jeeves-watcher-core';
 import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../test/stub';
 import { runSourceScope } from './reindexSourceScopes';
 
 const logger = pino({ level: 'silent' });
@@ -18,7 +19,9 @@ describe('runSourceScope outcomes', () => {
     },
     async () => {
       const processNow = vi.fn((ref: string) =>
-        Promise.resolve({ source: ref, status: 'indexed' } as DocumentResult),
+        Promise.resolve(
+          stub<DocumentResult>({ source: ref, status: 'indexed' }),
+        ),
       );
 
       const outcome = await runSourceScope(

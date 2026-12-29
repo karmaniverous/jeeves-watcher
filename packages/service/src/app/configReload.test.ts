@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { makeConfig, makeDeps } from '../test/reloadHarness';
+import { stub } from '../test/stub';
 import { reloadConfig } from './configReload';
 
 // Partial mock: only replace buildTemplateEngineAndCustomMapLib
@@ -43,20 +44,20 @@ describe('reloadConfig', () => {
         createFileSystemWatcher: vi.fn().mockReturnValue(newWatcher),
       });
 
-      const state = {
+      const state = stub<Parameters<typeof reloadConfig>[0]>({
         config: oldConfig,
-        watcher: { start: vi.fn(), stop: oldStop } as never,
+        watcher: stub({ start: vi.fn(), stop: oldStop }),
         gitignoreFilter: undefined,
-      };
+      });
 
       await reloadConfig(state, {
         configPath: '/path/to/config.json',
         factories,
-        queue: {} as never,
+        queue: stub({}),
         processor,
         logger,
         runtimeOptions: {},
-        wiring: { initialScanTracker: {} as never },
+        wiring: { initialScanTracker: stub({}) },
       });
 
       expect(oldStop).toHaveBeenCalledOnce();

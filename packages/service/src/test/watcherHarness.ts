@@ -15,6 +15,7 @@ import type { DocumentProcessorInterface } from '../processor';
 import type { EventQueue, WatchEvent } from '../queue';
 import { normalizeSlashes } from '../util/normalizeSlashes';
 import { FileSystemWatcher, type FileSystemWatcherOptions } from '../watcher';
+import { stub } from './stub';
 import { waitFor } from './waitFor';
 
 /** A started watcher harness. */
@@ -26,7 +27,7 @@ export interface WatcherHarness {
   /** Every enqueued event, in order. */
   events: WatchEvent[];
   /** The job of each enqueued event (never run by the queue), in order. */
-  jobs: (() => Promise<void>)[];
+  jobs: (() => void | Promise<void>)[];
   /** Enqueued events as `type:relative/path` strings. */
   seen: () => string[];
   /** VCS hook calls as `event:relative/path`. */
@@ -60,15 +61,15 @@ export interface WatcherHarnessOptions {
 /** A queue that records what is enqueued and never runs it. */
 function recordingQueue(
   events: WatchEvent[],
-  jobs: (() => Promise<void>)[],
+  jobs: (() => void | Promise<void>)[],
 ): EventQueue {
-  return {
-    enqueue: (event: WatchEvent, job: () => Promise<void>) => {
+  return stub<EventQueue>({
+    enqueue: (event, job) => {
       events.push(event);
-      jobs.push(job);
+      jobs.push(() => job(event));
     },
     start: () => undefined,
-  } as unknown as EventQueue;
+  });
 }
 
 /**
@@ -109,7 +110,7 @@ export async function startWatcherHarness(
       ...options.watch?.(root),
     },
     recordingQueue(events, jobs),
-    options.processor ?? ({} as DocumentProcessorInterface),
+    options.processor ?? stub<DocumentProcessorInterface>({}),
     options.logger ?? pino({ level: 'silent' }),
     {
       initialScanTracker: tracker,

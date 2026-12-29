@@ -6,7 +6,6 @@ package-lock.json
 # Generated files (rewritten by tooling; formatting them causes churn)
 packages/service/config.schema.json
 
-# Generated and snapshot baselines (byte-compared by tests)
+# Generated files and baselines (byte-compared by tests)
 packages/core/openapi.json
-packages/openclaw/src/test/surface-0.18.0/
 packages/service/src/extractors/__fixtures__/frontmatter-render-sample.json

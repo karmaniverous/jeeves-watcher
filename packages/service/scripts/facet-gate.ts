@@ -18,7 +18,6 @@ import pino from 'pino';
 
 import { createCatalogCountFacetsHandler } from '../src/api/catalog/countFacetsHandler';
 import { countFilter } from '../src/api/catalog/countFacetsPlan';
-import type { JeevesWatcherConfig } from '../src/config/types';
 import { registerCatalogEntries } from '../src/test/catalogRoutes';
 import { provisionEphemeralQdrant } from '../src/test/qdrant/ephemeralQdrant';
 import { VectorStoreClient } from '../src/vectorStore';
@@ -161,10 +160,13 @@ try {
 
   await registerCatalogEntries(app, {
     countFacets: createCatalogCountFacetsHandler({
-      getConfig: () =>
-        ({
-          inferenceRules: rules.map((name) => ({ name, match: {} })),
-        }) as unknown as JeevesWatcherConfig,
+      getConfig: () => ({
+        inferenceRules: rules.map((name) => ({
+          name,
+          description: name,
+          match: {},
+        })),
+      }),
       configDir: '.',
       facetStore: store.facets,
       logger: pino({ level: 'warn' }),

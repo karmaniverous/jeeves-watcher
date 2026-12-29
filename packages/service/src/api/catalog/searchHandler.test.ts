@@ -1,10 +1,13 @@
 import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../../test/stub';
 import { createCatalogSearchHandler } from './searchHandler';
 
-function input(body: Record<string, unknown>) {
-  return { params: {}, query: {}, body } as never;
+type Input = Parameters<ReturnType<typeof createCatalogSearchHandler>>[0];
+
+function input(body: Input['body']): Input {
+  return stub({ params: {}, query: {}, body });
 }
 
 describe('createCatalogSearchHandler', () => {
@@ -18,8 +21,8 @@ describe('createCatalogSearchHandler', () => {
       const search = vi.fn().mockResolvedValue([]);
       const hybridSearch = vi.fn().mockResolvedValue([]);
       const handler = createCatalogSearchHandler({
-        embeddingProvider: { embed } as never,
-        vectorStore: { search, hybridSearch } as never,
+        embeddingProvider: stub({ embed }),
+        vectorStore: stub({ search, hybridSearch }),
         logger,
         ...(hybrid ? { getHybridConfig: () => hybrid } : {}),
       });
@@ -39,7 +42,7 @@ describe('createCatalogSearchHandler', () => {
         const { handler, search } = handlerWith();
         await handler(
           input({ query: 'q', limit: 5, offset: 20, filter }),
-          {} as never,
+          stub({}),
         );
         expect(search).toHaveBeenCalledWith([0.1, 0.2, 0.3], 5, filter, 20);
       },
@@ -61,7 +64,7 @@ describe('createCatalogSearchHandler', () => {
         });
         await handler(
           input({ query: 'q', limit: 5, offset: 20, filter }),
-          {} as never,
+          stub({}),
         );
         expect(hybridSearch).toHaveBeenCalledWith(
           [0.1, 0.2, 0.3],

@@ -1,6 +1,7 @@
 import pino from 'pino';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../test/stub';
 import { listFilesFromGlobs, listFilesFromWatchRoots } from './fileScan';
 import { runFileScope } from './reindexFileScopes';
 import { collectPathFiles } from './reindexPathFiles';
@@ -15,12 +16,12 @@ vi.mock('./reindexPathFiles', () => ({ collectPathFiles: vi.fn() }));
 const processFile = vi.fn<(path: string) => Promise<void>>();
 const processRulesUpdate = vi.fn<(path: string) => Promise<null>>();
 
-const deps = {
-  config: {
+const deps = stub<ExecuteReindexDeps>({
+  config: stub({
     watch: { paths: ['/w/docs/**'], ignored: ['**/tmp/**'] },
     reindex: { concurrency: 2 },
-  },
-  processor: { processFile, processRulesUpdate },
+  }),
+  processor: stub({ processFile, processRulesUpdate }),
   logger: pino({ level: 'silent' }),
   issuesManager: {
     getAll: () => ({
@@ -28,7 +29,7 @@ const deps = {
       'app://chat/1': [],
     }),
   },
-} as unknown as ExecuteReindexDeps;
+});
 
 beforeEach(() => {
   vi.mocked(listFilesFromGlobs)

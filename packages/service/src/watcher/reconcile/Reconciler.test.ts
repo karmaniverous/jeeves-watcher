@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type pino from 'pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../../test/stub';
 import { ChangeSourceHealthTracker } from '../ChangeSourceHealthTracker';
 import { Inventory } from '../inventory/Inventory';
 import { WatchRoots } from '../roots';
@@ -32,14 +33,14 @@ function setup(overrides: Partial<ReconcilerDeps> = {}) {
   const unlinked: string[] = [];
   const completed: string[] = [];
   const health = new ChangeSourceHealthTracker();
-  const logger = {
-    debug: vi.fn((fields: { dir?: string }, message: string) => {
-      if (message === 'Reconcile complete' && fields.dir) {
-        completed.push(fields.dir);
-      }
-    }),
+  const logger = stub<pino.Logger>({
+    debug: (fields: unknown, message?: unknown) => {
+      if (message !== 'Reconcile complete') return;
+      const { dir } = fields as { dir?: string };
+      if (dir) completed.push(dir);
+    },
     warn: vi.fn(),
-  } as unknown as pino.Logger;
+  });
   const reconciler = new Reconciler({
     roots: new WatchRoots([root]),
     inventory,

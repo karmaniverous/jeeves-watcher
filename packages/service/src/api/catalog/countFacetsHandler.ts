@@ -11,7 +11,7 @@ import {
 } from '@karmaniverous/jeeves-watcher-core';
 import type pino from 'pino';
 
-import type { InferenceRule, JeevesWatcherConfig } from '../../config/types';
+import type { InferenceRule } from '../../config/types';
 import {
   FIELD_CHUNK_INDEX,
   FIELD_MATCHED_RULES,
@@ -27,6 +27,7 @@ import {
   createRuleSchemas,
   heldRuleNames,
   type RuleSchema,
+  type RuleSchemaConfig,
   type RuleSchemas,
   selectSchemas,
 } from './ruleSchemas';
@@ -44,7 +45,7 @@ export const COUNT_FACETS_SLOW_MS = 500;
 /** Dependencies for the catalog `countFacets` entry's handler. */
 export interface CatalogCountFacetsDeps {
   /** Live config getter (rule names and schemas). */
-  getConfig: () => JeevesWatcherConfig;
+  getConfig: () => RuleSchemaConfig;
   /** Virtual rules by source (accepted in `rules`). */
   getVirtualRules?: () => Record<string, InferenceRule[]>;
   /** Config directory for resolving schema file paths. */

@@ -2,13 +2,14 @@ import type pino from 'pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { JeevesWatcherConfig } from '../config/types';
+import { stub } from '../test/stub';
 import type { JeevesWatcherFactories } from './factories';
 import { initEmbeddingAndStore } from './initEmbeddingAndStore';
 
-const BASE_CONFIG = {
+const BASE_CONFIG = stub<JeevesWatcherConfig>({
   embedding: { provider: 'mock', model: 'm' },
   vectorStore: { url: 'http://localhost:6333', collectionName: 'c' },
-} as JeevesWatcherConfig;
+});
 
 describe('initEmbeddingAndStore', () => {
   beforeEach(() => {
@@ -29,19 +30,23 @@ describe('initEmbeddingAndStore', () => {
       },
     },
     async () => {
-      const factories = {
+      const factories = stub<JeevesWatcherFactories>({
         createEmbeddingProvider: vi.fn(() => ({
           dimensions: 1,
           embed: vi.fn(),
           init: () => Promise.reject(new Error('probe failed')),
         })),
         createVectorStoreClient: vi.fn(),
-      } as unknown as JeevesWatcherFactories;
+      });
       const fatal = vi.fn();
       await expect(
-        initEmbeddingAndStore(BASE_CONFIG, factories, {
-          fatal,
-        } as unknown as pino.Logger),
+        initEmbeddingAndStore(
+          BASE_CONFIG,
+          factories,
+          stub<pino.Logger>({
+            fatal,
+          }),
+        ),
       ).rejects.toThrow('probe failed');
       expect(fatal).toHaveBeenCalledTimes(1);
       expect(factories.createVectorStoreClient).not.toHaveBeenCalled();

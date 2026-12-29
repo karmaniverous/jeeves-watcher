@@ -2,6 +2,7 @@ import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { IssueRecord } from '../issues/types';
+import { stub } from '../test/stub';
 import type { VectorStore } from '../vectorStore';
 import type { DocumentIdentity } from './documentIdentity';
 import {
@@ -56,7 +57,7 @@ function setup(existing: Record<string, unknown> | null = null) {
   );
   const ctx: PipelineContext = {
     embeddingProvider: { dimensions: 1, embed },
-    vectorStore: store as unknown as VectorStore,
+    vectorStore: stub<VectorStore>(store),
     logger: pino({ level: 'silent' }),
     issuesManager,
   };
@@ -104,7 +105,7 @@ describe('deleteDocumentPoints', () => {
       const { store } = setup();
       store.getPayload.mockRejectedValue(new Error('qdrant down'));
       await expect(
-        deleteDocumentPoints(store as unknown as VectorStore, source),
+        deleteDocumentPoints(stub<VectorStore>(store), source),
       ).rejects.toThrow('qdrant down');
       expect(store.delete).not.toHaveBeenCalled();
     },

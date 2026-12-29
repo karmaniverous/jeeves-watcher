@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { JeevesWatcherConfig } from '../config/types';
 import type { EmbeddingProvider } from '../embedding';
+import { stub } from '../test/stub';
 import {
   checkEmbeddingReload,
   type EmbeddingReloadDeps,
@@ -11,14 +12,14 @@ import {
 
 const logger = pino({ level: 'silent' });
 
-const OLD = {
+const OLD = stub<JeevesWatcherConfig>({
   embedding: {
     provider: 'gemini',
     model: 'gemini-embedding-001',
     dimensions: 3072,
   },
   vectorStore: { url: 'http://q:6333', collectionName: 'old' },
-} as unknown as JeevesWatcherConfig;
+});
 
 /** OLD with these section overrides. */
 function changed(
@@ -54,9 +55,12 @@ function deps(
   const init = vi.fn(() => Promise.resolve());
   return {
     init,
-    createEmbeddingProvider: vi.fn(
-      (config: { dimensions?: number }) =>
-        ({ dimensions: config.dimensions ?? 0, init, ...provider }) as never,
+    createEmbeddingProvider: vi.fn((config: { dimensions?: number }) =>
+      stub<EmbeddingProvider>({
+        dimensions: config.dimensions ?? 0,
+        init,
+        ...provider,
+      }),
     ),
     readCollectionEmbedding: vi.fn(() => Promise.resolve(state)),
   };

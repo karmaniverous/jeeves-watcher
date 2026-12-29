@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { stub } from '../../test/stub';
 import { ReindexTracker } from '../ReindexTracker';
 import type { isDegraded } from './statusHandler';
 import { createCatalogStatusSource } from './statusHandler';
@@ -22,21 +23,22 @@ function source(deps: {
   embedding?: Parameters<typeof isDegraded>[0];
   trippedRoots?: number;
 }) {
-  return createCatalogStatusSource({
-    vectorStore: {
-      getCollectionInfo: () =>
-        Promise.resolve({ pointCount: 1, dimensions: 3 }),
-    },
-    getConfig: () => ({ vectorStore: { collectionName: 'c' } }),
-    version: '0.21.0',
-    reindexTracker: new ReindexTracker(),
-    ...(deps.embedding
-      ? { getEmbeddingHealth: () => deps.embedding as never }
-      : {}),
-    ...(deps.trippedRoots === undefined
-      ? {}
-      : { getVcsHealth: () => vcs(deps.trippedRoots ?? 0) }),
-  });
+  const { embedding } = deps;
+  return createCatalogStatusSource(
+    stub({
+      vectorStore: {
+        getCollectionInfo: () =>
+          Promise.resolve({ pointCount: 1, dimensions: 3 }),
+      },
+      getConfig: () => ({ vectorStore: { collectionName: 'c' } }),
+      version: '0.21.0',
+      reindexTracker: new ReindexTracker(),
+      ...(embedding ? { getEmbeddingHealth: () => stub(embedding) } : {}),
+      ...(deps.trippedRoots === undefined
+        ? {}
+        : { getVcsHealth: () => vcs(deps.trippedRoots ?? 0) }),
+    }),
+  );
 }
 
 describe('GET /status degraded (D88)', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../test/stub';
 import { initialWalk } from './initialWalk';
 import type { WalkedFile } from './walk/Walker';
 
@@ -41,7 +42,7 @@ describe('initialWalk', () => {
         initialWalk('/missing', {
           events: { add: vi.fn() },
           filters,
-          logger: log as never,
+          logger: stub(log),
           live: () => true,
           onRootFailed,
           walk: fakeWalk({}),

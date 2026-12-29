@@ -5,6 +5,7 @@ import pino from 'pino';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { JeevesWatcherConfig } from '../config/types';
+import { stub } from '../test/stub';
 import { commitAll, commitCount, git, makeTempRepo } from '../test/vcsRepo';
 import { VcsCoordinator } from './VcsCoordinator';
 
@@ -14,10 +15,10 @@ function makeConfig(
   paths: string[],
   ignored: string[] = [],
 ): JeevesWatcherConfig {
-  return {
-    vcs: { enabled: true, commitThrottleMs: 60000, maxBatchSize: 1000 },
+  return stub<JeevesWatcherConfig>({
+    vcs: stub({ enabled: true, commitThrottleMs: 60000, maxBatchSize: 1000 }),
     watch: { paths, ignored },
-  } as unknown as JeevesWatcherConfig;
+  });
 }
 
 async function seed(files: string[]): Promise<void> {

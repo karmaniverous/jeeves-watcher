@@ -2,6 +2,7 @@ import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 
 import { doc, RULE, sourceReindexFixture } from '../test/sourceReindexFixture';
+import { stub } from '../test/stub';
 import type { VectorStore } from '../vectorStore';
 import type { PipelineContext } from './documentPipeline';
 import {
@@ -18,15 +19,15 @@ function pipelineOf(
 ): PipelineContext {
   return {
     embeddingProvider: { dimensions: 1, embed: f.embed },
-    vectorStore: f.store as unknown as VectorStore,
+    vectorStore: stub<VectorStore>(f.store),
     logger: pino({ level: 'silent' }),
     issuesManager: f.issues,
   };
 }
 
 /** A resolver that always answers `outcome`. */
-const resolverOf = (outcome: unknown) =>
-  ({ resolve: () => Promise.resolve(outcome) }) as unknown as SourceResolver;
+const resolverOf = (outcome: Awaited<ReturnType<SourceResolver['resolve']>>) =>
+  stub<SourceResolver>({ resolve: () => Promise.resolve(outcome) });
 
 describe('processSource failures', () => {
   it(
@@ -49,7 +50,7 @@ describe('processSource failures', () => {
           pipeline: pipelineOf(f),
           resolver: resolverOf({ kind: 'gone' }),
           enrichmentStore:
-            enrichmentStore as unknown as SourceProcessingDeps['enrichmentStore'],
+            stub<SourceProcessingDeps['enrichmentStore']>(enrichmentStore),
         },
         REF,
         RULE,

@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import type pino from 'pino';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../test/stub';
 import { postWithRetry } from './postWithRetry';
 
 const fast = { baseDelayMs: 1, maxDelayMs: 1 };
@@ -11,7 +12,7 @@ const fast = { baseDelayMs: 1, maxDelayMs: 1 };
 function spyLogger() {
   const warn = vi.fn();
   const error = vi.fn();
-  return { logger: { warn, error } as unknown as pino.Logger, warn, error };
+  return { logger: stub<pino.Logger>({ warn, error }), warn, error };
 }
 
 /** A local server answering each request with `handler`. */

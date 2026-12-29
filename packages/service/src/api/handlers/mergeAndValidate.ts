@@ -28,9 +28,7 @@ export function mergeAndValidateConfig(
   currentConfig: JeevesWatcherConfig,
   submittedPartial?: Record<string, unknown>,
 ): MergeAndValidateResult {
-  let candidateRaw: Record<string, unknown> = {
-    ...(currentConfig as unknown as Record<string, unknown>),
-  };
+  let candidateRaw: Record<string, unknown> = { ...currentConfig };
 
   if (submittedPartial) {
     const mergedRules = mergeInferenceRules(
@@ -62,7 +60,7 @@ export function mergeAndValidateConfig(
   // The cast is safe because API config never contains string rule refs.
   return {
     candidateRaw,
-    parsed: parseResult.data as unknown as JeevesWatcherConfig,
+    parsed: parseResult.data as JeevesWatcherConfig,
     errors,
   };
 }

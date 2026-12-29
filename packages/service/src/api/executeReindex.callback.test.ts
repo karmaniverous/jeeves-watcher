@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { makeDeps } from '../test/reindexDeps';
+import { stub } from '../test/stub';
 import { executeReindex, type ExecuteReindexDeps } from './executeReindex';
 
 vi.mock('./fileScan', async (importOriginal) => ({
@@ -15,10 +16,10 @@ const fetchMock =
 /** Deps whose config posts completions to {@link CALLBACK_URL}. */
 function callbackDeps(overrides: Partial<ExecuteReindexDeps> = {}) {
   return makeDeps({
-    config: {
+    config: stub<ExecuteReindexDeps['config']>({
       watch: { paths: ['src/**'], ignored: [] },
-      reindex: { callbackUrl: CALLBACK_URL },
-    } as unknown as ExecuteReindexDeps['config'],
+      reindex: stub({ callbackUrl: CALLBACK_URL }),
+    }),
     issuesManager: { getAll: () => ({ 'a.txt': [], 'b.txt': [] }) },
     ...overrides,
   });

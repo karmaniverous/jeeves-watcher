@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createMockLogger } from '../test/parcelStub';
+import { stub } from '../test/stub';
 import { RateLimitedEmbeddingProvider } from './rateLimitedProvider';
 import { makeInner, track } from './rateLimitedTestHelpers';
 import { EmbeddingRateLimitError } from './rateLimitError';
@@ -15,7 +16,7 @@ function pausedBy(pauseMs: number, rateLimitPerMinute?: number) {
   const limited = new RateLimitedEmbeddingProvider(inner, {
     rateLimitPerMinute,
     maxBackoffMs: 60_000,
-    logger: logger as never,
+    logger: stub(logger),
   });
   return { limited, embed, logger };
 }

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import type { JeevesWatcherConfig } from '../config/types';
+import { stub } from '../test/stub';
 import { JeevesWatcher } from './index';
 
 const resolved = () => vi.fn().mockResolvedValue(undefined);
@@ -32,34 +34,35 @@ describe('JeevesWatcher.stop', () => {
         debug: vi.fn(),
         child: vi.fn().mockReturnThis(),
       };
-      const config = {
-        watch: { paths: ['**/*.md'] },
+      const config = stub<JeevesWatcherConfig>({
+        watch: { paths: ['**/*.md'], ignored: [] },
         embedding: { provider: 'mock', model: 'test' },
         vectorStore: { url: 'http://localhost:6333', collectionName: 'test' },
-      };
+      });
       const watcher = new JeevesWatcher(
-        config as never,
+        config,
         undefined,
-        { name: 'watcher' } as never,
-        { createLogger: () => Promise.resolve(logger as never) },
+        stub({ name: 'watcher' }),
+        { createLogger: () => Promise.resolve(stub(logger)) },
       );
 
       // Inject the state of a started watcher.
-      const w = watcher as unknown as Record<string, unknown>;
-      w.configWatcher = { stop: steps.configWatcherStop };
-      w.server = { close: steps.serverClose };
-      w.watcher = { stop: steps.watcherStop };
-      w.queue = {
-        beginShutdown: vi.fn(),
-        drain: steps.queueDrain,
-        stop: steps.queueStop,
-      };
-      w.sourceQueue = {
-        drain: steps.sourceQueueDrain,
-        stop: steps.sourceQueueStop,
-      };
-      w.stores = { enrichmentStore: { close: steps.storeClose } };
-      w.logger = logger;
+      Object.assign(watcher, {
+        configWatcher: { stop: steps.configWatcherStop },
+        server: { close: steps.serverClose },
+        watcher: { stop: steps.watcherStop },
+        queue: {
+          beginShutdown: vi.fn(),
+          drain: steps.queueDrain,
+          stop: steps.queueStop,
+        },
+        sourceQueue: {
+          drain: steps.sourceQueueDrain,
+          stop: steps.sourceQueueStop,
+        },
+        stores: { enrichmentStore: { close: steps.storeClose } },
+        logger: logger,
+      });
 
       await watcher.stop();
 

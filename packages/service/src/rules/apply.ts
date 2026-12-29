@@ -158,11 +158,12 @@ export async function applyRules(
 
   // JsonMap's type definitions expect a generic JsonMapLib shape with unary functions.
   // Our helper functions accept multiple args, which JsonMap supports at runtime.
-  const lib = createJsonMapLib(
+  const helpers: object = createJsonMapLib(
     configDir,
     customMapLib,
     extractText,
-  ) as unknown as JsonMapLib;
+  );
+  const lib = helpers as JsonMapLib;
   let merged: Record<string, unknown> = {};
   let renderedContent: string | null = null;
   let renderAs: string | null = null;
@@ -228,9 +229,7 @@ export async function applyRules(
       if (!mapDef) continue;
       try {
         const jsonMap = new JsonMap(mapDef, lib);
-        const mapOutput = await jsonMap.transform(
-          attributes as unknown as Json,
-        );
+        const mapOutput = await jsonMap.transform(attributes as Json);
         if (
           mapOutput &&
           typeof mapOutput === 'object' &&

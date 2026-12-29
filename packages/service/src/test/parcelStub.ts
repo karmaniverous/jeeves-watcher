@@ -10,6 +10,7 @@ import type {
   ParcelWatcherModule,
 } from '../watcher/changeSource/parcelModule';
 import type { ChangeSink } from '../watcher/changeSource/types';
+import { stub } from './stub';
 
 /** A logger whose levels are spies. */
 export function createMockLogger() {
@@ -36,23 +37,25 @@ export function stubParcel() {
   const failNext: Error[] = [];
   const rejectUnsubscribe = new Set<string>();
   const parcel: ParcelWatcherModule = {
-    subscribe: vi.fn((dir: string, callback: ParcelCallback, options) => {
-      log.push(`subscribe ${dir}`);
-      if (failNext.length > 0) return Promise.reject(failNext.shift()!);
-      const sub: Sub = {
-        dir,
-        callback,
-        options,
-        unsubscribe: vi.fn(() => {
-          log.push(`unsubscribe ${dir}`);
-          return rejectUnsubscribe.has(dir)
-            ? Promise.reject(new Error('Error unsubscribing'))
-            : Promise.resolve();
-        }),
-      };
-      subs.push(sub);
-      return Promise.resolve({ unsubscribe: sub.unsubscribe });
-    }) as unknown as ParcelWatcherModule['subscribe'],
+    subscribe: stub<ParcelWatcherModule['subscribe']>(
+      vi.fn((dir: string, callback: ParcelCallback, options) => {
+        log.push(`subscribe ${dir}`);
+        if (failNext.length > 0) return Promise.reject(failNext.shift()!);
+        const sub: Sub = {
+          dir,
+          callback,
+          options,
+          unsubscribe: vi.fn(() => {
+            log.push(`unsubscribe ${dir}`);
+            return rejectUnsubscribe.has(dir)
+              ? Promise.reject(new Error('Error unsubscribing'))
+              : Promise.resolve();
+          }),
+        };
+        subs.push(sub);
+        return Promise.resolve({ unsubscribe: sub.unsubscribe });
+      }),
+    ),
   };
   /** The live subscription for a dir (the latest). */
   const latest = (dir: string) => subs.filter((s) => s.dir === dir).at(-1)!;

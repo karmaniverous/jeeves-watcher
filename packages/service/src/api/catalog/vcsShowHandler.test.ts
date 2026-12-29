@@ -1,17 +1,21 @@
 import { rm } from 'node:fs/promises';
 
+import type { FastifyRequest } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { stub } from '../../test/stub';
 import { makeVcsApiCoordinator, makeVcsApiRoot } from '../../test/vcsHandlers';
 import type { VcsCoordinator } from '../../vcs/VcsCoordinator';
 import { createCatalogVcsShowHandler } from './vcsShowHandler';
 
-function input(query: Record<string, string>) {
-  return { params: {}, query, body: {} } as never;
+type Input = Parameters<ReturnType<typeof createCatalogVcsShowHandler>>[0];
+
+function input(query: Input['query']): Input {
+  return stub({ params: {}, query });
 }
 
-function request(method: string, url: string) {
-  return { method, url } as never;
+function request(method: string, url: string): FastifyRequest {
+  return stub({ method, url });
 }
 
 describe('createCatalogVcsShowHandler', () => {

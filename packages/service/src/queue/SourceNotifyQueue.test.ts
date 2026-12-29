@@ -2,6 +2,7 @@ import type { DocumentResult } from '@karmaniverous/jeeves-watcher-core';
 import type pino from 'pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../test/stub';
 import type { SourceProcess } from './SourceNotifyQueue';
 import { SourceNotifyQueue } from './SourceNotifyQueue';
 
@@ -90,7 +91,7 @@ describe('SourceNotifyQueue', () => {
     async () => {
       const fake = createFake(['app://bad']);
       const error = vi.fn();
-      const logger = { error } as unknown as pino.Logger;
+      const logger = stub<pino.Logger>({ error });
       const queue = new SourceNotifyQueue(fake.processor, {}, logger);
       queue.start();
 

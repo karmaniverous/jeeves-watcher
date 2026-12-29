@@ -16,16 +16,17 @@ vi.mock('./executeReindex', () => ({
   reindexDepsFrom: vi.fn(),
 }));
 
+import { stub } from '../test/stub';
 import { createOnRulesChanged } from './onRulesChanged';
 
 function makeConfig(): JeevesWatcherConfig {
-  return {
+  return stub<JeevesWatcherConfig>({
     inferenceRules: [],
     watch: { paths: [], ignored: [] },
-    vectorStore: { collectionName: 'test', url: '', dimensions: 768 },
+    vectorStore: { collectionName: 'test', url: '' },
     embedding: { provider: 'openai', model: 'text-embedding-3-small' },
     stateDir: '/tmp',
-  } as unknown as JeevesWatcherConfig;
+  });
 }
 
 describe('onRulesChanged rejection handling (#161)', () => {
@@ -58,11 +59,11 @@ describe('onRulesChanged rejection handling (#161)', () => {
         getConfig: makeConfig,
         gitignoreFilter: undefined,
         issuesManager: issuesManager,
-        logger: logger as never,
-        processor: processor as never,
-        reindexTracker: reindexTracker as never,
-        valuesManager: valuesManager as never,
-        vectorStore: {} as never,
+        logger: stub(logger),
+        processor: stub(processor),
+        reindexTracker: stub(reindexTracker),
+        valuesManager: stub(valuesManager),
+        vectorStore: stub({}),
         virtualRuleStore,
       });
 

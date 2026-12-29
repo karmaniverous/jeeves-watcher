@@ -58,10 +58,11 @@ export function withLiveKeys(
   reloaded: EmbeddingConfig,
 ): EmbeddingConfig {
   const live = Object.entries(reloaded).filter(([key]) => isLive(key));
-  return {
+  const merged: Partial<EmbeddingConfig> = {
     ...withoutLiveKeys(running),
     ...Object.fromEntries(live),
-  } as EmbeddingConfig;
+  };
+  return merged as EmbeddingConfig;
 }
 
 /**

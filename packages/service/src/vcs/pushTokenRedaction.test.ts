@@ -14,6 +14,7 @@ import {
 } from '../test/droppingRemote';
 import { execFileAsync } from '../test/git';
 import { makeSquashManager } from '../test/squashRepo';
+import { stub } from '../test/stub';
 import { normalizeSlashes } from '../util/normalizeSlashes';
 import { initRepo } from './vcsBootstrap';
 import { VcsCoordinator } from './VcsCoordinator';
@@ -158,18 +159,18 @@ describe('access token redaction on failed push (#245)', () => {
       },
     },
     async () => {
-      const config = {
-        vcs: {
+      const config = stub<JeevesWatcherConfig>({
+        vcs: stub({
           enabled: true,
           commitThrottleMs: 60000,
           maxBatchSize: 1000,
           defaultAccessToken: TOKEN,
-        },
+        }),
         watch: {
           paths: [{ path: dir, vcs: { remote: remote.url() } }],
           ignored: [],
         },
-      } as unknown as JeevesWatcherConfig;
+      });
       const { logger, lines } = capturingLogger();
       const coordinator = new VcsCoordinator(config, logger);
       await coordinator.start();
@@ -180,7 +181,7 @@ describe('access token redaction on failed push (#245)', () => {
       await coordinator.getManager(root)?.flush();
 
       const handler = createCatalogVcsStatusHandler({ coordinator, logger });
-      const { body } = await handler({} as never, {} as never);
+      const { body } = await handler(stub({}), stub({}));
       await coordinator.stop();
 
       const roots = (body as { roots: { pushErrors: unknown[] }[] }).roots;

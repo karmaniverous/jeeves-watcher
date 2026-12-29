@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { DocumentLocks, fileLockKey } from '../../processor/DocumentLocks';
 import { registerCatalogEntries } from '../../test/catalogRoutes';
+import { stub } from '../../test/stub';
 import type { ScrolledPoint } from '../../vectorStore';
 import {
   type CatalogRebuildMetadataDeps,
@@ -41,13 +42,9 @@ function processorOf(
 ): CatalogRebuildMetadataDeps['processor'] {
   return {
     sourceOperations: () =>
-      ({
-        withLock: (
-          key: string,
-          operation: string,
-          work: () => Promise<unknown>,
-        ) => locks.run(key, operation, work),
-      }) as never,
+      stub({
+        withLock: (key, operation, work) => locks.run(key, operation, work),
+      }),
   };
 }
 
@@ -95,7 +92,7 @@ describe('POST /rebuild-metadata', () => {
         Promise.resolve(id === '1' ? { ...filePayload, title: 'Fresh' } : null),
       );
       const { res, scroll } = await rebuild({
-        enrichmentStore: { set } as never,
+        enrichmentStore: stub({ set }),
         processor: processorOf(locks),
         getPayload,
       });

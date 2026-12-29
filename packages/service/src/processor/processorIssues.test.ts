@@ -29,6 +29,7 @@ vi.mock('node:fs/promises', async (importOriginal) => ({
   readFile: vi.fn().mockResolvedValue(Buffer.from('mock file content')),
 }));
 
+import { stub } from '../test/stub';
 import { buildMergedMetadata } from './buildMetadata';
 
 const mockedBuild = buildMergedMetadata as Mock;
@@ -69,7 +70,7 @@ describe('DocumentProcessor issue recording (#255)', () => {
     processor = new DocumentProcessor({
       config: { chunkSize: 1000, chunkOverlap: 200 },
       embeddingProvider: { dimensions: 3, embed },
-      vectorStore: vectorStore as unknown as VectorStoreClient,
+      vectorStore: stub<VectorStoreClient>(vectorStore),
       compiledRules: [],
       logger,
       issuesManager: issues,

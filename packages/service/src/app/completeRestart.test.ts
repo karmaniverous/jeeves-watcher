@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createMockLogger } from '../test/parcelStub';
+import { stub } from '../test/stub';
 import { eventually } from '../test/waitFor';
 import { completeRestart } from './completeRestart';
 import { RESTART_RECORD_FILE } from './processRestarter';
@@ -45,7 +46,9 @@ describe('completeRestart', () => {
         at: AT.toISOString(),
         sourcesFrom: 'old',
       };
-      const deps = { logger } as never;
+      const deps = stub<Parameters<typeof runRestartFollowUp>[1]>({
+        logger: stub(logger),
+      });
       let finish: (done: boolean) => void = () => undefined;
       vi.mocked(runRestartFollowUp).mockImplementationOnce(
         () =>

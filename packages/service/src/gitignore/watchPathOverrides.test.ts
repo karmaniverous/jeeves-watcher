@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { listScopeFiles } from '../api/reindexFileScopes';
 import type { ExecuteReindexDeps } from '../api/reindexTypes';
 import type { WatchConfig } from '../config/types';
+import { stub } from '../test/stub';
 import { makeWatchConfig } from '../test/watchConfig';
 import { normalizeSlashes } from '../util/normalizeSlashes';
 import { gitignoreFilterFor } from './watchPathOverrides';
@@ -44,10 +45,10 @@ function depsFor(watch: Partial<WatchConfig>): ExecuteReindexDeps {
     ignored: [],
     ...watch,
   });
-  return {
+  return stub<ExecuteReindexDeps>({
     config,
     gitignoreFilter: gitignoreFilterFor(config.watch),
-  } as ExecuteReindexDeps;
+  });
 }
 
 /** The files a scope lists, relative to the root, sorted. */

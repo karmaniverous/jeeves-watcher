@@ -29,15 +29,15 @@ vi.mock('./gitProcess', async (importOriginal) => {
 });
 
 describe('gitPushNonInteractive', () => {
-  const lastCall = () =>
-    vi.mocked(execGit).mock.calls.at(-1) as unknown as [
-      string[],
-      { env: NodeJS.ProcessEnv },
-    ];
-  const lastArgs = (): string[] => lastCall()[0];
+  const lastCall = () => {
+    const call = vi.mocked(execGit).mock.calls.at(-1);
+    if (!call) throw new Error('execGit was not called');
+    return call;
+  };
+  const lastArgs = () => lastCall()[0];
   /** Config entries passed to git via GIT_CONFIG_* in the last call. */
   const lastConfig = (): [string, string][] => {
-    const { env } = lastCall()[1];
+    const { env = {} } = lastCall()[1];
     const count = Number(env.GIT_CONFIG_COUNT ?? 0);
     const entries: [string, string][] = [];
     for (let i = 0; i < count; i++) {

@@ -1,7 +1,9 @@
 import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../test/stub';
 import { makeWatchConfig } from '../test/watchConfig';
+import type { FileSystemWatcher } from '../watcher';
 import type { JeevesWatcherFactories } from './factories';
 import { rebuildWatcher } from './watcherFactory';
 
@@ -27,20 +29,23 @@ describe('rebuildWatcher', () => {
     async () => {
       const oldStart = vi.fn();
       const oldStop = vi.fn().mockResolvedValue(undefined);
-      const oldWatcher = { start: oldStart, stop: oldStop } as never;
+      const oldWatcher = stub<FileSystemWatcher>({
+        start: oldStart,
+        stop: oldStop,
+      });
       const logger = pino({ level: 'silent' });
 
-      const factories = {
+      const factories = stub<JeevesWatcherFactories>({
         createFileSystemWatcher: vi.fn().mockImplementation(() => {
           throw new Error('creation failed');
         }),
-      } as unknown as JeevesWatcherFactories;
+      });
 
       const result = await rebuildWatcher(
         makeWatchConfig(),
         factories,
-        {} as never,
-        {} as never,
+        stub({}),
+        stub({}),
         logger,
         {},
         { watcher: oldWatcher },

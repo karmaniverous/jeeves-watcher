@@ -11,6 +11,6 @@
  * @param partial - The members the test needs.
  * @returns The same object, as `T`.
  */
-export function stub<T>(partial: Partial<T>): T {
+export function stub<T>(partial: NoInfer<Partial<T>>): T {
   return partial as T;
 }

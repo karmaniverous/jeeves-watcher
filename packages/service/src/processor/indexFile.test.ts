@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import pino from 'pino';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../test/stub';
 import { indexFile } from './indexFile';
 
 let dir: string;
@@ -31,15 +32,15 @@ function context(limits?: { maxFileBytes: number }) {
     vectorStore,
     resolver,
     logger,
-    ctx: {
-      embeddingProvider: {} as never,
-      vectorStore: vectorStore as never,
+    ctx: stub<Parameters<typeof indexFile>[0]>({
+      embeddingProvider: stub({}),
+      vectorStore: stub(vectorStore),
       logger,
       resolver,
       ...(limits
         ? { limits: { maxChunksPerFile: 5000, maxTextBytes: 1e6, ...limits } }
         : {}),
-    },
+    }),
   };
 }
 

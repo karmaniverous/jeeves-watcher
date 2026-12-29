@@ -27,6 +27,7 @@ import {
   createTestConfig,
   setupTestDirs,
 } from './helpers';
+import { stub } from './stub';
 
 /** Components of a legacy integration suite (stores set in `beforeAll`). */
 export interface LegacyIntegration {
@@ -53,11 +54,11 @@ export interface LegacyIntegration {
 export function useLegacyIntegration(): LegacyIntegration {
   // Unique `jeeves_watcher_it_legacy_*` collection on the run's Qdrant.
   const config = createTestConfig({ label: 'legacy' });
-  const fixture = {
+  const fixture = stub<LegacyIntegration>({
     config,
     embeddingProvider: createEmbeddingProvider(config.embedding),
     logger: pino({ level: 'silent' }),
-  } as LegacyIntegration;
+  });
 
   beforeAll(async () => {
     // Pay Fastify's one-time cold start in this hook rather than inside the

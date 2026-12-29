@@ -16,6 +16,7 @@ vi.mock('node:fs/promises', async (importOriginal) => ({
   readFile: vi.fn().mockResolvedValue(Buffer.from('content')),
 }));
 
+import { stub } from '../test/stub';
 import { buildMergedMetadata } from './buildMetadata';
 
 const STORED_PATH = 'C:/Docs/Report.md';
@@ -85,10 +86,10 @@ function setup() {
   const processor = new DocumentProcessor({
     config: {},
     embeddingProvider,
-    vectorStore: vectorStore as unknown as VectorStoreClient,
+    vectorStore: stub<VectorStoreClient>(vectorStore),
     compiledRules: [],
     logger: pino({ level: 'silent' }),
-    issuesManager: issuesManager as unknown as IssuesManager,
+    issuesManager: stub<IssuesManager>(issuesManager),
     enrichmentStore,
   });
   return { processor, vectorStore, issues, enrichmentStore };

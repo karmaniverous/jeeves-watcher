@@ -1,9 +1,10 @@
-import * as crypto from 'node:crypto';
+import type * as crypto from 'node:crypto';
 
 import Fastify, { type FastifyInstance } from 'fastify';
 import type pino from 'pino';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../test/stub';
 import { registerApiKeyAuth } from './apiKeyAuth';
 
 vi.mock('node:crypto', async (importOriginal) => {
@@ -63,14 +64,14 @@ describe('registerApiKeyAuth', () => {
       const record = (...args: unknown[]) => {
         calls.push(args);
       };
-      const logger = {
+      const logger = stub<pino.Logger>({
         trace: record,
         debug: record,
         info: record,
         warn: record,
         error: record,
         fatal: record,
-      } as unknown as pino.Logger;
+      });
       const server = build(KEY, logger);
       const presented = 'presented-secret-token-value';
 

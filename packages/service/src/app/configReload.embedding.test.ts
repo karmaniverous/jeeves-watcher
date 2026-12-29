@@ -5,6 +5,7 @@ import { executeReindex } from '../api/executeReindex';
 import type { JeevesWatcherConfig } from '../config/types';
 import type { WatcherProcessor } from '../processor';
 import { makeConfig, makeDeps } from '../test/reloadHarness';
+import { stub } from '../test/stub';
 import { reloadConfig } from './configReload';
 import { checkEmbeddingReload } from './embeddingReload';
 import type { WatcherWiring } from './watcherFactory';
@@ -27,7 +28,7 @@ vi.mock('../watcher/changeSource/restart', async (importActual) => ({
 }));
 
 const OLD = makeConfig();
-const NEW = {
+const NEW = stub<JeevesWatcherConfig>({
   ...makeConfig(),
   embedding: {
     provider: 'bedrock',
@@ -38,7 +39,7 @@ const NEW = {
   },
   vectorStore: { url: 'http://localhost', collectionName: 'new' },
   configWatch: { reindex: 'rules' },
-} as unknown as JeevesWatcherConfig;
+});
 
 /** Reload OLD into NEW with the given restarter. */
 async function reload(
@@ -47,7 +48,7 @@ async function reload(
 ) {
   const { factories } = makeDeps(NEW);
   const updateRules = vi.fn();
-  const processor = { updateRules } as unknown as WatcherProcessor;
+  const processor = stub<WatcherProcessor>({ updateRules });
   const logger = pino({ level: 'silent' });
   const error = vi.spyOn(logger, 'error');
   const info = vi.spyOn(logger, 'info');
@@ -57,7 +58,7 @@ async function reload(
   await reloadConfig(state, {
     configPath,
     factories,
-    queue: {} as never,
+    queue: stub({}),
     processor,
     logger,
     runtimeOptions: {},
@@ -141,7 +142,7 @@ describe('reloadConfig and the embedding check', () => {
 
       expect(restart).not.toHaveBeenCalled();
       expect(error).toHaveBeenCalledOnce();
-      const [, message] = error.mock.calls[0] as unknown as [unknown, string];
+      const message = error.mock.calls[0]?.[1];
       expect(message).toContain('refused');
       expect(message).toContain(
         'Collection "new" holds vectors of 3 dimensions.',

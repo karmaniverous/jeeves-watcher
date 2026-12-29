@@ -2,6 +2,7 @@ import type { QdrantClient } from '@qdrant/js-client-rest';
 import type pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 
+import { stub } from '../test/stub';
 import { checkCollectionEmbedding } from './collectionEmbedding';
 
 const bedrock = {
@@ -26,7 +27,7 @@ function makeClient(...answers: unknown[]) {
   for (const answer of answers) getCollection.mockResolvedValueOnce(answer);
   const updateCollection = vi.fn().mockResolvedValue(true);
   return {
-    client: { getCollection, updateCollection } as unknown as QdrantClient,
+    client: stub<QdrantClient>({ getCollection, updateCollection }),
     getCollection,
     updateCollection,
   };
@@ -35,7 +36,7 @@ function makeClient(...answers: unknown[]) {
 /** A logger recording info and warn calls. */
 function makeLogger() {
   const logger = { info: vi.fn(), warn: vi.fn() };
-  return { logger, log: logger as unknown as pino.Logger };
+  return { logger, log: stub<pino.Logger>(logger) };
 }
 
 describe('checkCollectionEmbedding', () => {

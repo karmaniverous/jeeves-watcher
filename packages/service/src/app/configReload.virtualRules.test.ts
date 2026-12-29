@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import type { CompiledRule } from '../rules/compile';
 import { makeConfig, makeDeps } from '../test/reloadHarness';
+import { stub } from '../test/stub';
 import { reloadConfig } from './configReload';
 
 // Partial mock: only replace buildTemplateEngineAndCustomMapLib
@@ -41,28 +43,27 @@ describe('reloadConfig keeps virtual rules (#229)', () => {
         name: 'virtual',
         description: 'virtual',
         match: { type: 'object' },
-        schema: [{ type: 'object', properties: {} }],
+        schema: [{ type: 'object' as const, properties: {} }],
       };
-      store.register('plugin', [virtualRule] as never);
+      store.register('plugin', [virtualRule]);
       const config = makeConfig();
       const { logger, factories } = makeDeps(config);
-      const configCompiled = { rule: { name: 'configured' } };
-      vi.mocked(factories.compileRules).mockReturnValue([
-        configCompiled,
-      ] as never);
+      const configCompiled = stub<CompiledRule>({
+        rule: stub({ name: 'configured' }),
+      });
+      vi.mocked(factories.compileRules).mockReturnValue([configCompiled]);
       const updateRules = vi.fn();
-      const processor = { updateRules } as never;
 
       await reloadConfig(
         { config, watcher: undefined, gitignoreFilter: undefined },
         {
           configPath: '/path/to/config.json',
           factories,
-          queue: {} as never,
-          processor,
+          queue: stub({}),
+          processor: stub({ updateRules }),
           logger,
           runtimeOptions: {},
-          wiring: { initialScanTracker: {} as never },
+          wiring: { initialScanTracker: stub({}) },
           virtualRuleStore: store,
         },
       );
@@ -97,21 +98,24 @@ describe('reloadConfig with a virtual rule that breaks the build', () => {
         new Error('missing template'),
       );
       const store = new VirtualRuleStore();
-      store.register('plugin', [
-        {
-          name: 'virtual',
-          description: 'virtual',
-          match: { type: 'object' },
-          schema: [{ type: 'object', properties: {} }],
-        },
-      ] as never);
+      store.register(
+        'plugin',
+        stub([
+          {
+            name: 'virtual',
+            description: 'virtual',
+            match: { type: 'object' },
+            schema: [{ type: 'object', properties: {} }],
+          },
+        ]),
+      );
       const config = makeConfig();
       const { logger, factories } = makeDeps(config);
       const warn = vi.spyOn(logger, 'warn');
-      const configCompiled = { rule: { name: 'configured' } };
-      vi.mocked(factories.compileRules).mockReturnValue([
-        configCompiled,
-      ] as never);
+      const configCompiled = stub<CompiledRule>({
+        rule: stub({ name: 'configured' }),
+      });
+      vi.mocked(factories.compileRules).mockReturnValue([configCompiled]);
       const updateRules = vi.fn();
 
       await reloadConfig(
@@ -119,11 +123,11 @@ describe('reloadConfig with a virtual rule that breaks the build', () => {
         {
           configPath: '/path/to/config.json',
           factories,
-          queue: {} as never,
-          processor: { updateRules } as never,
+          queue: stub({}),
+          processor: stub({ updateRules }),
           logger,
           runtimeOptions: {},
-          wiring: { initialScanTracker: {} as never },
+          wiring: { initialScanTracker: stub({}) },
           virtualRuleStore: store,
         },
       );

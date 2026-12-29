@@ -13,6 +13,7 @@ import {
 import { DocumentLocks } from '../../processor/DocumentLocks';
 import type { SourceOperationsInterface } from '../../processor/SourceOperations';
 import { registerCatalogEntries } from '../../test/catalogRoutes';
+import { stub } from '../../test/stub';
 import type { ScrolledPoint } from '../../vectorStore';
 import { createCatalogDocumentsDeleteHandler } from './documentsDeleteHandler';
 
@@ -60,10 +61,10 @@ const issuesManager = { clear: vi.fn() };
 const locks = new DocumentLocks(logger);
 const processor = {
   sourceOperations: () =>
-    ({
+    stub<SourceOperationsInterface>({
       withLock: (ref, operation, work, options) =>
         locks.run(ref, operation, work, options),
-    }) as Pick<SourceOperationsInterface, 'withLock'> as never,
+    }),
 };
 
 /** A promise with its resolver. */

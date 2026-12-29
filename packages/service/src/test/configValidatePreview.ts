@@ -13,6 +13,7 @@ import { expect } from 'vitest';
 
 import { createCatalogConfigValidateHandler } from '../api/catalog/configValidateHandler';
 import type { JeevesWatcherConfig } from '../config/types';
+import { stub } from './stub';
 
 /** A rule matching on content and setting a field from it. */
 export const contentRule = (name: string, source: 'json' | 'frontmatter') => ({
@@ -33,7 +34,7 @@ export const contentRule = (name: string, source: 'json' | 'frontmatter') => ({
     // A global schema, resolved only with indexing's rule options.
     'stamped',
     {
-      type: 'object',
+      type: 'object' as const,
       properties: {
         title: { type: 'string', set: `{{${source}.title}}` },
       },
@@ -64,7 +65,7 @@ export const MAPS = {
 
 export const SCHEMAS = {
   stamped: {
-    type: 'object',
+    type: 'object' as const,
     properties: { stamp: { type: 'string', set: 'note' } },
   },
 };
@@ -79,15 +80,15 @@ export const runningConfig = (
   processing: Record<string, unknown> = {},
   watch: Record<string, unknown> = { paths: ['**/*'] },
 ): JeevesWatcherConfig =>
-  ({
-    watch,
+  stub<JeevesWatcherConfig>({
+    watch: stub(watch),
     embedding: { provider: 'mock', model: 'test', dimensions: 3 },
     vectorStore: { url: 'http://localhost:6333', collectionName: 'test' },
     inferenceRules: RULES,
     schemas: SCHEMAS,
     maps: MAPS,
     processing,
-  }) as unknown as JeevesWatcherConfig;
+  });
 
 export const logger = pino({ level: 'silent' });
 
@@ -105,17 +106,17 @@ export async function validate(
   candidate?: Record<string, unknown>,
   running: Record<string, unknown> = {},
 ): Promise<ValidateBody> {
-  const config = {
+  const config = stub<JeevesWatcherConfig>({
     ...runningConfig(processing, watch),
     ...running,
-  } as JeevesWatcherConfig;
+  });
   const result = await createCatalogConfigValidateHandler({
     getConfig: () => config,
     logger,
     configDir: process.cwd(),
   })(
     { params: {}, query: {}, body: { testPaths, config: candidate } },
-    {} as never,
+    stub({}),
   );
   expect(result.status).toBe(200);
   return result.body as ValidateBody;

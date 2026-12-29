@@ -9,6 +9,7 @@ import { vi } from 'vitest';
 import type { JeevesWatcherFactories } from '../app/factories';
 import type { JeevesWatcherConfig } from '../config/types';
 import type { WatcherProcessor } from '../processor';
+import { stub } from './stub';
 
 /**
  * A minimal config with `watch` overrides.
@@ -19,12 +20,12 @@ import type { WatcherProcessor } from '../processor';
 export function makeConfig(
   overrides: Partial<JeevesWatcherConfig['watch']> = {},
 ): JeevesWatcherConfig {
-  return {
-    watch: { paths: ['**/*.md'], respectGitignore: false, ...overrides },
+  return stub<JeevesWatcherConfig>({
+    watch: stub({ paths: ['**/*.md'], respectGitignore: false, ...overrides }),
     embedding: { provider: 'mock', model: 'test' },
     vectorStore: { url: 'http://localhost', collectionName: 'test' },
     inferenceRules: [],
-  } as unknown as JeevesWatcherConfig;
+  });
 }
 
 /**
@@ -41,17 +42,18 @@ export function makeDeps(
   }> = {},
 ) {
   const logger = pino({ level: 'silent' });
-  const processor = {
+  const processor = stub<WatcherProcessor>({
     updateRules: vi.fn(),
-  } as unknown as WatcherProcessor;
+  });
 
-  const factories = {
+  const factories = stub<JeevesWatcherFactories>({
     loadConfig: vi.fn().mockResolvedValue(loadedConfig),
     compileRules: vi.fn().mockReturnValue([]),
-    createFileSystemWatcher:
+    createFileSystemWatcher: stub(
       overrides.createFileSystemWatcher ??
-      vi.fn().mockReturnValue({ start: vi.fn(), stop: vi.fn() }),
-  } as unknown as JeevesWatcherFactories;
+        vi.fn().mockReturnValue({ start: vi.fn(), stop: vi.fn() }),
+    ),
+  });
 
   return { logger, processor, factories };
 }

@@ -7,6 +7,7 @@ import {
   FIELD_SOURCE_RULE,
 } from '../processor/payloadFields';
 import { createMockLogger } from '../test/parcelStub';
+import { stub } from '../test/stub';
 import {
   type RestartFollowUpDeps,
   runRestartFollowUp,
@@ -60,15 +61,15 @@ function setup(points = POINTS) {
   const config = {
     vectorStore: { url: 'http://q:6333', collectionName: 'new' },
   };
-  const deps = {
-    getConfig: () => config,
-    processor: {},
-    logger,
-    sourceQueue: { processNow },
+  const deps = stub<RestartFollowUpDeps>({
+    getConfig: () => stub(config),
+    processor: stub({}),
+    logger: stub(logger),
+    sourceQueue: { processNow: stub(processNow) },
     scanTracker: { whenComplete: settled },
     fileQueue,
     openCollection,
-  } as unknown as RestartFollowUpDeps;
+  });
   return {
     deps,
     logger,
@@ -87,9 +88,7 @@ function setup(points = POINTS) {
 
 describe('runRestartFollowUp', () => {
   beforeEach(() => {
-    vi.mocked(executeReindex)
-      .mockReset()
-      .mockResolvedValue(undefined as never);
+    vi.mocked(executeReindex).mockReset().mockResolvedValue(stub({}));
   });
 
   it(

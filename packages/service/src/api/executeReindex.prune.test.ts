@@ -27,6 +27,7 @@ vi.mock('./fileScan', async (importOriginal) => {
   };
 });
 
+import { stub } from '../test/stub';
 import { listFilesFromGlobs } from './fileScan';
 
 const listFilesFromGlobsMock = vi.mocked(listFilesFromGlobs);
@@ -38,10 +39,10 @@ function pruneDeps(
   del: ReturnType<typeof vi.fn> = vi.fn().mockResolvedValue(undefined),
 ) {
   return makeDeps({
-    vectorStore: {
-      scrollPage,
-      delete: del,
-    } as unknown as ExecuteReindexDeps['vectorStore'],
+    vectorStore: stub<ExecuteReindexDeps['vectorStore']>({
+      scrollPage: stub(scrollPage),
+      delete: stub(del),
+    }),
   }).deps;
 }
 

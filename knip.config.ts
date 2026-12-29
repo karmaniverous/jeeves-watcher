@@ -10,6 +10,8 @@ import { createKnipConfig } from '@karmaniverous/repo-tools/knip';
 export default createKnipConfig({
   root: import.meta.dirname,
   overrides: {
+    // Run by hand, as the configuration guide says.
+    '.': { entry: ['scripts/corpus-survey.mjs'] },
     'packages/service': {
       // PlantUML is installed on the machine that renders the diagrams.
       ignoreBinaries: ['plantuml'],
