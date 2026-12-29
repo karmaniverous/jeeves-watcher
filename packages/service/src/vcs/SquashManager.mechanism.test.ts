@@ -29,6 +29,33 @@ describe('SquashManager.runSquash', () => {
   });
 
   it(
+    'keeps as many of the latest versions as configured',
+    {
+      meta: {
+        harm: 'data-loss',
+        catches:
+          'The nightly clean-up keeps one version fewer than configured.',
+      },
+    },
+    async () => {
+      const date = new Date(Date.now() - 86400000).toISOString();
+      for (const content of ['1', '2', '3', '4']) {
+        await createCommit(tempDir, 'file.txt', content, date);
+      }
+      const result = await makeSquashManager(
+        tempDir,
+        makeRetention({ maxVersions: 3 }),
+        silentLogger,
+      ).runSquash();
+      expect(result).toEqual({
+        squashed: true,
+        commitsRemoved: 1,
+        commitsRetained: 3,
+      });
+    },
+  );
+
+  it(
     'produces correct commit structure (1 baseline + N recent)',
     {
       meta: {

@@ -12,6 +12,8 @@
  * the suite's test timeout, so every awaited child has exited before cleanup.
  */
 
+import { inspect } from 'node:util';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GIT_BASE_ARGS } from './gitExec';
@@ -88,6 +90,43 @@ describe('gitPushNonInteractive', () => {
         buildAuthHeader('tok/en@special'),
       ]);
       expect(lastArgs().join(' ')).not.toContain('tok');
+    },
+  );
+
+  it(
+    'keeps the token out of the error of a failed push',
+    {
+      meta: {
+        harm: 'secrets',
+        catches:
+          'Git repeats the access token in its error, which goes to the log and the status.',
+      },
+    },
+    async () => {
+      const token = 'tok/en@special';
+      const forms = [token, encodeURIComponent(token), buildAuthHeader(token)];
+      const text = `fatal: ${forms.join(' ')}`;
+      vi.mocked(execGit)
+        .mockReset()
+        .mockRejectedValueOnce(
+          Object.assign(new Error(text), { stderr: text, cmd: text }),
+        );
+      const error: unknown = await gitPushNonInteractive({
+        cwd: '.',
+        remoteUrl: 'https://example.invalid/repo.git',
+        accessToken: token,
+        timeout: 1,
+      }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(Error);
+      const seen = inspect(error);
+      expect(seen).toContain('fatal: ');
+      for (const secret of [
+        token,
+        'tok%2Fen',
+        buildAuthHeader(token).slice(-12),
+      ]) {
+        expect(seen).not.toContain(secret);
+      }
     },
   );
 });

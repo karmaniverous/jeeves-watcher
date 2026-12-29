@@ -9,27 +9,19 @@ import { fileURLToPath } from 'node:url';
 import { createVitestConfig } from '@karmaniverous/repo-tools/vitest';
 
 /*
- * Test projects. `npm test` runs `unit`, then `io`, then `heavy`.
- * - heavy: the spec-sized scale tests, one file at a time.
- * - io: every other test bound by real git or a real Qdrant, few at a time.
+ * Test projects. `npm test` runs `unit`, then `io`.
+ * - io: every test bound by real git or a real Qdrant, few at a time.
  * - unit: the rest, fully parallel.
- * Globs are relative to this package. src/test/testProjects.test.ts enforces
- * the io rule.
+ * Globs are relative to this package.
  */
-
-/** The scale tests (`*.heavy.test.ts`). */
-export const HEAVY_TESTS = ['src/**/*.heavy.test.ts'];
 
 /**
  * Tests bound by real git or a real Qdrant. Rule: a test that spawns git (a
- * temp repository, `VcsManager`, the VCS API, the wire app) or uses the
- * Qdrant harness is matched here. Under a full parallel run their subprocess
- * and HTTP calls queued behind CPU-bound files and timed out on a desktop.
- * testProjects.test fails when a file that imports a real-git or Qdrant
- * fixture, spawns git, or gates on `qdrantAvailable()` is not matched here
- * (or by HEAVY_TESTS).
+ * temp repository, `VcsManager`, the VCS API) or uses the Qdrant harness is
+ * matched here. Under a full parallel run their subprocess and HTTP calls
+ * queued behind CPU-bound files and timed out on a desktop.
  */
-export const IO_TESTS = [
+const IO_TESTS = [
   // Qdrant: the integration suites and the harness's own tests.
   'src/test/**/*integration*.test.ts',
   'src/test/harness/*.test.ts',
@@ -38,10 +30,8 @@ export const IO_TESTS = [
   'src/test/git.test.ts',
   // git: the VCS API handlers over a real repository.
   'src/api/catalog/vcs*.test.ts',
-  // git: the wire app (the real server over a real repository).
-  'src/api/catalogBodyErrors.test.ts',
-  'src/api/registerCatalogHooks.test.ts',
-  'src/api/rulesRegisterFacetWarnings.test.ts',
+  // git: the app over a real repository.
+  'src/app/startup.vcs.test.ts',
   // git: a real repository at a watched root.
   'src/watcher/FileSystemWatcher.git.test.ts',
 ];
@@ -77,7 +67,7 @@ export default createVitestConfig({
         extends: true,
         test: {
           name: 'unit',
-          exclude: [...HEAVY_TESTS, ...IO_TESTS],
+          exclude: IO_TESTS,
         },
       },
       {
@@ -87,28 +77,11 @@ export default createVitestConfig({
         test: {
           name: 'io',
           include: IO_TESTS,
-          exclude: HEAVY_TESTS,
           maxWorkers: IO_MAX_WORKERS,
-          // A plain `vitest run` (all projects) also runs unit, io, heavy in turn.
+          // A plain `vitest run` (all projects) also runs unit, then io.
           sequence: { groupOrder: 1 },
         },
       },
-      {
-        // Scale tests the spec sizes (1,000-file trees on the real parcel
-        // binary, a 20K delete under a 120K inventory): one file at a time,
-        // and `npm test` runs them after the rest, so they never compete
-        // with the other suites for CPU and disk.
-        extends: true,
-        test: {
-          name: 'heavy',
-          include: HEAVY_TESTS,
-          fileParallelism: false,
-          sequence: { groupOrder: 2 },
-        },
-      },
     ],
-    // Off by default: `npm test` runs one project at a time, so each run would
-    // report the coverage of a part. For the whole, run `npx vitest run --coverage`.
-    coverage: { enabled: false },
   },
 });

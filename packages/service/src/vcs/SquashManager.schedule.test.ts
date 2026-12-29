@@ -28,20 +28,21 @@ describe('SquashManager scheduler', () => {
   });
 
   it(
-    'does not run when the cron does not match',
+    'runs once a day, at the time set',
     {
       meta: {
         harm: 'unwanted-run',
-        catches:
-          'The history is cleaned up at the wrong time, many times a day.',
+        catches: 'The history is cleaned up every hour, or never.',
       },
     },
     () => {
-      const { manager, runSquash } = scheduled('0 3 * * *'); // 03:00 only
+      const { manager, runSquash } = scheduled('0 3 * * *');
       manager.start();
 
-      vi.advanceTimersByTime(10 * 60_000);
+      vi.advanceTimersByTime(2 * 3_600_000);
       expect(runSquash).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(22 * 3_600_000);
+      expect(runSquash).toHaveBeenCalledOnce();
 
       manager.stop();
     },

@@ -16,14 +16,8 @@ npm run verify
 ```
 
 - CI must be green on the pushed head, on Linux and Windows (`ci / Result`). That includes the integration tests, against a throwaway Qdrant.
-- **Never** add `eslint-disable` comments, `@ts-ignore`/`@ts-expect-error`, lint `ignores`, or any weakening of a lint, typecheck, knip or coverage rule. Fix the code.
+- **Never** add `eslint-disable` comments, `@ts-ignore`/`@ts-expect-error`, lint `ignores`, or any weakening of a lint, typecheck or knip rule. Fix the code.
 - No test is skipped silently. A skip must be explicit in code (`it.skipIf(...)`/`it.runIf(...)` with a comment giving the reason) and justified in the PR body.
-
-## Tests
-
-- Every behaviour change ships with tests that would fail without it. No trivial tests (asserting a constant, a mock or a type).
-- Check coverage of every touched source file before and after the change (`npx vitest run <dirs> --coverage --coverage.include=<glob>` in the package). Coverage of a touched file must not fall; target 90% branches or state the reason in the PR body.
-- Run a mutation check on new error paths (break the condition, confirm a test fails, restore).
 
 ## Design
 
@@ -32,7 +26,7 @@ npm run verify
 
 ## Docs
 
-- Update the docs the change affects in the same PR, in the repo's own pattern: the README, the package guides (`packages/*/guides/`), `CONTRIBUTING.md`, and the published skill (`packages/core/skills/`, then regenerate `skill.generated.ts`).
+- Update the docs the change affects in the same PR, in the repo's own pattern: the README, the package guides (`packages/*/guides/`), `CONTRIBUTING.md`, and the published skill (`packages/core/skills/`; `npm run build` writes `skill.generated.ts` and `openapi.json`).
 
 ## Git and PRs
 

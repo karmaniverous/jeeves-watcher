@@ -78,7 +78,7 @@ describe('SquashManager guards', () => {
     async () => {
       await createSquashableHistory(tempDir);
       const tip = await git('rev-parse', 'HEAD');
-      await git('checkout', '-q', '--detach');
+      await git('checkout', '-q', '-b', 'other');
 
       const result = await makeSquashManager(
         tempDir,

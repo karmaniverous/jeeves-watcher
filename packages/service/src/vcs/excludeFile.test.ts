@@ -1,10 +1,16 @@
+import type * as FsPromises from 'node:fs/promises';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { addExcludeLine, removeExcludeLine } from './excludeFile';
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof FsPromises>();
+  return { ...actual, readFile: vi.fn(actual.readFile) };
+});
 
 let root: string;
 const file = () => join(root, '.git', 'info', 'exclude');
@@ -33,11 +39,12 @@ describe('addExcludeLine', () => {
       },
     },
     async () => {
-      await mkdir(file(), { recursive: true });
+      await seed('/kept.log\n');
+      const busy = Object.assign(new Error('busy'), { code: 'EBUSY' });
+      vi.mocked(readFile).mockRejectedValueOnce(busy);
 
-      await expect(addExcludeLine(root, '/a.log')).rejects.toMatchObject({
-        code: 'EISDIR',
-      });
+      await expect(addExcludeLine(root, '/a.log')).rejects.toBe(busy);
+      expect(await read()).toBe('/kept.log\n');
     },
   );
 });
@@ -52,10 +59,10 @@ describe('removeExcludeLine', () => {
       },
     },
     async () => {
-      await seed('# c\r\n/a.log\r\n/b.log\r\n/a.log \r\n');
+      await seed('# c\r\n/a.log\r\n/a.log.old\r\n/a.log \r\n');
 
       expect(await removeExcludeLine(root, '/a.log')).toBe(true);
-      expect(await read()).toBe('# c\n/b.log\n');
+      expect(await read()).toBe('# c\n/a.log.old\n');
     },
   );
 });

@@ -55,7 +55,7 @@ describe('VcsCoordinator', () => {
   });
 
   it(
-    'does not create managers when VCS is disabled',
+    'commits only in the folders where version control is on',
     {
       meta: {
         harm: 'unwanted-run',
@@ -66,24 +66,27 @@ describe('VcsCoordinator', () => {
     async () => {
       const config = stub<JeevesWatcherConfig>({
         vcs: stub({
-          enabled: false,
+          enabled: true,
           commitThrottleMs: 5000,
           maxBatchSize: 1000,
         }),
-        watch: { paths: [rootA], ignored: [] },
+        watch: {
+          paths: [{ path: rootA, vcs: { enabled: false } }, rootB],
+          ignored: [],
+        },
       });
 
       const coordinator = new VcsCoordinator(config, silentLogger);
       await coordinator.start();
-
-      const fileA = join(resolve(rootA), 'a.txt');
-      await writeFile(fileA, 'content', 'utf8');
-      coordinator.onFileChange(fileA, 'add');
-
+      for (const root of [rootA, rootB]) {
+        const file = join(resolve(root), 'a.txt');
+        await writeFile(file, 'content', 'utf8');
+        coordinator.onFileChange(file, 'add');
+      }
       await coordinator.stop();
 
-      // No commits should exist
       expect(await commitCount(rootA)).toBe(0);
+      expect(await commitCount(rootB)).toBe(1);
     },
   );
 });

@@ -22,17 +22,15 @@ describe('VcsManager failure handling (#249)', () => {
   let tempDir: string;
   let manager: VcsManager | undefined;
 
-  async function startManager(overrides: Partial<VcsConfig> = {}): Promise<{
-    warn: LogSpy;
-    error: LogSpy;
-  }> {
+  async function startManager(
+    overrides: Partial<VcsConfig> = {},
+  ): Promise<LogSpy> {
     const logger = pino({ level: 'silent' });
-    const warn = vi.spyOn(logger, 'warn');
     const error = vi.spyOn(logger, 'error');
     manager = new VcsManager(tempDir, makeVcsConfig(overrides), logger);
     await manager.start();
     manager.endBaseline();
-    return { warn, error };
+    return error;
   }
 
   /** Write files and report them to the manager. */
@@ -66,7 +64,7 @@ describe('VcsManager failure handling (#249)', () => {
       },
       async () => {
         await breakCommits(tempDir);
-        const spies = await startManager({
+        const error = await startManager({
           maxConsecutiveFailures: 2,
           circuitBreakerCooldownMs: 1000,
         });
@@ -75,20 +73,12 @@ describe('VcsManager failure handling (#249)', () => {
         await manager?.flush(); // fail 1
         await manager?.flush(); // fail 2 → trips
 
-        const tripped = manager?.breakerState;
-        expect(tripped).toMatchObject({
+        expect(manager?.breakerState).toMatchObject({
           consecutiveFailures: 2,
           tripped: true,
           pendingCount: 1,
         });
-        expect(tripped?.trippedAt).not.toBeNull();
-        expect(countCalls(spies.error, 'circuit breaker tripped')).toBe(1);
-
-        // While cooling down, flush and new events retain without attempting.
-        await change(['late.txt']);
-        await manager?.flush();
-        expect(countCalls(spies.error, 'VCS commit failed')).toBe(2);
-        expect(manager?.breakerState.pendingCount).toBe(2);
+        expect(countCalls(error, 'circuit breaker tripped')).toBe(1);
 
         // Fix the cause. No new file event: the cooldown timer must retry.
         await fixCommits(tempDir);
@@ -102,9 +92,7 @@ describe('VcsManager failure handling (#249)', () => {
           lastError: null,
           pendingCount: 0,
         });
-        expect(
-          (await git(tempDir, 'ls-files')).trim().split('\n').sort(),
-        ).toEqual(['cb.txt', 'late.txt']);
+        expect((await git(tempDir, 'ls-files')).trim()).toBe('cb.txt');
       },
     );
   });

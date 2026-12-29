@@ -1,4 +1,4 @@
-import { rm, stat } from 'node:fs/promises';
+import { rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -57,6 +57,32 @@ describe('execGit', () => {
       expect(timeout.exitedAt - timeout.spawnedAt).toBeLessThan(9000);
       expect(timeout.removedIndexLock).toBe(true);
       await expect(stat(join(repo, '.git', 'index.lock'))).rejects.toThrow();
+    },
+  );
+
+  it(
+    'leaves an index.lock that was there before the call',
+    {
+      meta: {
+        harm: 'data-loss',
+        catches:
+          "A timed-out command removes the lock of another git at work, and both write the repository's index.",
+      },
+    },
+    async () => {
+      const lock = realIndexLock(repo);
+      await writeFile(lock, '');
+      const before = new Date(Date.now() - 60_000);
+      await utimes(lock, before, before);
+
+      const error: unknown = await execGit(hangingGit(false), {
+        cwd: repo,
+        timeoutMs: 500,
+        indexLockPath: lock,
+      }).catch((e: unknown) => e);
+
+      expect(isGitTimeout(error)).toBe(true);
+      await expect(stat(lock)).resolves.toBeDefined();
     },
   );
 });
